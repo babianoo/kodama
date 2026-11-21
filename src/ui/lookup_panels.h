@@ -59,7 +59,7 @@ public:
     void auto_translate(const Settings& settings);
 
     // A card's text: the sentence, and the word looked up last with what
-    // the dictionary said of it
+    // the dictionary said of it: the entry picked in the panel
     void fill(CardDraft& draft) const;
 
     // Called when text() changes
@@ -93,8 +93,11 @@ private:
     WrappedText* lookup_view = nullptr;
 
     std::string text_;
-    // The first entry of the lookup shown, if any, and what was looked up
-    std::optional<WordEntry> entry;
+    // The entries of the last lookup, if any, the one a card gets, picked
+    // with its Pick button (the first, until another is picked), and what
+    // was looked up
+    std::vector<WordEntry> entries;
+    size_t picked = 0;
     std::string keyword;
     // Bumped on every lookup and translation, which share the panel, and
     // when the text changes. Only the latest one's result is shown.
@@ -111,6 +114,8 @@ private:
     void set_panel(const std::vector<TextSpan>& spans);
     // Looks up what's selected in the text, if it's worth it
     void look_up_selection();
+    // Makes entries[index] the one a card gets, and shows it's picked
+    void pick(int index);
     // Translates the text into the panel with key, which isn't empty
     void start_translation(std::string key);
 };

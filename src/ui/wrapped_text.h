@@ -14,14 +14,23 @@ struct TextStyle {
     Fl_Font font = FL_HELVETICA;    // FL_HELVETICA_BOLD, FL_HELVETICA_ITALIC...
     Fl_Fontsize size = FL_NORMAL_SIZE;
     Fl_Color color = FL_FOREGROUND_COLOR;
-    // Filled in behind the text, like a highlighter's, if there's one
+    // Filled in behind the text, like a highlighter's, if there's one. A
+    // link's button is this color instead, or the window's.
     std::optional<Fl_Color> background{};
+    // Filled in across the widget's whole width behind every line the text
+    // is on, e.g. to set a few lines apart from the rest
+    std::optional<Fl_Color> band{};
 };
 
 // A piece of text in one style. May contain '\n' and span several lines.
 struct TextSpan {
     std::string text;
     TextStyle style{};
+    // If not negative, the text is a small button, and clicking it calls
+    // on_link()'s listener with this number. Pad its text with non-breaking
+    // spaces (U+00A0), not plain ones, so they're inside the button: plain
+    // ones would be trimmed or wrapped at.
+    int link = -1;
 };
 
 // Styled text that wraps to the widget's width and sets its own height to
@@ -38,7 +47,8 @@ struct TextSpan {
 // Right-clicking opens a menu with Copy and Select All; it leaves the
 // selection as it is, so Copy copies what was selected before.
 //
-// Uses selection_color() behind the selected part.
+// Uses selection_color() behind the selected part. A link's button can't
+// be selected by starting a drag on it, and its text isn't copied.
 class WrappedText : public Fl_Widget {
 public:
     // Starts with no text, so only as tall as its padding
@@ -54,6 +64,9 @@ public:
     // Called when the mouse button is let go after selecting something
     // with it, e.g. to look up what was selected
     void on_select(std::function<void()> listener) { select_listener = std::move(listener); }
+    // Called with a link's number when its button is clicked. It may
+    // replace the text.
+    void on_link(std::function<void(int)> listener) { link_listener = std::move(listener); }
 
     // Re-wraps when the width changes
     void resize(int x, int y, int w, int h) override;
@@ -69,6 +82,7 @@ private:
     struct Run {
         size_t end;
         TextStyle style;
+        int link = -1;    // As in TextSpan
     };
 
     // One line on screen: full_text from start up to end, drawn indent
@@ -81,6 +95,8 @@ private:
         int h = 0;
         // From the line's top
         int baseline = 0;
+        // The band of the text on it, if any
+        std::optional<Fl_Color> band{};
     };
 
     // All the spans' text, one after another
@@ -94,6 +110,12 @@ private:
     size_t sel_anchor = 0, sel_cursor = 0;
 
     std::function<void()> select_listener;
+    std::function<void(int)> link_listener;
+    // The link whose button the mouse went down on, while it's down; -1
+    // otherwise
+    int pressed_link = -1;
+    // Whether the mouse pointer is a hand, over a link
+    bool hand_cursor = false;
 
     void rewrap();
 
@@ -113,6 +135,10 @@ private:
 
     // Offset in full_text of the character boundary nearest to the point
     size_t offset_at(int mouse_x, int mouse_y);
+    // Number of the link whose button is under the point, or -1
+    int link_at(int mouse_x, int mouse_y) const;
+    // Sets the mouse pointer for over a link, or over text
+    void set_cursor(bool over_link);
 
     // Copies the selection: to the middle-click buffer (0) or clipboard (1)
     void copy_selection(int destination) const;

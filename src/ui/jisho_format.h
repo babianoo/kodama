@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <vector>
 
 #include "core/word_entry.h"
@@ -10,4 +11,9 @@
 // numbered meanings, then its other forms; and last, small, which
 // dictionary they're from. Shown by the main window and the capture
 // window.
-std::vector<TextSpan> format_entries(const std::vector<WordEntry>& entries);
+//
+// With picked, the index of the entry a card is made of, each entry starts
+// with a Pick button: a link whose number is the entry's index. The picked
+// one's button is blue, and the entry is tinted.
+std::vector<TextSpan> format_entries(const std::vector<WordEntry>& entries,
+                                     std::optional<size_t> picked = std::nullopt);

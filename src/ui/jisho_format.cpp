@@ -16,6 +16,12 @@ static const TextStyle PART_OF_SPEECH{FL_HELVETICA_ITALIC, 12, DIM};
 static const TextStyle OTHER_FORMS{FL_HELVETICA, 13, DIM};
 static const TextStyle FREQUENCY_SOURCE{FL_HELVETICA_BOLD, 12, fl_rgb_color(30, 110, 130)};
 static const TextStyle FREQUENCY{FL_HELVETICA, 12, DIM};
+// The Pick buttons: plain, and blue for the picked entry. Same font, so
+// the words after them line up either way.
+static const TextStyle PICK{FL_HELVETICA, 12};
+static const TextStyle PICKED{FL_HELVETICA, 12, FL_WHITE, ACCENT};
+// Non-breaking spaces (U+00A0) around it, so they're inside the button
+static constexpr const char* PICK_LABEL = "\xC2\xA0\xC2\xA0\xC2\xA0Pick\xC2\xA0\xC2\xA0\xC2\xA0";
 
 static std::string join(const std::vector<std::string>& parts, std::string_view separator){
     std::string joined;
@@ -31,45 +37,62 @@ static std::string join(const std::vector<std::string>& parts, std::string_view 
 //   兄弟  きょうだい  common word  JPDBv2㋕ <rank>   (big bold word, grey reading)
 //       1. brothers and sisters; siblings  Noun
 //       Other forms: 兄弟 (けいてい)
-std::vector<TextSpan> format_entries(const std::vector<WordEntry>& entries){
+std::vector<TextSpan> format_entries(const std::vector<WordEntry>& entries, std::optional<size_t> picked){
+    // A light tint of the picked button's blue. Worked out here, not once:
+    // the window's color can change before the first window is shown.
+    const Fl_Color tint = fl_color_average(ACCENT, FL_BACKGROUND_COLOR, 0.12f);
+
     std::vector<TextSpan> spans;
-    for (const WordEntry& entry : entries){
+    for (size_t i = 0; i < entries.size(); ++i){
+        const WordEntry& entry = entries[i];
+        const bool is_picked = picked == i;
+        // Each part of the entry, tinted if it's the picked one
+        auto add = [&](std::string text, TextStyle style = {}, int link = -1){
+            if (is_picked) style.band = tint;
+            spans.push_back({std::move(text), style, link});
+        };
+
+        if (picked){
+            add(PICK_LABEL, is_picked ? PICKED : PICK, static_cast<int>(i));
+            add("  ");
+        }
         if (!entry.forms.empty()){
             // Kana-only words have just the reading, which then is the word
             const WordForm& main = entry.forms.front();
             if (main.word.empty()){
-                spans.push_back({main.reading, WORD});
+                add(main.reading, WORD);
             } else {
-                spans.push_back({main.word, WORD});
-                spans.push_back({"  " + main.reading, READING});
+                add(main.word, WORD);
+                add("  " + main.reading, READING);
             }
         }
-        if (entry.is_common) spans.push_back({"  common word", COMMON});
+        if (entry.is_common) add("  common word", COMMON);
         // As Yomitan shows it: JPDBv2㋕ 312, 19896㋕
         if (!entry.frequencies.empty()){
-            spans.push_back({"  " + entry.frequency_source + " ", FREQUENCY_SOURCE});
-            spans.push_back({join(entry.frequencies, ", "), FREQUENCY});
+            add("  " + entry.frequency_source + " ", FREQUENCY_SOURCE);
+            add(join(entry.frequencies, ", "), FREQUENCY);
         }
-        spans.push_back({"\n"});
+        add("\n");
 
         int n = 1;
         for (const WordSense& sense : entry.senses){
-            spans.push_back({std::format("    {}. ", n++), NUMBER});
-            spans.push_back({join(sense.definitions, "; "), DEFINITION});
+            add(std::format("    {}. ", n++), NUMBER);
+            add(join(sense.definitions, "; "), DEFINITION);
             if (!sense.parts_of_speech.empty())
-                spans.push_back({"  " + join(sense.parts_of_speech, ", "), PART_OF_SPEECH});
-            spans.push_back({"\n"});
+                add("  " + join(sense.parts_of_speech, ", "), PART_OF_SPEECH);
+            add("\n");
         }
 
         if (entry.forms.size() > 1){
             std::vector<std::string> others;
-            for (size_t i = 1; i < entry.forms.size(); ++i){
-                const WordForm& form = entry.forms[i];
+            for (size_t f = 1; f < entry.forms.size(); ++f){
+                const WordForm& form = entry.forms[f];
                 if (form.word.empty()) others.push_back(form.reading);
                 else others.push_back(std::format("{} ({})", form.word, form.reading));
             }
-            spans.push_back({"    Other forms: " + join(others, ", ") + '\n', OTHER_FORMS});
+            add("    Other forms: " + join(others, ", ") + '\n', OTHER_FORMS);
         }
+        // The blank line between entries isn't tinted
         spans.push_back({"\n"});
     }
 

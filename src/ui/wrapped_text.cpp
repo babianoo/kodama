@@ -15,6 +15,8 @@
 
 // Space between the text and the widget's edges
 static constexpr int PAD = 6;
+// Space between a link's text and its button's top and bottom
+static constexpr int LINK_PAD_Y = 2;
 
 // Bytes in the UTF-8 character starting at s[i]. At least 1, so a broken
 // byte still moves the loops below forward.
@@ -39,12 +41,13 @@ void WrappedText::text(const std::vector<TextSpan>& spans){
     for (const TextSpan& span : spans){
         if (span.text.empty()) continue;
         full_text += span.text;
-        runs.push_back({full_text.size(), span.style});
+        runs.push_back({full_text.size(), span.style, span.link});
     }
     if (runs.empty()) runs.push_back({0, {}});
 
-    // Its offsets were into the old text
+    // Its offsets were into the old text, and its links may be gone
     sel_anchor = sel_cursor = 0;
+    pressed_link = -1;
     rewrap();
     redraw();
 }
@@ -158,15 +161,22 @@ size_t WrappedText::fit(size_t from, size_t to, double max_w) const {
 
 void WrappedText::measure(Line& line) const {
     int ascent = 0, descent = 0;
+    // At least as tall as a link's button on it
+    int button_h = 0;
+    line.band.reset();
     // An empty line is as tall as the text it would have
     const size_t last = line.end > line.start ? run_at(line.end - 1) : run_at(line.start);
     for (size_t r = run_at(line.start); r <= last; ++r){
         set_font(runs[r].style);
         ascent = std::max(ascent, fl_height() - fl_descent());
         descent = std::max(descent, fl_descent());
+        if (runs[r].link >= 0) button_h = std::max(button_h, fl_height() + 2 * LINK_PAD_Y);
+        if (runs[r].style.band && !line.band) line.band = runs[r].style.band;
     }
-    line.h = ascent + descent;
-    line.baseline = ascent;
+    // The extra height split above and below the text
+    const int extra = std::max(0, button_h - (ascent + descent));
+    line.h = ascent + descent + extra;
+    line.baseline = ascent + extra / 2;
 }
 
 size_t WrappedText::offset_at(int mouse_x, int mouse_y){
@@ -195,10 +205,45 @@ size_t WrappedText::offset_at(int mouse_x, int mouse_y){
     return end;
 }
 
+int WrappedText::link_at(int mouse_x, int mouse_y) const {
+    const int text_y = mouse_y - (y() + PAD);
+    const auto it = std::find_if(lines.begin(), lines.end(), [&](const Line& line){
+        return text_y >= line.y && text_y < line.y + line.h;
+    });
+    if (it == lines.end()) return -1;
+
+    // Each piece of the line, as draw_line() places them
+    const Line& line = *it;
+    double piece_x = x() + PAD + line.indent;
+    size_t from = line.start;
+    for (size_t r = run_at(from); from < line.end; ++r){
+        const size_t piece_end = std::min(line.end, runs[r].end);
+        set_font(runs[r].style);
+        const double piece_w = fl_width(full_text.data() + from, static_cast<int>(piece_end - from));
+        if (runs[r].link >= 0 && mouse_x >= piece_x && mouse_x < piece_x + piece_w) return runs[r].link;
+        piece_x += piece_w;
+        from = piece_end;
+    }
+    return -1;
+}
+
+void WrappedText::set_cursor(bool over_link){
+    if (over_link == hand_cursor) return;
+    hand_cursor = over_link;
+    window()->cursor(over_link ? FL_CURSOR_HAND : FL_CURSOR_INSERT);
+}
+
 std::string WrappedText::selected_text() const {
     const size_t sel_lo = std::min(sel_anchor, sel_cursor), sel_hi = std::max(sel_anchor, sel_cursor);
-    // Straight from full_text, so wrapped lines come out as the one line they are
-    return full_text.substr(sel_lo, sel_hi - sel_lo);
+    // Straight from full_text, so wrapped lines come out as the one line
+    // they are, but without the links' buttons
+    std::string selected;
+    for (size_t from = sel_lo, r = run_at(sel_lo); from < sel_hi; ++r){
+        const size_t piece_end = std::min(sel_hi, runs[r].end);
+        if (runs[r].link < 0) selected.append(full_text, from, piece_end - from);
+        from = piece_end;
+    }
+    return selected;
 }
 
 void WrappedText::copy_selection(int destination) const {
@@ -232,7 +277,12 @@ void WrappedText::show_menu(){
 int WrappedText::handle(int event){
     switch (event){
     case FL_ENTER:
-        window()->cursor(FL_CURSOR_INSERT);    // The I-beam, like over a text field
+        // The I-beam, like over a text field, then the hand if it's over a link
+        hand_cursor = false;
+        window()->cursor(FL_CURSOR_INSERT);
+        [[fallthrough]];
+    case FL_MOVE:
+        set_cursor(link_at(Fl::event_x(), Fl::event_y()) >= 0);
         return 1;    // Needed to get FL_LEAVE too
     case FL_LEAVE:
         window()->cursor(FL_CURSOR_DEFAULT);
@@ -245,11 +295,19 @@ int WrappedText::handle(int event){
             return 1;
         }
         if (Fl::event_button() != FL_LEFT_MOUSE) return 0;
+        // A link's button is pressed, like a button: it acts when the
+        // mouse is let go over it
+        pressed_link = link_at(Fl::event_x(), Fl::event_y());
+        if (pressed_link >= 0){
+            redraw();
+            return 1;
+        }
         take_focus();    // So Ctrl+C comes here
         sel_anchor = sel_cursor = offset_at(Fl::event_x(), Fl::event_y());
         redraw();
         return 1;    // Needed to get FL_DRAG and FL_RELEASE too
     case FL_DRAG: {
+        if (pressed_link >= 0) return 1;
         const size_t cursor = offset_at(Fl::event_x(), Fl::event_y());
         if (cursor != sel_cursor){
             sel_cursor = cursor;
@@ -258,6 +316,16 @@ int WrappedText::handle(int event){
         return 1;
     }
     case FL_RELEASE:
+        if (pressed_link >= 0){
+            const int link = pressed_link;
+            pressed_link = -1;
+            redraw();
+            // The listener may replace the text, so it's called last
+            if (Fl::event_button() == FL_LEFT_MOUSE && link_at(Fl::event_x(), Fl::event_y()) == link
+                && link_listener)
+                link_listener(link);
+            return 1;
+        }
         copy_selection(0);
         if (select_listener && Fl::event_button() == FL_LEFT_MOUSE && sel_anchor != sel_cursor) select_listener();
         return 1;
@@ -290,9 +358,22 @@ void WrappedText::draw_line(const Line& line, int x, int baseline, bool on_selec
 
         set_font(runs[r].style);
         const double piece_w = fl_width(piece, len);
-        // The selection's highlight takes its place
         const std::optional<Fl_Color>& background = runs[r].style.background;
-        if (background && !on_selection){
+        int piece_baseline = baseline;
+        if (runs[r].link >= 0){
+            // A small button in the middle of the line, with the text in
+            // the middle of it
+            const int button_h = fl_height() + 2 * LINK_PAD_Y;
+            const int top = baseline - line.baseline + (line.h - button_h) / 2;
+            piece_baseline = top + LINK_PAD_Y + fl_height() - fl_descent();
+            if (!on_selection){
+                const Fl_Boxtype box = runs[r].link == pressed_link ? FL_ROUND_DOWN_BOX : FL_ROUND_UP_BOX;
+                const Fl_Color button = background.value_or(FL_BACKGROUND_COLOR);
+                const int left = static_cast<int>(piece_x), right = static_cast<int>(piece_x + piece_w + 0.5);
+                fl_draw_box(box, left, top, right - left, button_h, active_r() ? button : fl_inactive(button));
+            }
+        } else if (background && !on_selection){
+            // The selection's highlight takes its place
             fl_color(active_r() ? *background : fl_inactive(*background));
             // Rounded out, so pieces side by side leave no gap between them
             const int left = static_cast<int>(piece_x), right = static_cast<int>(piece_x + piece_w + 0.5);
@@ -305,7 +386,7 @@ void WrappedText::draw_line(const Line& line, int x, int baseline, bool on_selec
         if (on_selection) color = fl_contrast(color, selection_color());
         fl_color(color);
         // This fl_draw() draws the text as is: no '@' symbols, no '&' underlines
-        fl_draw(piece, len, static_cast<int>(piece_x), baseline);
+        fl_draw(piece, len, static_cast<int>(piece_x), piece_baseline);
 
         piece_x += piece_w;
         from = piece_end;
@@ -322,6 +403,10 @@ void WrappedText::draw(){
         // Most lines are scrolled out of view; skip those
         if (!fl_not_clipped(x(), line_y, w(), line.h)) continue;
 
+        if (line.band){
+            fl_color(active_r() ? *line.band : fl_inactive(*line.band));
+            fl_rectf(x(), line_y, w(), line.h);
+        }
         const int text_x = x() + PAD + line.indent, baseline = line_y + line.baseline;
         draw_line(line, text_x, baseline, false);
 

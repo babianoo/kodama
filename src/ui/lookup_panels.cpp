@@ -55,6 +55,7 @@ LookupPanels::LookupPanels(int x, int y, int w, int h){
     lookup_scroll->color(FL_BACKGROUND_COLOR);
     lookup_view = new WrappedText(panel_x, y, lookup_scroll->content_w());
     lookup_view->color(FL_BACKGROUND_COLOR);
+    lookup_view->on_link([this](int index){ pick(index); });
     lookup_scroll->end();
 }
 
@@ -73,7 +74,8 @@ void LookupPanels::show_text(const std::string& text, std::span<const UnsureWord
     set_text(spans);
 
     text_ = text;
-    entry.reset();
+    entries.clear();
+    picked = 0;
     keyword.clear();
     // A lookup still running is of the text there was
     ++latest;
@@ -88,7 +90,8 @@ void LookupPanels::show_note(const std::string& note){
     else set_text({{note, NOTE}});
     const bool changed = !text_.empty();
     text_.clear();
-    entry.reset();
+    entries.clear();
+    picked = 0;
     keyword.clear();
     ++latest;
     set_panel({});
@@ -145,15 +148,24 @@ void LookupPanels::on_lookup_done(void* data){
     // What a card highlights in the sentence: the word, not the particle
     // selected with it
     self->keyword = result->matched.empty() ? result->keyword : result->matched;
-    if (result->entries.empty()) self->entry.reset();
-    else self->entry.emplace(result->entries.front());
+    self->entries = std::move(result->entries);
+    self->picked = 0;
 
     if (!result->error.empty())
         self->set_panel({{std::format("Couldn't look up {}: {}", result->keyword, result->error), NOTE}});
-    else if (result->entries.empty())
+    else if (self->entries.empty())
         self->set_panel({{std::format("Nothing found for {}. Try selecting less, or the word's dictionary form.",
                                       result->keyword), NOTE}});
-    else self->set_panel(format_entries(result->entries));
+    else self->set_panel(format_entries(self->entries, self->picked));
+}
+
+void LookupPanels::pick(int index){
+    if (index < 0 || static_cast<size_t>(index) >= entries.size()) return;
+    picked = static_cast<size_t>(index);
+    // Not set_panel(): the panel stays scrolled where it is, at the button
+    // just clicked. The entries don't change height.
+    lookup_view->text(format_entries(entries, picked));
+    lookup_scroll->redraw();
 }
 
 void LookupPanels::translate(const Settings& settings){
@@ -243,12 +255,13 @@ void LookupPanels::fill(CardDraft& draft) const {
     draft.sentence = text_;
     // What was selected to look up, as it's written in the text
     draft.highlight = keyword;
-    if (entry && !entry->forms.empty()){
+    if (picked < entries.size() && !entries[picked].forms.empty()){
+        const WordEntry& entry = entries[picked];
         // Kana-only words have just the reading, which then is the word
-        const WordForm& form = entry->forms.front();
+        const WordForm& form = entry.forms.front();
         draft.word = form.word.empty() ? form.reading : form.word;
         draft.reading = form.reading;
-        draft.meaning = meanings(*entry);
-        draft.glossary_html = entry->glossary_html;
+        draft.meaning = meanings(entry);
+        draft.glossary_html = entry.glossary_html;
     }
 }
