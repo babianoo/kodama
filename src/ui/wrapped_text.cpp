@@ -15,8 +15,8 @@
 
 // Space between the text and the widget's edges
 static constexpr int PAD = 6;
-// Space between a link's text and its button's top and bottom
-static constexpr int LINK_PAD_Y = 2;
+// Inside a link's circle while the mouse is down on it
+static const Fl_Color LINK_PRESSED = fl_rgb_color(200, 200, 200);
 
 // Bytes in the UTF-8 character starting at s[i]. At least 1, so a broken
 // byte still moves the loops below forward.
@@ -161,8 +161,8 @@ size_t WrappedText::fit(size_t from, size_t to, double max_w) const {
 
 void WrappedText::measure(Line& line) const {
     int ascent = 0, descent = 0;
-    // At least as tall as a link's button on it
-    int button_h = 0;
+    // At least as tall as a link's circle on it
+    int circle_h = 0;
     line.band.reset();
     // An empty line is as tall as the text it would have
     const size_t last = line.end > line.start ? run_at(line.end - 1) : run_at(line.start);
@@ -170,11 +170,11 @@ void WrappedText::measure(Line& line) const {
         set_font(runs[r].style);
         ascent = std::max(ascent, fl_height() - fl_descent());
         descent = std::max(descent, fl_descent());
-        if (runs[r].link >= 0) button_h = std::max(button_h, fl_height() + 2 * LINK_PAD_Y);
+        if (runs[r].link >= 0) circle_h = std::max(circle_h, static_cast<int>(runs[r].style.size));
         if (runs[r].style.band && !line.band) line.band = runs[r].style.band;
     }
     // The extra height split above and below the text
-    const int extra = std::max(0, button_h - (ascent + descent));
+    const int extra = std::max(0, circle_h - (ascent + descent));
     line.h = ascent + descent + extra;
     line.baseline = ascent + extra / 2;
 }
@@ -359,20 +359,28 @@ void WrappedText::draw_line(const Line& line, int x, int baseline, bool on_selec
         set_font(runs[r].style);
         const double piece_w = fl_width(piece, len);
         const std::optional<Fl_Color>& background = runs[r].style.background;
-        int piece_baseline = baseline;
         if (runs[r].link >= 0){
-            // A small button in the middle of the line, with the text in
-            // the middle of it
-            const int button_h = fl_height() + 2 * LINK_PAD_Y;
-            const int top = baseline - line.baseline + (line.h - button_h) / 2;
-            piece_baseline = top + LINK_PAD_Y + fl_height() - fl_descent();
-            if (!on_selection){
-                const Fl_Boxtype box = runs[r].link == pressed_link ? FL_ROUND_DOWN_BOX : FL_ROUND_UP_BOX;
-                const Fl_Color button = background.value_or(FL_BACKGROUND_COLOR);
-                const int left = static_cast<int>(piece_x), right = static_cast<int>(piece_x + piece_w + 0.5);
-                fl_draw_box(box, left, top, right - left, button_h, active_r() ? button : fl_inactive(button));
+            // The circle in the middle of the room its text makes, in the
+            // text's place, and on top of the selection's highlight too
+            const int d = runs[r].style.size;
+            const int left = static_cast<int>(piece_x + (piece_w - d) / 2 + 0.5);
+            const int top = baseline - line.baseline + (line.h - d) / 2;
+            const auto shade = [this](Fl_Color color){ return active_r() ? color : fl_inactive(color); };
+            fl_color(shade(runs[r].link == pressed_link ? LINK_PRESSED : FL_WHITE));
+            fl_pie(left, top, d, d, 0, 360);
+            if (background){
+                const int dot = d / 2;
+                fl_color(shade(*background));
+                fl_pie(left + (d - dot) / 2, top + (d - dot) / 2, dot, dot, 0, 360);
             }
-        } else if (background && !on_selection){
+            fl_color(shade(runs[r].style.color));
+            fl_arc(left, top, d, d, 0, 360);
+
+            piece_x += piece_w;
+            from = piece_end;
+            continue;
+        }
+        if (background && !on_selection){
             // The selection's highlight takes its place
             fl_color(active_r() ? *background : fl_inactive(*background));
             // Rounded out, so pieces side by side leave no gap between them
@@ -386,7 +394,7 @@ void WrappedText::draw_line(const Line& line, int x, int baseline, bool on_selec
         if (on_selection) color = fl_contrast(color, selection_color());
         fl_color(color);
         // This fl_draw() draws the text as is: no '@' symbols, no '&' underlines
-        fl_draw(piece, len, static_cast<int>(piece_x), piece_baseline);
+        fl_draw(piece, len, static_cast<int>(piece_x), baseline);
 
         piece_x += piece_w;
         from = piece_end;

@@ -13,7 +13,7 @@
 // window.
 //
 // With picked, the index of the entry a card is made of, each entry starts
-// with a Pick button: a link whose number is the entry's index. The picked
-// one's button is blue, and the entry is tinted.
+// with a small circle that picks it: a link whose number is the entry's
+// index. The picked one's circle has a blue dot, and the entry is tinted.
 std::vector<TextSpan> format_entries(const std::vector<WordEntry>& entries,
                                      std::optional<size_t> picked = std::nullopt);

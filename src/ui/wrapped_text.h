@@ -15,7 +15,7 @@ struct TextStyle {
     Fl_Fontsize size = FL_NORMAL_SIZE;
     Fl_Color color = FL_FOREGROUND_COLOR;
     // Filled in behind the text, like a highlighter's, if there's one. A
-    // link's button is this color instead, or the window's.
+    // link's circle gets a dot of it in the middle instead.
     std::optional<Fl_Color> background{};
     // Filled in across the widget's whole width behind every line the text
     // is on, e.g. to set a few lines apart from the rest
@@ -26,10 +26,13 @@ struct TextStyle {
 struct TextSpan {
     std::string text;
     TextStyle style{};
-    // If not negative, the text is a small button, and clicking it calls
-    // on_link()'s listener with this number. Pad its text with non-breaking
-    // spaces (U+00A0), not plain ones, so they're inside the button: plain
-    // ones would be trimmed or wrapped at.
+    // If not negative, the span is a small round button, like a radio
+    // button's, and clicking it calls on_link()'s listener with this
+    // number. It's a white circle as wide as the style's size, outlined in
+    // its color, with a dot of its background in the middle if it has one.
+    // The text isn't drawn; it only makes room for the circle, so make it
+    // non-breaking spaces (U+00A0): plain ones would be trimmed or wrapped
+    // at.
     int link = -1;
 };
 
@@ -47,8 +50,8 @@ struct TextSpan {
 // Right-clicking opens a menu with Copy and Select All; it leaves the
 // selection as it is, so Copy copies what was selected before.
 //
-// Uses selection_color() behind the selected part. A link's button can't
-// be selected by starting a drag on it, and its text isn't copied.
+// Uses selection_color() behind the selected part. A drag can't start on a
+// link's circle, and a link's text isn't copied.
 class WrappedText : public Fl_Widget {
 public:
     // Starts with no text, so only as tall as its padding

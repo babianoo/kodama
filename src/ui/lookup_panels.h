@@ -94,7 +94,7 @@ private:
 
     std::string text_;
     // The entries of the last lookup, if any, the one a card gets, picked
-    // with its Pick button (the first, until another is picked), and what
+    // with the circle before it (the first, until another is picked), and what
     // was looked up
     std::vector<WordEntry> entries;
     size_t picked = 0;

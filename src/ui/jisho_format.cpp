@@ -16,12 +16,13 @@ static const TextStyle PART_OF_SPEECH{FL_HELVETICA_ITALIC, 12, DIM};
 static const TextStyle OTHER_FORMS{FL_HELVETICA, 13, DIM};
 static const TextStyle FREQUENCY_SOURCE{FL_HELVETICA_BOLD, 12, fl_rgb_color(30, 110, 130)};
 static const TextStyle FREQUENCY{FL_HELVETICA, 12, DIM};
-// The Pick buttons: plain, and blue for the picked entry. Same font, so
-// the words after them line up either way.
-static const TextStyle PICK{FL_HELVETICA, 12};
-static const TextStyle PICKED{FL_HELVETICA, 12, FL_WHITE, ACCENT};
-// Non-breaking spaces (U+00A0) around it, so they're inside the button
-static constexpr const char* PICK_LABEL = "\xC2\xA0\xC2\xA0\xC2\xA0Pick\xC2\xA0\xC2\xA0\xC2\xA0";
+// The circles that pick an entry: 12 pixels wide, outlined in black, and
+// with a blue dot for the picked entry
+static const TextStyle PICK{FL_HELVETICA, 12, FL_BLACK};
+static const TextStyle PICKED{FL_HELVETICA, 12, FL_BLACK, ACCENT};
+// Non-breaking spaces (U+00A0), which make room for a circle: a bit
+// wider than it, so it doesn't touch what's beside it
+static constexpr const char* PICK_ROOM = "\xC2\xA0\xC2\xA0\xC2\xA0\xC2\xA0\xC2\xA0";
 
 static std::string join(const std::vector<std::string>& parts, std::string_view separator){
     std::string joined;
@@ -53,8 +54,8 @@ std::vector<TextSpan> format_entries(const std::vector<WordEntry>& entries, std:
         };
 
         if (picked){
-            add(PICK_LABEL, is_picked ? PICKED : PICK, static_cast<int>(i));
-            add("  ");
+            add(PICK_ROOM, is_picked ? PICKED : PICK, static_cast<int>(i));
+            add(" ");
         }
         if (!entry.forms.empty()){
             // Kana-only words have just the reading, which then is the word

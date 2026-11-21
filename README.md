@@ -244,8 +244,8 @@ the desktop's screenshot portal (xdg-desktop-portal), which:
    likely) are highlighted in yellow: listen for those before trusting
    them.
 4. Select text in the transcript to look it up. The card gets the first
-   entry found; to use another, press its **Pick** button. The picked
-   entry is tinted blue.
+   entry found; to use another, click the circle before it. The picked
+   entry's circle has a blue dot, and the entry is tinted blue.
 5. To make a card, press **Add to Anki**, check the fields, crop the
    screenshot to the video (the last crop is remembered), and press
    **Add**. Cards are tagged `kodama`.
