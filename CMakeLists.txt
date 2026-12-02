@@ -232,6 +232,7 @@ add_executable(kodama
     src/core/whisper_models.cpp
     src/core/word_lookup.cpp
     src/core/zip_archive.cpp
+    src/ui/audio_pane.cpp
     src/ui/bring_to_front.cpp
     src/ui/capture_window.cpp
     src/ui/card_window.cpp
@@ -254,8 +255,9 @@ add_executable(kodama
     src/ui/jisho_format.cpp
     src/ui/lookup_panels.cpp
     src/ui/main_window.cpp
+    src/ui/mode_switch.cpp
     src/ui/model_downloader.cpp
-    src/ui/screen_window.cpp
+    src/ui/screen_pane.cpp
     src/ui/search_bar.cpp
     src/ui/settings_store.cpp
     src/ui/settings_window.cpp

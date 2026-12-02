@@ -28,8 +28,9 @@ stash shows what each line says.
 
 For games and visual novels, a second shortcut reads the text on the
 screen instead (OCR, with [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)'s
-models, also on your own machine), into the same kind of window: look
-words up, translate, and add cards the same way.
+models, also on your own machine). It opens the same window on its
+**Screen** side; **Audio** is a click (or F2) away, so a visual novel's
+line can be read off the screen and its voice put on the same card.
 
 The main window is also a lookup tool: type or paste text, or record it
 from the microphone (Record Input in the **+** menu), and search Jisho, DeepL or MyMemory. Successful
@@ -267,7 +268,8 @@ the desktop's screenshot portal (xdg-desktop-portal), which:
    entry's circle has a blue dot, and the entry is tinted blue.
 5. To make a card, press **Add to Anki**, check the fields, crop the
    screenshot to the video (the last crop is remembered), and press
-   **Add**. Cards are tagged `kodama`.
+   **Add**. The card gets the selected audio unless you untick it;
+   **Play** there plays it. Cards are tagged `kodama`.
 
    While it records, Kodama also keeps a screenshot every 3 seconds,
    so you don't have to press the shortcut at the right moment. The card
@@ -315,14 +317,31 @@ runs while you watch, which can slow down a game.
 
 ## Using a screen capture
 
-1. Press the screen capture shortcut in the game. The window opens with a
-   screenshot, and the text on it is read. The first time, the models
-   that read it are downloaded (about 30 MB).
+The capture window has two sides, switched with the buttons at its top
+or **F2**: **Audio**, the waveform above, and **Screen**, the
+screenshots. Each has its own text and lookups, and a green dot on the
+other side says it has text too. The capture shortcut opens it on Audio,
+the screen capture shortcut on Screen; both take the same: the audio in
+the buffer and the screenshots kept while it played.
+
+1. Press the screen capture shortcut in the game. The window opens on
+   Screen with the screenshot taken then, and the text on it is read. The
+   first time, the models that read it are downloaded (about 30 MB).
+   After that, a capture opened on Audio reads the screen in the
+   background too, so it's there when you switch.
 2. Drag around the text box in the screenshot to read only that. It's
    kept for the game, so the next screen capture there reads only it too.
    **Whole screen** goes back to all of it.
-3. Select text to look it up, and **Add to Anki** as with a capture. The
-   card has no audio.
+3. If the line you wanted is already gone, click an earlier screenshot in
+   the row under it (taken every 3 seconds, as for cards) to read that
+   one instead.
+4. Select text to look it up, and **Add to Anki** as with a capture. The
+   card gets the screenshot the text was read from, and the audio
+   selected on the Audio side, e.g. a visual novel's voice line: switch
+   to Audio to select it and hear it first. Untick it on the card for a
+   game without voices; the next card from the screen starts the same.
+   With the buffer off there's no audio, and only the screenshot taken
+   when you pressed the shortcut.
 
 ![The capture window: the selected line's waveform, its transcript with 映画 selected, and Jisho's entries for it](docs/lookup.png)
 

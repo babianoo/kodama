@@ -13,20 +13,21 @@ class CaptureWindow;
 class ClipPlayer;
 class ControllerListener;
 class FrameRecorder;
-class ScreenWindow;
 class SettingsStore;
 class SharedTranscriber;
 class StashStore;
 class StashTranscriber;
+struct Capture;
 struct StashEntry;
 
 // Runs the rolling buffer of what the computer plays, from startup until
 // the app quits, as the Buffer settings say: on or off, how long, and on
 // Windows the capture shortcut. When the shortcut is pressed, it opens
-// what's in the buffer in the capture window. The screen capture shortcut
-// opens a screenshot in the screen window instead, to read its text. The
-// stash shortcut saves what the capture shortcut would open, without
-// opening anything, to look at after the episode.
+// what's in the buffer in the capture window, with the screenshots taken
+// while it played. The screen capture shortcut opens the same in the
+// capture window's screen half instead, to read its text. The stash
+// shortcut saves what the capture shortcut would open, without opening
+// anything, to look at after the episode.
 //
 // UI thread only, like the widgets.
 class Capturer {
@@ -66,8 +67,9 @@ public:
     // taken now and those kept every few seconds before it, as the
     // shortcut does
     void capture();
-    // Opens a screenshot taken now in the screen window, which reads its
-    // text, as the screen shortcut does
+    // Opens the same in the capture window's screen half, which reads the
+    // text on the screenshot taken now, as the screen shortcut does. Works
+    // with the buffer off too, without the audio.
     void read_screen();
     // Saves the last seconds and a screenshot taken now in the stash,
     // without opening a window or taking the focus, as the stash shortcut
@@ -104,11 +106,10 @@ private:
     // The same from a controller. Null if it couldn't be set up.
     std::unique_ptr<ControllerListener> controller_listener;
     std::string controller_error_;
-    // Created on the first capture. Not plain members: constructing a
+    // Created on the first capture. Not a plain member: constructing a
     // window makes it the current group, and the Capturer is created
     // before the main window.
     std::unique_ptr<CaptureWindow> capture_win;
-    std::unique_ptr<ScreenWindow> screen_win;
     // Plays the stash chime. Created on the first one, so a machine
     // without audio output only finds out then.
     std::unique_ptr<ClipPlayer> chime_player;
@@ -116,6 +117,10 @@ private:
     std::unique_ptr<StashTranscriber> stash_transcriber;
 
     static size_t index(HotkeyAction action){ return static_cast<size_t>(action); }
+    // What both capture shortcuts open: the audio in the buffer if it's
+    // recording, the screenshots kept while it played, and one taken now,
+    // or why it couldn't be
+    Capture take();
     // Does what a shortcut for action does, from the keyboard or a
     // controller
     void press(HotkeyAction action);

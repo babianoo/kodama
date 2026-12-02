@@ -26,7 +26,6 @@
 #include "core/stash.h"
 #include "ui/capture_window.h"
 #include "ui/controller_listener.h"
-#include "ui/screen_window.h"
 #include "ui/settings_store.h"
 #include "ui/stash_store.h"
 #include "ui/stash_transcriber.h"
@@ -208,6 +207,34 @@ void Capturer::on_follow_tick(void* data){
     Fl::repeat_timeout(FOLLOW_TICK, on_follow_tick, data);
 }
 
+Capture Capturer::take(){
+    // The audio first, since the screenshot takes a tenth of a second.
+    // All of it before the window opens and covers anything.
+    Capture capture;
+    const double now = clock_now();
+    capture.captured_at = now;
+    capture.selection_seconds = settings.get().buffer.selection_seconds;
+    double seconds = settings.get().buffer.seconds;
+    if (recording()){
+        capture.audio = buffer->snapshot();
+        capture.rate = AudioBuffer::SAMPLE_RATE;
+        seconds = static_cast<double>(capture.audio.size()) / AudioBuffer::SAMPLE_RATE;
+    }
+    // Those kept while the audio was playing
+    capture.frames = frame_recorder->frames(now - seconds, now);
+    // Which game it is, for the part of the screen kept for it. Before the
+    // screenshot, which may show the portal's dialog.
+    capture.app = focused_app();
+    try {
+        // Then the one taken now
+        capture.frames.push_back(keep_frame(take_screenshot(), now));
+    } catch (const std::exception& e){
+        // Said where a screenshot is needed: reading it, or a card
+        capture.screenshot_error = e.what();
+    }
+    return capture;
+}
+
 void Capturer::capture(){
     if (!recording()){
         // Modal: waits for OK before returning
@@ -217,44 +244,21 @@ void Capturer::capture(){
             fl_alert("Nothing to capture: the buffer isn't recording.\n\n%s", error_.c_str());
         return;
     }
-    // The audio first, since the screenshot takes a tenth of a second.
-    // Both before the window opens and covers anything.
-    const double now = clock_now();
-    std::vector<float> audio = buffer->snapshot();
-    Image screenshot;
-    std::string screenshot_error;
-    try {
-        screenshot = take_screenshot();
-    } catch (const std::exception& e){
-        // Only needed for a card, which says so
-        screenshot_error = e.what();
-    }
-
-    // Those kept while the audio was playing, then the one taken now
-    std::vector<ScreenFrame> frames = frame_recorder->frames(
-        now - static_cast<double>(audio.size()) / AudioBuffer::SAMPLE_RATE, now);
-    if (!screenshot.empty()) frames.push_back(keep_frame(std::move(screenshot), now));
-
     if (!capture_win) capture_win = std::make_unique<CaptureWindow>(settings, transcriber);
-    capture_win->open(std::move(audio), AudioBuffer::SAMPLE_RATE, settings.get().buffer.selection_seconds,
-                      std::move(frames), std::move(screenshot_error), "Capture", {}, {}, now);
+    capture_win->open(take(), CaptureMode::Audio);
 }
 
 void Capturer::read_screen(){
-    // Which game it is, for the part of the screen kept for it. Before the
-    // screenshot, which may show the portal's dialog.
-    std::string app = focused_app();
-    Image screenshot;
-    try {
-        screenshot = take_screenshot();
-    } catch (const std::exception& e){
+    // With the audio too, when the buffer records, e.g. for a visual
+    // novel's voice line
+    Capture capture = take();
+    if (capture.frames.empty()){
         // Modal: waits for OK before returning
-        fl_alert("Couldn't read the screen:\n\n%s", e.what());
+        fl_alert("Couldn't read the screen:\n\n%s", capture.screenshot_error.c_str());
         return;
     }
-
-    if (!screen_win) screen_win = std::make_unique<ScreenWindow>(settings);
-    screen_win->open(std::move(screenshot), std::move(app));
+    if (!capture_win) capture_win = std::make_unique<CaptureWindow>(settings, transcriber);
+    capture_win->open(std::move(capture), CaptureMode::Screen);
 }
 
 void Capturer::stash_now(){
@@ -314,20 +318,25 @@ void Capturer::open_stashed(const StashEntry& entry){
         fl_alert("Couldn't open the stashed line:\n\n%s", e.what());
         return;
     }
-    const std::string title = std::format("Stashed line, {}", format_time(local_time(entry.time), "%a %H:%M"));
-    std::vector<ScreenFrame> frames = std::move(line.frames);
-    if (!line.screenshot.empty()) frames.push_back(keep_frame(std::move(line.screenshot), static_cast<double>(entry.time)));
+    Capture capture{.audio = std::move(line.audio), .rate = line.rate, .selection_seconds = line.selection_seconds,
+                    .frames = std::move(line.frames), .screenshot_error = std::move(line.screenshot_error),
+                    .app = entry.app, .captured_at = static_cast<double>(entry.time),
+                    .title = std::format("Stashed line, {}", format_time(local_time(entry.time), "%a %H:%M")),
+                    // By the time a card is added, the line may be gone
+                    // already, e.g. deleted in the stash window meanwhile;
+                    // removing it again does nothing
+                    .on_card_added = [this, id = entry.id]{
+                        try {
+                            stash.remove(id);
+                        } catch (const std::exception& e){
+                            std::cerr << std::format("Couldn't remove the stashed line {}: {}\n", id, e.what());
+                        }
+                    },
+                    .transcript = std::move(line.transcript)};
+    if (!line.screenshot.empty())
+        capture.frames.push_back(keep_frame(std::move(line.screenshot), static_cast<double>(entry.time)));
     if (!capture_win) capture_win = std::make_unique<CaptureWindow>(settings, transcriber);
-    // By the time a card is added, the line may be gone already, e.g.
-    // deleted in the stash window meanwhile; removing it again does nothing
-    capture_win->open(std::move(line.audio), line.rate, line.selection_seconds, std::move(frames),
-                      std::move(line.screenshot_error), title, [this, id = entry.id]{
-                          try {
-                              stash.remove(id);
-                          } catch (const std::exception& e){
-                              std::cerr << std::format("Couldn't remove the stashed line {}: {}\n", id, e.what());
-                          }
-                      }, std::move(line.transcript), static_cast<double>(entry.time));
+    capture_win->open(std::move(capture), CaptureMode::Audio);
 }
 
 void Capturer::chime(bool worked){

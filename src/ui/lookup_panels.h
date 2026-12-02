@@ -18,12 +18,13 @@ struct CardDraft;
 struct Settings;
 struct TextSpan;
 
-// The bottom half of the capture windows: the text on the left, big, and
-// a panel on the right. Selecting part of the text with the mouse looks it
-// up in the dictionary (look_up_word()), in the panel; translate() shows the whole text's DeepL
-// translation there instead, and so does auto_translate() for new text,
-// if the settings say so. The audio capture window's text is whisper's
-// transcript, the screen capture window's what was read on the screen.
+// The bottom half of each of the capture window's halves: the text on the
+// left, big, and a panel on the right. Selecting part of the text with the
+// mouse looks it up in the dictionary (look_up_word()), in the panel;
+// translate() shows the whole text's DeepL translation there instead, and
+// so does auto_translate() for new text, if the settings say so. The audio
+// half's text is whisper's transcript, the screen half's what was read on
+// the screen. Each has its own.
 //
 // Not a widget: it adds its widgets to the window being built, and the
 // window deletes them. UI thread only, like them.

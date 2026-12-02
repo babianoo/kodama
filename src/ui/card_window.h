@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -12,16 +13,23 @@
 
 // Only pointers and references to these are stored here, so the full
 // headers are included in card_window.cpp instead.
+class ClipPlayer;
 class ClipboardInput;
 class CropView;
 class FrameStrip;
 class SettingsStore;
 class Fl_Box;
 class Fl_Button;
+class Fl_Check_Button;
 class Fl_Widget;
+
+// Where a card's text came from: what was heard, or what was read on the
+// screen
+enum class CardSource { Audio, Screen };
 
 // What a card starts with, from a capture
 struct CardDraft {
+    CardSource source = CardSource::Audio;
     std::string word;
     std::string reading;
     std::string meaning;
@@ -32,7 +40,9 @@ struct CardDraft {
     std::string sentence;
     // The part of sentence that was looked up, as it's written there
     std::string highlight;
-    // The selection in the capture window
+    // The selection on the capture window's waveform. Empty if there's
+    // none. The card window can leave it out: it starts in a card of what
+    // was heard, and in one of the screen if the last such card had it.
     std::vector<float> audio;
     int rate = 0;
     // The screenshots to pick the picture from, oldest first: those kept
@@ -50,7 +60,8 @@ struct CardDraft {
 
 // The window "Add to Anki" opens: the card's text in fields that can be
 // edited, formatted like the user's Yomitan cards when added (see
-// format_card()), and the screenshot with a rectangle to crop it to, which starts
+// format_card()), whether it gets the audio (which can be played to
+// check it), and the screenshot with a rectangle to crop it to, which starts
 // where the last card's crop was. With more than one screenshot, a row of
 // them under it picks which. The card is only added when Add is
 // pressed, to the deck and note type chosen in Settings > Anki, each part
@@ -59,6 +70,8 @@ class CardWindow {
 public:
     // settings has to outlive the window
     explicit CardWindow(SettingsStore& settings);
+    // Defined in card_window.cpp, where ClipPlayer is complete
+    ~CardWindow();
 
     // One card window per app: copying makes no sense
     CardWindow(const CardWindow&) = delete;
@@ -83,8 +96,11 @@ private:
     ClipboardInput* meaning_input = nullptr;
     ClipboardInput* sentence_input = nullptr;
     ClipboardInput* highlight_input = nullptr;
-    // How long the audio is
+    // "None" when there's no audio. Otherwise whether the card gets it,
+    // with how long it is, and a button to hear it.
     Fl_Box* audio_info = nullptr;
+    Fl_Check_Button* audio_check = nullptr;
+    Fl_Button* play_btn = nullptr;
     CropView* crop_view = nullptr;
     // Under crop_view, shown only with more than one screenshot
     FrameStrip* frame_strip = nullptr;
@@ -100,13 +116,20 @@ private:
     Image screenshot;
     // Whether frame_strip is shown and the window grown for it
     bool strip_shown = false;
+    // Created on the first play, so a machine without audio output only
+    // finds out then
+    std::unique_ptr<ClipPlayer> player;
 
     // Static because FLTK callbacks are plain functions; the CardWindow
     // comes in through data.
     static void on_add(Fl_Widget* w, void* data);
     static void on_close(Fl_Widget* w, void* data);
+    static void on_play(Fl_Widget* w, void* data);
+    // A few times a second while playing: notices the end
+    static void on_play_tick(void* data);
 
     void add();
+    void stop_playing();
     // Hides the window, and forgets the card
     void close();
     // Shows draft's frame index in crop_view, cropped like the last one

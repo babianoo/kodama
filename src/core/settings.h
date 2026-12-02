@@ -129,6 +129,11 @@ struct AnkiSettings {
     // so it still fits after the resolution changes. crop_w == 0 when
     // there's none yet. The video is usually in the same place next time.
     double crop_x = 0, crop_y = 0, crop_w = 0, crop_h = 0;
+    // Whether a card of text read on the screen gets the audio selected on
+    // the waveform, as the last one did: a visual novel's voice line, but
+    // only music in a game without voices. A card of what was heard always
+    // starts with it.
+    bool screen_card_audio = true;
 
     static constexpr int MIN_QUALITY = 1;
     static constexpr int MAX_QUALITY = 100;
@@ -150,7 +155,8 @@ struct ScreenTextSettings {
     std::string shortcut = DEFAULT_SCREEN_SHORTCUT;
     // The part of the screen to read in each game, by the program that had
     // the focus (focused_app()), "" for any when the desktop doesn't say.
-    // Chosen in the screen window; a game with none is read whole.
+    // Chosen in the capture window's screen half; a game with none is read
+    // whole.
     std::map<std::string, ScreenArea> areas;
 };
 

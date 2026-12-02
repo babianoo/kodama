@@ -391,15 +391,45 @@ below).
 around them that needs no model is in src/core/ocr_text.h, tested.
 
 A screen capture has its own shortcut (`kodama --read-screen` on
-Linux, `Win+Alt+X` on Windows, set in Settings > Shortcuts) and its own
-window, `ScreenWindow`: the capture window's twin, with the screenshot
-where the waveform is, and the same text, lookup, Translate and Add to
-Anki below (`LookupPanels`, src/ui/lookup_panels.h, shared by both). The
-capture window has no OCR. A screen capture reads the screenshot as it
-opens: the part kept for the game, or all of it. Dragging a rectangle
-reads that and keeps it for the game; Whole screen forgets it. Cards from
-it have no audio. The models (about 30 MB, from PaddlePaddle on Hugging
-Face at a fixed commit, SHA-1 checked) download the first time.
+Linux, `Win+Alt+X` on Windows, set in Settings > Shortcuts). A screen
+capture reads the screenshot as it opens: the part kept for the game, or
+all of it. Dragging a rectangle reads that and keeps it for the game;
+Whole screen forgets it. The models (about 30 MB, from PaddlePaddle on
+Hugging Face at a fixed commit, SHA-1 checked) download the first time.
+
+**One window since December 2026.** It began as a window of its own,
+the capture window's twin. Now both shortcuts take the same capture (the
+buffer's audio if it records, the screenshots kept while it played, one
+taken now) and open the one capture window (src/ui/capture_window.h),
+which has two halves to switch between at the top, or with F2: Audio
+(`AudioPane`, the waveform and whisper) and Screen (`ScreenPane`, the
+screenshots and OCR). The shortcut only picks which is shown first. Each
+half has its own text, lookups and translation (a `LookupPanels` each),
+and a green dot on the other half's switch says it has text.
+
+- **Reading the kept screenshots.** Under the screenshot, a row of those
+  kept every few seconds (the card window's `FrameStrip`): clicking one
+  reads it instead, for a line that was already gone when the shortcut
+  was pressed. Each one's text is kept until the rectangle changes. The
+  kept ones are at most 1080 px tall and JPEG at quality 90, so whether
+  they read Japanese as well as the sharp screenshot is untried, most of
+  all small text on a 4K screen, which they halve: `read_text` on
+  shrunk JPEG copies of the 22 test screenshots would say.
+- **Audio on cards of the screen.** A card takes the text and word of
+  the half shown, and the audio selected on the waveform either way: a
+  visual novel's voice line, selected after switching to Audio. The card
+  window has a box to leave the audio out and a button to hear it. A card
+  of the screen starts with the box as the last one had it
+  (`anki.screen_card_audio`, on at first), since a game without voices
+  only has music to give. Its picture starts as the screenshot that was
+  read.
+- **Reading ahead.** A capture opened on Audio reads the screen in the
+  background, so switching shows the text at once, but only once the
+  models are downloaded (a capture of a video shouldn't download them),
+  and its translation waits until the half is shown, so nothing goes to
+  DeepL for a screen never looked at. Whisper never runs ahead: it waits
+  for Enter, and the model only starts loading when Audio is shown.
+- With the buffer off, the screen shortcut still works, without Audio.
 
 `build/read_text <models folder> <png>...` reads saved screenshots, for
 checking the OCR without the app: all 22 test screenshots read exactly
@@ -628,7 +658,8 @@ Decided while building the Linux side, all as suggested:
   already applied.
 - **Which monitor**: the one with the focused window.
 - **One window or two**: one capture window for the waveform, transcript
-  and lookup; the card is a second window, since it's optional.
+  and lookup; the card is a second window, since it's optional. Reading
+  the screen joined it later as a second half (phase 8).
 - **Hotkey while the window is open**: a new capture, replacing the one
   shown, since it's most likely a new line.
 

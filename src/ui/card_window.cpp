@@ -11,9 +11,11 @@
 #include <FL/fl_ask.H>
 #include <FL/Fl_Box.H>
 #include <FL/Fl_Button.H>
+#include <FL/Fl_Check_Button.H>
 
 #include "core/anki_connect.h"
 #include "core/card_format.h"
+#include "core/clip_player.h"
 #include "core/kodama_note_type.h"
 #include "core/media_encoding.h"
 #include "core/settings.h"
@@ -29,6 +31,8 @@ static constexpr int LABEL_W = 80;
 static constexpr int ROW_GAP = 6;
 static constexpr int BTN_W = 90, BTN_H = 28;
 static constexpr int CROP_H = 330;
+// Seconds between checks for the end of the audio while it plays
+static constexpr double PLAY_TICK = 0.1;
 
 // Pictures on cards are no taller than this, which keeps the collection
 // small and is plenty on a phone
@@ -62,9 +66,22 @@ CardWindow::CardWindow(SettingsStore& settings) : settings(settings){
     highlight_input->tooltip("The part of the sentence to show bigger and in color, as it's written there");
 
     label(y, "Audio");
+    // "None", or the box to tick and the button to hear it, in its place
     audio_info = new Fl_Box(field_x, y, field_w, PILL_H);
     audio_info->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
     audio_info->labelcolor(DIM);
+    const int play_x = win.w() - MARGIN - BTN_W;
+    audio_check = new Fl_Check_Button(field_x, y, play_x - MARGIN - field_x, PILL_H);
+    audio_check->clear_visible_focus();
+    audio_check->tooltip("Whether the card gets the line selected on the capture window's waveform. "
+                         "Select another there and add the card again to change it.");
+    audio_check->hide();
+    play_btn = new Fl_Button(play_x, y + (PILL_H - BTN_H) / 2, BTN_W, BTN_H, "Play");
+    play_btn->box(FL_ROUND_UP_BOX);
+    play_btn->clear_visible_focus();
+    play_btn->tooltip("Hear the audio the card gets");
+    play_btn->callback(on_play, this);
+    play_btn->hide();
     y += PILL_H + ROW_GAP;
 
     label(y, "Picture");
@@ -106,7 +123,13 @@ CardWindow::CardWindow(SettingsStore& settings) : settings(settings){
     win.callback(on_close, this);
 }
 
+CardWindow::~CardWindow(){
+    Fl::remove_timeout(on_play_tick, this);
+}
+
 void CardWindow::open(CardDraft new_draft, std::function<void()> new_on_added){
+    // What plays is the card there was
+    stop_playing();
     draft = std::move(new_draft);
     on_added = std::move(new_on_added);
     word_input->value(draft.word.c_str());
@@ -118,9 +141,21 @@ void CardWindow::open(CardDraft new_draft, std::function<void()> new_on_added){
     sentence_input->value(draft.sentence.c_str());
     highlight_input->value(draft.highlight.c_str());
 
-    if (draft.audio.empty()) audio_info->copy_label("None");
-    else audio_info->copy_label(std::format("{:.1f} s, the selection in the capture window",
+    if (draft.audio.empty()){
+        audio_info->copy_label("None");
+        audio_info->show();
+        audio_check->hide();
+        play_btn->hide();
+    } else {
+        audio_check->copy_label(std::format("{:.1f} s, the selection on the waveform",
                                             static_cast<double>(draft.audio.size()) / draft.rate).c_str());
+        // A card of what was heard has it; one of the screen as the last
+        // did, since a game without voices only has music to give
+        audio_check->value(draft.source == CardSource::Audio || settings.get().anki.screen_card_audio);
+        audio_info->hide();
+        audio_check->show();
+        play_btn->show();
+    }
 
     frame_strip->frames(&draft.frames, draft.captured_at, draft.frame);
     show_strip(draft.frames.size() > 1);
@@ -234,7 +269,7 @@ void CardWindow::add(){
         // Stored first, so the note can show them. If the note is then
         // refused, they stay in the media folder unused until Anki's Check
         // Media removes them.
-        if (!anki.audio_field.empty() && !draft.audio.empty()){
+        if (!anki.audio_field.empty() && !draft.audio.empty() && audio_check->value()){
             card.audio_file = std::format("{}_{}.wav", TAG, stamp);
             anki_store_media(card.audio_file, encode_wav(draft.audio, draft.rate));
         }
@@ -253,6 +288,12 @@ void CardWindow::add(){
         return;
     }
 
+    // The next card of the screen starts the same
+    if (draft.source == CardSource::Screen && !draft.audio.empty()){
+        const bool with_audio = audio_check->value() != 0;
+        settings.update([with_audio](Settings& s){ s.anki.screen_card_audio = with_audio; });
+    }
+
     // Before close() forgets it. A copy: what it calls may open this
     // window again with another card, replacing on_added.
     if (const std::function<void()> added = on_added) added();
@@ -263,7 +304,41 @@ void CardWindow::on_close(Fl_Widget*, void* data){
     static_cast<CardWindow*>(data)->close();
 }
 
+void CardWindow::on_play(Fl_Widget*, void* data){
+    CardWindow* self = static_cast<CardWindow*>(data);
+    if (self->player && self->player->playing()){
+        self->stop_playing();
+        return;
+    }
+    if (self->draft.audio.empty()) return;
+    try {
+        if (!self->player) self->player = std::make_unique<ClipPlayer>();
+        self->player->play(self->draft.audio, self->draft.rate);
+    } catch (const std::exception& e){
+        fl_alert("%s", e.what());
+        return;
+    }
+    self->play_btn->label("Stop");
+    Fl::add_timeout(PLAY_TICK, on_play_tick, self);
+}
+
+void CardWindow::on_play_tick(void* data){
+    CardWindow* self = static_cast<CardWindow*>(data);
+    if (!self->player->playing()){
+        self->stop_playing();
+        return;
+    }
+    Fl::repeat_timeout(PLAY_TICK, on_play_tick, data);
+}
+
+void CardWindow::stop_playing(){
+    Fl::remove_timeout(on_play_tick, this);
+    if (player) player->stop();
+    play_btn->label("Play");
+}
+
 void CardWindow::close(){
+    stop_playing();
     // Kept even when the card isn't added: it was moved to the video
     save_crop();
     win.hide();
