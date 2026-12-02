@@ -124,6 +124,25 @@ cmake --build build-dist -j --target kodama
 `build-dist/kodama.exe` then runs on its own. It only uses DLLs that
 come with Windows 10 and 11.
 
+### Windows (MSYS2), an `.exe` to hand out
+
+With MSYS2's UCRT64 packages instead of vcpkg, `-DKODAMA_STATIC=ON`
+links its static libraries into the `.exe` instead of copying their DLLs
+next to it:
+
+```bash
+cmake -B build-dist -G Ninja -DCMAKE_BUILD_TYPE=Release -DKODAMA_STATIC=ON -DCMAKE_EXE_LINKER_FLAGS=-s -DONNXRUNTIME_ROOT=<onnxruntime folder> -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON
+```
+
+```bash
+cmake --build build-dist -j --target kodama dictionary
+```
+
+Hand out `kodama.exe`, `onnxruntime.dll` and `jitendex.kdict` from
+`build-dist` together in one folder, with onnxruntime's `LICENSE` and
+`ThirdPartyNotices.txt`. The `.exe` also needs `vulkan-1.dll`, which GPU
+drivers install; build with `-DKODAMA_GPU=OFF` for PCs without one.
+
 ### The dictionary
 
 Configuring also fetches the latest [Jitendex](https://jitendex.org) zip

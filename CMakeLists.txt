@@ -8,6 +8,20 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # Write build/compile_commands.json so clangd knows the include paths
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+# One .exe to hand out, with MSYS2's (or another MinGW's) libraries linked
+# in rather than as DLLs next to it: README.md says how to build it. Only
+# onnxruntime.dll and the Vulkan loader GPU drivers install stay DLLs.
+option(KODAMA_STATIC "Link MinGW's libraries into the .exe instead of shipping their DLLs" OFF)
+if(KODAMA_STATIC)
+    if(NOT MINGW)
+        message(FATAL_ERROR "KODAMA_STATIC is for MinGW builds on Windows")
+    endif()
+    # Find libfoo.a before libfoo.dll.a, its DLL's import library. .lib is
+    # onnxruntime's, and .dll.a stays for what only comes as a DLL (Vulkan)
+    set(CMAKE_FIND_LIBRARY_SUFFIXES .a .lib .dll.a)
+    add_link_options(-static)
+endif()
+
 # --- Dependencies (must be installed on the system) ---
 find_package(PkgConfig REQUIRED)
 # Prefer FLTK's own CMake package (1.4+): its targets also link FLTK's
@@ -17,7 +31,33 @@ find_package(FLTK CONFIG QUIET)
 if(NOT FLTK_FOUND)
     find_package(FLTK REQUIRED)
 endif()
-find_package(CURL REQUIRED)
+if(KODAMA_STATIC)
+    # MSYS2's FLTK package names the import libraries of png, jpeg and zlib
+    # by path; link their static ones beside them instead
+    foreach(target fltk::fltk fltk::images fltk::forms fltk::gl)
+        if(TARGET ${target})
+            get_target_property(libs ${target} INTERFACE_LINK_LIBRARIES)
+            if(libs)
+                string(REPLACE ".dll.a" ".a" libs "${libs}")
+                set_target_properties(${target} PROPERTIES INTERFACE_LINK_LIBRARIES "${libs}")
+            endif()
+        endif()
+    endforeach()
+    # curl's own CMake package only has its DLL, and FindCURL asks
+    # pkg-config for the DLL's flags. --static's also list the libraries
+    # curl itself needs (OpenSSL, nghttp2, ...) and define CURL_STATICLIB
+    # (CURL_PC_STATIC_*). Its library folders are CURL_PC_'s: MSYS2's
+    # --static adds a /ucrt64/lib that's only a path inside its own shell
+    pkg_check_modules(CURL_PC REQUIRED libcurl)
+    add_library(CURL::libcurl INTERFACE IMPORTED)
+    set_target_properties(CURL::libcurl PROPERTIES
+        INTERFACE_INCLUDE_DIRECTORIES "${CURL_PC_STATIC_INCLUDE_DIRS}"
+        INTERFACE_COMPILE_OPTIONS "${CURL_PC_STATIC_CFLAGS_OTHER}"
+        INTERFACE_LINK_DIRECTORIES "${CURL_PC_LIBRARY_DIRS}"
+        INTERFACE_LINK_LIBRARIES "${CURL_PC_STATIC_LIBRARIES}")
+else()
+    find_package(CURL REQUIRED)
+endif()
 find_package(nlohmann_json 3.11 REQUIRED)
 # For saving the pictures on Anki cards. libjpeg-turbo is usually there
 # already, since FLTK loads JPEGs with it.
