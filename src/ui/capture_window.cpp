@@ -15,7 +15,6 @@
 #include <FL/fl_ask.H>
 #include <FL/Fl_Box.H>
 #include <FL/Fl_Button.H>
-#include <FL/Fl_Counter.H>
 #include <FL/Fl_Native_File_Chooser.H>
 
 #include "core/clip_player.h"
@@ -45,7 +44,7 @@ static constexpr int SUB_GAP = 4;
 static constexpr int TRACK_H = 34;
 static constexpr int SUB_ROW_H = 24;
 static constexpr int WHISPER_W = 130;
-static constexpr int SYNC_W = 170;
+static constexpr int SYNC_W = 90;
 static constexpr int REMOVE_W = 80;
 // How much taller the window is with them
 static constexpr int SUBTITLE_AREA_H = SUB_GAP + TRACK_H + SUB_GAP + SUB_ROW_H;
@@ -70,29 +69,6 @@ static std::string utf8_string(const std::filesystem::path& path){
     const std::u8string text = path.u8string();
     return std::string(text.begin(), text.end());
 }
-
-// The subtitles' sync: the time in the video at the capture's end, as
-// "12:34.5". The arrows move it by a tenth of a second and by a second.
-class SyncCounter : public Fl_Counter {
-public:
-    SyncCounter(int x, int y, int w, int h) : Fl_Counter(x, y, w, h){
-        // Fl_Valuator's are 0 to 1
-        bounds(-24 * 3600, 24 * 3600);
-        step(0.1, 1.0);
-    }
-
-    // Shown as "not synced" until it is
-    bool synced = false;
-
-    int format(char* buffer) override {
-        // FLTK's buffer has room for 128
-        if (!synced) return std::snprintf(buffer, 128, "not synced");
-        const double v = value();
-        const double magnitude = std::fabs(v);
-        const int minutes = static_cast<int>(magnitude / 60);
-        return std::snprintf(buffer, 128, "%s%d:%04.1f", v < 0 ? "-" : "", minutes, magnitude - minutes * 60);
-    }
-};
 
 CaptureWindow::CaptureWindow(SettingsStore& settings, SharedTranscriber& transcriber)
     : settings(settings), transcriber(transcriber){
@@ -140,17 +116,13 @@ CaptureWindow::CaptureWindow(SettingsStore& settings, SharedTranscriber& transcr
     }, this);
     whisper_btn->hide();
 
-    sync_counter = new SyncCounter(sync_x, sub_row_y, SYNC_W, SUB_ROW_H);
-    sync_counter->clear_visible_focus();
-    sync_counter->textsize(13);
-    sync_counter->tooltip("The subtitles' sync: where the video was at the capture's end. "
-                          "The arrows move them by 0.1 s and 1 s.");
-    sync_counter->callback([](Fl_Widget*, void* data){
-        CaptureWindow* self = static_cast<CaptureWindow*>(data);
-        self->set_sync(self->sync_counter->value());
-    }, this);
-    sync_counter->deactivate();
-    sync_counter->hide();
+    sync_time = new Fl_Box(sync_x, sub_row_y, SYNC_W, SUB_ROW_H);
+    sync_time->box(FL_THIN_DOWN_BOX);
+    sync_time->labelsize(13);
+    sync_time->tooltip("The subtitles' sync: where the video was at the capture's end. "
+                       "Drag the subtitles to move it.");
+    sync_time->hide();
+    show_sync_time();
 
     remove_subtitles_btn = new Fl_Button(remove_x, sub_row_y, REMOVE_W, SUB_ROW_H, "Remove");
     remove_subtitles_btn->box(FL_ROUND_UP_BOX);
@@ -259,7 +231,10 @@ void CaptureWindow::open(std::vector<float> new_audio, int new_rate, int selecti
     subtitle_text.clear();
     if (!subtitles.empty()){
         if (video_minus_clock) set_sync(captured_at + *video_minus_clock);
-        else subtitle_track->sync(std::nullopt);
+        else {
+            subtitle_track->sync(std::nullopt);
+            show_sync_time();
+        }
         subtitle_info->copy_label(std::format("{} · {} lines{}", subtitles_name, subtitles.size(),
                                               video_minus_clock ? "" : " · Transcribe a line to sync them").c_str());
     }
@@ -603,9 +578,7 @@ void CaptureWindow::import_subtitles(){
     video_minus_clock.reset();
     subtitle_track->lines(&subtitles);
     subtitle_track->sync(std::nullopt);
-    sync_counter->synced = false;
-    sync_counter->deactivate();
-    sync_counter->redraw();
+    show_sync_time();
     subtitle_info->copy_label(std::format("{} · {} lines · Transcribe a line to sync them", subtitles_name,
                                           subtitles.size()).c_str());
     show_subtitle_area(true);
@@ -626,7 +599,7 @@ void CaptureWindow::remove_subtitles(){
     video_minus_clock.reset();
     subtitle_track->lines(nullptr);
     subtitle_track->sync(std::nullopt);
-    sync_counter->synced = false;
+    show_sync_time();
     show_subtitle_area(false);
     refresh_transcribe_button();
 }
@@ -637,7 +610,7 @@ void CaptureWindow::show_subtitle_area(bool show){
 
     // Everything under the waveform moves down to make room, or back up
     const int dy = show ? SUBTITLE_AREA_H : -SUBTITLE_AREA_H;
-    Fl_Widget* const own[] = {subtitle_track, subtitle_info, whisper_btn, sync_counter, remove_subtitles_btn};
+    Fl_Widget* const own[] = {subtitle_track, subtitle_info, whisper_btn, sync_time, remove_subtitles_btn};
     const int below = MARGIN + WAVEFORM_H;
     for (int i = 0; i < win.children(); ++i){
         Fl_Widget* child = win.child(i);
@@ -659,11 +632,24 @@ void CaptureWindow::show_subtitle_area(bool show){
 
 void CaptureWindow::set_sync(double video_at_end){
     subtitle_track->sync(video_at_end);
-    sync_counter->synced = true;
-    sync_counter->activate();
-    sync_counter->value(video_at_end);
-    sync_counter->redraw();
+    show_sync_time();
     // The next capture is this much further into the video as it is later
     // on the clock, unless the video was paused
     video_minus_clock = video_at_end - captured_at;
+}
+
+void CaptureWindow::show_sync_time(){
+    const std::optional<double> sync = subtitle_track->sync();
+    if (!sync){
+        sync_time->copy_label("not synced");
+        sync_time->labelcolor(DIM);
+    } else {
+        // As "12:34.5"
+        const double magnitude = std::fabs(*sync);
+        const int minutes = static_cast<int>(magnitude / 60);
+        sync_time->copy_label(std::format("{}{}:{:04.1f}", *sync < 0 ? "-" : "", minutes,
+                                          magnitude - minutes * 60).c_str());
+        sync_time->labelcolor(FL_FOREGROUND_COLOR);
+    }
+    sync_time->redraw();
 }

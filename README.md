@@ -269,8 +269,8 @@ under the waveform and kept for the next captures until you press
   its place, since the subtitles have it right. **Use Whisper's** goes back
   to what whisper heard.
 - That also syncs the subtitles to the audio. Fine-tune it by dragging
-  them, the mouse wheel over them, or the arrows of the sync (where the
-  video was when you captured). It carries over to the next captures by
+  them or turning the mouse wheel over them; the time beside them is where
+  the video was when you captured. It carries over to the next captures by
   the clock, so pausing the video throws it off until the next line is
   found.
 - Click a line on the subtitles to use it as the text.

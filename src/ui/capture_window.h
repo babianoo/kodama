@@ -22,7 +22,6 @@ class LookupPanels;
 class SettingsStore;
 class SharedTranscriber;
 class SubtitleTrack;
-class SyncCounter;
 class Waveform;
 class Fl_Box;
 class Fl_Button;
@@ -53,7 +52,7 @@ class Fl_Widget;
 // Each transcript is looked for in them, and when a line is like it
 // enough, that line is shown in its place, since the subtitles have it
 // right where whisper may have heard a word wrong, and the subtitles are
-// synced to it. The sync can also be moved by hand, and is carried over to
+// synced to it. The sync can also be moved by dragging the subtitles, and is carried over to
 // the next captures by the clock, which holds while the video isn't
 // paused. Clicking a line shows that one.
 //
@@ -126,11 +125,11 @@ private:
     Fl_Button* subtitles_btn = nullptr;
     // Under the waveform, shown only with subtitles: the subtitles, and a
     // row under them with what was found in them, a button back to
-    // whisper's transcript, the sync, and one to remove them
+    // whisper's transcript, the sync's time, and one to remove them
     SubtitleTrack* subtitle_track = nullptr;
     Fl_Box* subtitle_info = nullptr;
     Fl_Button* whisper_btn = nullptr;
-    SyncCounter* sync_counter = nullptr;
+    Fl_Box* sync_time = nullptr;
     Fl_Button* remove_subtitles_btn = nullptr;
     // The transcript and its lookups. Its widgets are win's.
     std::unique_ptr<LookupPanels> panels;
@@ -217,6 +216,8 @@ private:
     // Sets the subtitles' sync, the time in the video at the capture's
     // end, and keeps it for the next captures
     void set_sync(double video_at_end);
+    // Shows the track's sync in sync_time, as "12:34.5", or that there's none
+    void show_sync_time();
     // Shows subtitle line index as the text, picked on the track
     void use_subtitle_line(size_t index);
 };
