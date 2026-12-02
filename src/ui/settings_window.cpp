@@ -1066,6 +1066,14 @@ void SettingsWindow::add_anki_settings(int x, int w){
                         AnkiSettings::MIN_QUALITY, AnkiSettings::MAX_QUALITY));
     y += ROW_H;
 
+    even_loudness_check = new Fl_Check_Button(left, y, right - left, PILL_H, "Even out the audio's loudness");
+    even_loudness_check->value(settings.get().anki.even_loudness);
+    even_loudness_check->clear_visible_focus();
+    even_loudness_check->callback(on_even_loudness, this);
+    set_tip({even_loudness_check}, "Brings each card's audio to the same loudness, however loud the video was "
+                                   "playing. Play in the card window lets you hear it as the card gets it.");
+    y += ROW_H;
+
     auto* reload = new Fl_Button(left, y, CLEAR_BTN_W, MODEL_BTN_H, "Ask Anki again");
     reload->box(FL_ROUND_UP_BOX);
     reload->clear_visible_focus();
@@ -1202,6 +1210,12 @@ void SettingsWindow::on_anki_reload(Fl_Widget*, void* data){
 
 void SettingsWindow::on_quality(Fl_Widget*, void* data){
     static_cast<SettingsWindow*>(data)->apply_quality();
+}
+
+void SettingsWindow::on_even_loudness(Fl_Widget*, void* data){
+    SettingsWindow* self = static_cast<SettingsWindow*>(data);
+    const bool even = self->even_loudness_check->value();
+    self->settings.update([even](Settings& s){ s.anki.even_loudness = even; });
 }
 
 void SettingsWindow::apply_quality(){

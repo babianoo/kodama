@@ -208,6 +208,7 @@ add_executable(kodama
     src/core/jisho.cpp
     src/core/local_time.cpp
     src/core/lookup_text.cpp
+    src/core/loudness.cpp
     src/core/media_encoding.cpp
     src/core/ocr_models.cpp
     src/core/ocr_text.cpp
@@ -461,6 +462,11 @@ add_executable(media_encoding_test tests/media_encoding_test.cpp src/core/media_
 target_compile_options(media_encoding_test PRIVATE -Wall -Wextra)
 target_include_directories(media_encoding_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
 add_test(NAME media_encoding COMMAND media_encoding_test)
+
+add_executable(loudness_test tests/loudness_test.cpp src/core/loudness.cpp)
+target_compile_options(loudness_test PRIVATE -Wall -Wextra)
+target_include_directories(loudness_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+add_test(NAME loudness COMMAND loudness_test)
 
 add_executable(anki_fields_test tests/anki_fields_test.cpp src/core/anki_fields.cpp)
 target_compile_options(anki_fields_test PRIVATE -Wall -Wextra)

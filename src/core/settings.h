@@ -134,6 +134,9 @@ struct AnkiSettings {
     // only music in a game without voices. A card of what was heard always
     // starts with it.
     bool screen_card_audio = true;
+    // Whether a card's audio is brought to CARD_LOUDNESS (loudness.h), so
+    // it doesn't depend on how loud the player was
+    bool even_loudness = true;
 
     static constexpr int MIN_QUALITY = 1;
     static constexpr int MAX_QUALITY = 100;

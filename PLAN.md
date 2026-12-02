@@ -305,6 +305,18 @@ writes the parts of speech as a `[Noun]` line above their senses), then
 settings say. Jisho has no pitch accents, word audio, conjugations or
 example sentences, so those parts of a Yomitan template stay empty.
 
+**Even loudness (December 2026).** The buffer records what the computer
+plays, so a clip was as loud as the player's volume: measured with
+ffmpeg's ebur128, Kodama's cards were at -24.3 LUFS (median of 25; from
+-35 to -17), against -16.1 for clips cut from the video file (mpvacious's
+.ogg) and -17.5 for Yomitan's word audio, all mono. The card window now
+brings its clip to -16 LUFS (src/core/loudness.h: BS.1770's measure, at
+most +20 dB, a lookahead limiter holding peaks under -1 dBFS), before
+Play, so what's heard is what the card gets. On 15 of the old clips it
+measures as ffmpeg does to 0.1 LUFS and gives -16.0 to -16.9. The stash
+keeps the clip as recorded. Settings > Anki can turn it off
+(`anki.even_loudness`).
+
 ### Windows
 
 Done (November 2026), and tried on Windows 11 with MinGW and vcpkg

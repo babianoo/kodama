@@ -103,7 +103,7 @@ private:
 
     // Owned by SettingsWindow as a member, so no new/delete anywhere.
     // Closing the window only hides it, so its settings stay as they were.
-    Fl_Double_Window win{600, 440, "Settings"};
+    Fl_Double_Window win{600, 476, "Settings"};
 
     // Created with new in the constructor and added to win, which deletes
     // them when it dies. Both are in sidebar order: categories[i] shows
@@ -165,6 +165,8 @@ private:
     std::vector<std::string> deck_names, note_type_names, field_names;
     // Applied like capacity_input
     ClipboardInput* quality_input = nullptr;
+    // Whether cards' audio is brought to one loudness
+    Fl_Check_Button* even_loudness_check = nullptr;
     // Whether Anki could be reached, or why not
     Fl_Box* anki_status = nullptr;
     // The lists have been asked from Anki since the window was opened
@@ -222,6 +224,7 @@ private:
     static void on_field_chosen(Fl_Widget* w, void* data);
     static void on_anki_reload(Fl_Widget* w, void* data);
     static void on_quality(Fl_Widget* w, void* data);
+    static void on_even_loudness(Fl_Widget* w, void* data);
     static void on_dictionary_action(Fl_Widget* w, void* data);
     static void on_frequency_action(Fl_Widget* w, void* data);
 

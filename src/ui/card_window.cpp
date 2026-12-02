@@ -17,6 +17,7 @@
 #include "core/card_format.h"
 #include "core/clip_player.h"
 #include "core/kodama_note_type.h"
+#include "core/loudness.h"
 #include "core/media_encoding.h"
 #include "core/settings.h"
 #include "ui/clipboard_input.h"
@@ -131,6 +132,9 @@ void CardWindow::open(CardDraft new_draft, std::function<void()> new_on_added){
     // What plays is the card there was
     stop_playing();
     draft = std::move(new_draft);
+    // Here rather than when it's added, so Play has it as the card will.
+    // The stash keeps the line as it was recorded.
+    if (settings.get().anki.even_loudness) normalize_loudness(draft.audio, draft.rate);
     on_added = std::move(new_on_added);
     word_input->value(draft.word.c_str());
     reading_input->value(draft.reading.c_str());
