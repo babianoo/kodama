@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <functional>
 #include <utility>
 
 // FLTK
@@ -31,6 +32,24 @@ static double clock_now(){
     return std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
 }
 
+// Space anywhere in the window, as a shortcut: pressed is called, and says
+// whether it was used. Not drawn, and takes no room.
+class SpaceKey : public Fl_Widget {
+public:
+    explicit SpaceKey(std::function<bool()> pressed) : Fl_Widget(0, 0, 0, 0), pressed(std::move(pressed)){}
+
+    void draw() override {}
+
+    int handle(int event) override {
+        if (event == FL_SHORTCUT && Fl::event_key() == ' ' && !Fl::event_state(FL_CTRL | FL_ALT | FL_META))
+            return pressed() ? 1 : 0;
+        return 0;
+    }
+
+private:
+    std::function<bool()> pressed;
+};
+
 CaptureWindow::CaptureWindow(SettingsStore& settings, SharedTranscriber& transcriber) : settings(settings){
     // win is the current group here, like in MainWindow
     const int inner_w = win.w() - 2 * MARGIN;
@@ -41,7 +60,8 @@ CaptureWindow::CaptureWindow(SettingsStore& settings, SharedTranscriber& transcr
         static_cast<CaptureWindow*>(data)->show_mode();
     }, this);
 
-    mode_hint = new Fl_Box(MARGIN + SWITCH_W + MARGIN, MARGIN, inner_w - SWITCH_W - MARGIN, SWITCH_H, "F2 switches");
+    mode_hint = new Fl_Box(MARGIN + SWITCH_W + MARGIN, MARGIN, inner_w - SWITCH_W - MARGIN, SWITCH_H,
+                           "F2 switches · Space plays the selected audio");
     mode_hint->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
     mode_hint->labelcolor(DIM);
 
@@ -56,6 +76,15 @@ CaptureWindow::CaptureWindow(SettingsStore& settings, SharedTranscriber& transcr
     screen->on_add_to_anki([this]{ add_to_anki(); });
     screen->on_text_change([this]{ refresh_dots(); });
     screen->group()->hide();
+
+    // Space plays the audio selected on the waveform, or stops it, in the
+    // screen half too, e.g. to hear a visual novel's line while reading it.
+    // In the audio half its Play button takes Space itself.
+    new SpaceKey([this]{
+        if (mode() != CaptureMode::Screen) return false;
+        audio->toggle_playing();
+        return true;
+    });
 
     fit_to_mode();
 
@@ -116,8 +145,7 @@ void CaptureWindow::show_mode(){
         audio->group()->show();
         audio->shown();
     } else {
-        // Space, which stops it, only reaches the audio half
-        audio->stop_playing();
+        // Whatever is playing goes on: Space stops it in either half
         audio->group()->hide();
         screen->group()->show();
         screen->shown();
@@ -159,6 +187,8 @@ void CaptureWindow::add_to_anki(){
     const bool from_audio = mode() == CaptureMode::Audio;
     LookupPanels& panels = from_audio ? audio->panels() : screen->panels();
     if (panels.text().empty()) return;
+    // Space would reach this window, not the card's
+    audio->stop_playing();
 
     CardDraft draft;
     panels.fill(draft);

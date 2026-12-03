@@ -82,7 +82,10 @@ public:
     // Called when it's shown: starts loading the whisper model, so it's
     // mostly ready by the time the selection is
     void shown();
-    // Stops playing, e.g. when it's hidden
+    // Plays the selection, or stops it if it's playing: what Play and
+    // Space do. Also works while it's hidden, for Space in the screen half.
+    void toggle_playing();
+    // Stops playing, e.g. when the window closes
     void stop_playing();
 
     // Whether a transcription is running, and stopping it, which says so

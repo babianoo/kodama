@@ -64,7 +64,9 @@ enum class CaptureMode { Audio, Screen };
 //   games and visual novels.
 // Add to Anki (Ctrl+N) in either opens a card with that half's text and
 // word, the audio selected on the waveform (which the card window can
-// leave out), and the screenshots to pick the picture from.
+// leave out), and the screenshots to pick the picture from. Space plays
+// the audio selected on the waveform, or stops it, in either half, and
+// switching halves doesn't stop it.
 //
 // The capture shortcut opens it in Audio, the screen shortcut in Screen,
 // and the other half is there too: a visual novel's line can be read on

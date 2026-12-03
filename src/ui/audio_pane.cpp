@@ -306,9 +306,12 @@ void AudioPane::refresh_buttons(){
 }
 
 void AudioPane::on_play(Fl_Widget*, void* data){
-    AudioPane* self = static_cast<AudioPane*>(data);
-    if (self->player && self->player->playing()) self->stop_playing();
-    else self->play();
+    static_cast<AudioPane*>(data)->toggle_playing();
+}
+
+void AudioPane::toggle_playing(){
+    if (player && player->playing()) stop_playing();
+    else play();
 }
 
 void AudioPane::play(){
