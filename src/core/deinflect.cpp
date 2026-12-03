@@ -234,6 +234,9 @@ static std::vector<Rule> make_rules(){
     add("かろう", "い", DONE, KIND_ADJ_I, "probably");
     add("き", "い", DONE, KIND_ADJ_I, "classical");
     add("え", "い", DONE, KIND_ADJ_I, "slurred");    // すげえ for すごい isn't this regular, but 高え is
+    // The stem alone, which is what's left when what follows it isn't
+    // taken in: さびし of さびしすぎ or さびしさ
+    add("", "い", DONE, KIND_ADJ_I, "stem");
     // いい inflects as よい
     whole = true;
     add("よく", "いい", DONE, KIND_ADJ_I, "adverb");

@@ -163,6 +163,8 @@ static fs::path make_dictionary_zip(const fs::path& folder){
         // Not a verb, though it ends like the past of one
         row("した", "", "", "", 10, entry({"noun"}, {{"under"}}), 8),
         row("する", "", "★", "vs", 200, entry({"suru"}, {{"to do"}}), 9),
+        // A word that's also an adjective's stem: たか, of たかい
+        row("鷹", "たか", "", "", 50, entry({"noun"}, {{"hawk"}}), 10),
     });
     // Enough rows, each with definitions of its own, to fill several
     // blocks, and a last one after them
@@ -241,7 +243,7 @@ static void test_import(const fs::path& folder){
     CHECK(dictionary.info().download_url == "https://example.com/dictionary.zip");
     CHECK(dictionary.info().styles == "li { color: red; }");
     CHECK(dictionary.info().converted > 1700000000);
-    CHECK(dictionary.row_count() == 11 + 401);
+    CHECK(dictionary.row_count() == 12 + 401);
 
     // By how it's written, and by how it's read; in the dictionary's
     // order, bank 2 before bank 10
@@ -281,7 +283,7 @@ static void test_import(const fs::path& folder){
                                              {"term_bank_1.json", R"([["紙", "かみ"]])", false}}));
     CHECK(THROWS(import_dictionary(folder / "bad.zip", file)));
     CHECK(!fs::exists(folder / "made" / "test.kdict.part"));
-    CHECK(Dictionary(file).row_count() == 412);
+    CHECK(Dictionary(file).row_count() == 413);
 
     // Stopped before it starts
     std::stop_source stop;
@@ -338,6 +340,15 @@ static void test_lookup(const fs::path& folder){
     found = look_up_in(dictionary, "した", false);
     CHECK(found.entries.size() == 2 && found.entries[0].senses[0].definitions[0] == "under");
     CHECK(found.entries.size() == 2 && found.entries[1].forms[0].reading == "する");
+    // An adjective's stem alone gives the adjective, after the word it
+    // also is
+    found = look_up_in(dictionary, "たか", false);
+    CHECK(found.entries.size() == 2 && found.entries[0].forms[0].word == "鷹" && found.entries[1].forms[0].word == "高い");
+    found = look_up_in(dictionary, "高", false);
+    CHECK(found.entries.size() == 1 && found.entries[0].forms[0].word == "高い");
+    // and the start of a selection can be one
+    found = look_up_in(dictionary, "高の", true);
+    CHECK(found.matched == "高" && found.entries.size() == 1 && found.entries[0].forms[0].word == "高い");
 
     // A selection that starts with a word, and one that doesn't
     found = look_up_in(dictionary, "紙と筆を", true);

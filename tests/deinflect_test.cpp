@@ -82,6 +82,16 @@ static void test_adjectives(){
     for (const char* form : {"高く", "高くて", "高くない", "高かった", "高くなかった", "高ければ", "高さ", "高そう",
                              "高すぎる", "高かったら", "高くなる", "高くなった"})
         CHECK(gives(form, "高い", KIND_ADJ_I));
+    // The stem alone, as what's selected of さびしすぎ or さびしさ
+    CHECK(gives("さびし", "さびしい", KIND_ADJ_I));
+    CHECK(gives("かわい", "かわいい", KIND_ADJ_I));
+    CHECK(gives("高", "高い", KIND_ADJ_I));
+    // and of what inflects like an adjective
+    CHECK(gives("食べな", "食べる", KIND_V1));
+    CHECK(gives("書きた", "書く", KIND_V5));
+    // Only of the text as written, not of what's left when an ending comes
+    // off: 食べなかった gives 食べない, but not 食べないい
+    CHECK(!gives("食べなかった", "食べないい", KIND_ADJ_I, false));
     CHECK(gives("よかった", "いい", KIND_ADJ_I));
     CHECK(gives("よくない", "いい", KIND_ADJ_I));
 }
