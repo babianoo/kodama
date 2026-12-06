@@ -1,7 +1,9 @@
 #include "core/anki_connect.h"
 
+#include <algorithm>
 #include <format>
 #include <stdexcept>
+#include <utility>
 
 // JSON
 #include <nlohmann/json.hpp>
@@ -16,6 +18,15 @@ using json = nlohmann::json;
 static constexpr const char* ANKI_CONNECT = "http://127.0.0.1:8765";
 // The API version these calls are written for
 static constexpr int VERSION = 6;
+
+// Thrown by request() when Anki answers that the action failed
+struct AnkiSaid : std::runtime_error {
+    // As AnkiConnect wrote it, e.g. "cannot create note because it is a
+    // duplicate"
+    std::string error;
+    explicit AnkiSaid(std::string error)
+        : std::runtime_error(std::format("Anki said: {}", error)), error(std::move(error)){}
+};
 
 // Sends action with params, and returns AnkiConnect's "result"
 static json request(const std::string& action, const json& params = json::object()){
@@ -32,8 +43,7 @@ static json request(const std::string& action, const json& params = json::object
 
     try {
         const json answer = json::parse(response);
-        if (!answer.at("error").is_null())
-            throw std::runtime_error(std::format("Anki said: {}", answer.at("error").get<std::string>()));
+        if (!answer.at("error").is_null()) throw AnkiSaid(answer.at("error").get<std::string>());
         return answer.at("result");
     } catch (const json::exception& e){
         throw std::runtime_error(std::format("Unexpected answer from AnkiConnect: {}", e.what()));
@@ -109,7 +119,7 @@ void anki_store_media(const std::string& filename, const std::vector<std::uint8_
     request("storeMediaFile", {{"filename", filename}, {"data", base64_encode(data)}});
 }
 
-std::int64_t anki_add_note(const AnkiNote& note){
+std::int64_t anki_add_note(const AnkiNote& note, bool allow_duplicate){
     json fields = json::object();
     for (const auto& [name, value] : note.fields) fields[name] = value;
 
@@ -118,11 +128,58 @@ std::int64_t anki_add_note(const AnkiNote& note){
         {"modelName", note.model},
         {"fields", fields},
         {"tags", note.tags},
-        // Anki's own check, which says so instead of adding it again
-        {"options", {{"allowDuplicate", false}}},
+        // Anki's own check, which says so instead of adding it again. It
+        // looks in the whole collection, as Anki's own Add window does.
+        {"options", {{"allowDuplicate", allow_duplicate}}},
     }}};
 
-    const json result = request("addNote", params);
+    json result;
+    try {
+        result = request("addNote", params);
+    } catch (const AnkiSaid& e){
+        // "cannot create note because it is a duplicate"
+        if (e.error.find("duplicate") != std::string::npos) throw AnkiDuplicateError(e.what());
+        throw;
+    }
     if (!result.is_number_integer()) throw std::runtime_error("Anki didn't add the note");
     return result.get<std::int64_t>();
+}
+
+std::vector<AnkiNoteInfo> anki_find_notes(const std::string& query){
+    const json ids = request("findNotes", {{"query", query}});
+    if (!ids.is_array() || ids.empty()) return {};
+    const json notes = request("notesInfo", {{"notes", ids}});
+
+    try {
+        std::vector<AnkiNoteInfo> found;
+        json card_ids = json::array();
+        for (const json& note : notes){
+            // An id that's gone since findNotes comes back as {}
+            if (!note.contains("noteId")) continue;
+            AnkiNoteInfo info{.id = note.at("noteId").get<std::int64_t>(), .fields = {}, .decks = {}};
+            // An object, so in no order: each says where it is
+            std::vector<std::pair<int, std::pair<std::string, std::string>>> fields;
+            for (const auto& [name, field] : note.at("fields").items())
+                fields.push_back({field.at("order").get<int>(), {name, field.at("value").get<std::string>()}});
+            std::ranges::sort(fields, {}, &decltype(fields)::value_type::first);
+            for (auto& [order, field] : fields) info.fields.push_back(std::move(field));
+            for (const json& card : note.at("cards")) card_ids.push_back(card);
+            found.push_back(std::move(info));
+        }
+
+        if (!card_ids.empty()){
+            for (const json& card : request("cardsInfo", {{"cards", card_ids}})){
+                if (!card.contains("note")) continue;
+                const auto note_id = card.at("note").get<std::int64_t>();
+                const auto deck = card.at("deckName").get<std::string>();
+                for (AnkiNoteInfo& info : found)
+                    if (info.id == note_id && std::ranges::find(info.decks, deck) == info.decks.end())
+                        info.decks.push_back(deck);
+            }
+        }
+        std::ranges::sort(found, {}, &AnkiNoteInfo::id);
+        return found;
+    } catch (const json::exception& e){
+        throw std::runtime_error(std::format("Unexpected answer from AnkiConnect: {}", e.what()));
+    }
 }

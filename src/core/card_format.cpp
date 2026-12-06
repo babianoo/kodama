@@ -186,3 +186,64 @@ std::vector<std::pair<std::string, std::string>> format_card(const CardContent& 
     }
     return fields;
 }
+
+// Lowercase, for comparing a tag's name
+static std::string lower(std::string_view text){
+    std::string out;
+    for (char c : text) out += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return out;
+}
+
+std::string html_to_text(std::string_view html){
+    static constexpr std::pair<std::string_view, std::string_view> ENTITIES[] = {
+        {"&amp;", "&"}, {"&lt;", "<"}, {"&gt;", ">"}, {"&quot;", "\""}, {"&#39;", "'"}, {"&nbsp;", " "},
+    };
+    std::string text;
+    for (size_t i = 0; i < html.size();){
+        if (html[i] == '<'){
+            const size_t end = html.find('>', i);
+            if (end == std::string_view::npos) break;
+            // The name, e.g. "br" of <br/>, "/div" of </div>
+            std::string_view tag = html.substr(i + 1, end - i - 1);
+            tag = tag.substr(0, tag.find_first_of(" \t\r\n/", tag.starts_with('/') ? 1 : 0));
+            std::string name = lower(tag);
+            if (name.starts_with('/')) name.erase(0, 1);
+            // Blocks start and end a line, which is what Anki's editor
+            // writes a new line as: a<div>b</div>
+            if (name == "br" || name == "div" || name == "p" || name == "li") text += '\n';
+            i = end + 1;
+            continue;
+        }
+        if (html[i] == '&'){
+            bool replaced = false;
+            for (const auto& [entity, character] : ENTITIES){
+                if (html.substr(i).starts_with(entity)){
+                    text += character;
+                    i += entity.size();
+                    replaced = true;
+                    break;
+                }
+            }
+            if (replaced) continue;
+        }
+        // A new line in the HTML is only a space when it's shown
+        text += html[i] == '\n' || html[i] == '\r' ? ' ' : html[i];
+        ++i;
+    }
+
+    std::string out;
+    size_t start = 0;
+    while (start <= text.size()){
+        size_t end = text.find('\n', start);
+        if (end == std::string::npos) end = text.size();
+        std::string_view line = std::string_view(text).substr(start, end - start);
+        while (!line.empty() && (line.front() == ' ' || line.front() == '\t')) line.remove_prefix(1);
+        while (!line.empty() && (line.back() == ' ' || line.back() == '\t')) line.remove_suffix(1);
+        if (!line.empty()){
+            if (!out.empty()) out += '\n';
+            out += line;
+        }
+        start = end + 1;
+    }
+    return out;
+}

@@ -61,6 +61,11 @@ int main(){
     // The word first, so it's what Anki checks for duplicates
     CHECK(kodama.front() == "Word");
 
+    // The search for the note a duplicate is like
+    CHECK(anki_field_search("Kodama", "Word", "予備") == "\"note:Kodama\" \"Word:予備\"");
+    CHECK(anki_field_search("My: Type", "Front_1", "a*b\"c\\d") ==
+          "\"note:My\\: Type\" \"Front\\_1:a\\*b\\\"c\\\\d\"");
+
     if (failures == 0) std::puts("All anki_fields tests passed");
     return failures;
 }

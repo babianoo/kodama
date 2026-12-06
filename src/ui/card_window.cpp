@@ -14,9 +14,11 @@
 #include <FL/Fl_Check_Button.H>
 
 #include "core/anki_connect.h"
+#include "core/anki_fields.h"
 #include "core/card_format.h"
 #include "core/clip_player.h"
 #include "core/kodama_note_type.h"
+#include "core/local_time.h"
 #include "core/loudness.h"
 #include "core/media_encoding.h"
 #include "core/settings.h"
@@ -40,6 +42,49 @@ static constexpr double PLAY_TICK = 0.1;
 static constexpr int PICTURE_MAX_H = 480;
 // Every card the app adds gets it, so they can be found in Anki
 static constexpr const char* TAG = "kodama";
+
+// What to ask when Anki refuses note as a duplicate: which card it has
+// already, where, since when, and with what sentence, so it's clear
+// whether this one is worth adding too. Anki only says it's a duplicate.
+static std::string duplicate_question(const AnkiNote& note, const AnkiSettings& anki){
+    static constexpr const char* ADD_TOO = "Add this one as well?";
+    std::string first_field, value;
+    try {
+        // What Anki compares
+        const std::vector<std::string> names = anki_model_field_names(note.model);
+        if (!names.empty()) first_field = names.front();
+        for (const auto& [name, html] : note.fields)
+            if (name == first_field) value = html;
+        const std::vector<AnkiNoteInfo> found = first_field.empty() ? std::vector<AnkiNoteInfo>{}
+            : anki_find_notes(anki_field_search(note.model, first_field, value));
+
+        if (!found.empty()){
+            const AnkiNoteInfo& old = found.front();
+            std::string decks;
+            for (const std::string& deck : old.decks) decks += (decks.empty() ? "" : ", ") + deck;
+            std::string added = format_time(local_time(old.id / 1000), "%d %b %Y");
+            if (added.starts_with('0')) added.erase(0, 1);
+            std::string sentence;
+            for (const auto& [name, html] : old.fields)
+                if (!anki.sentence_field.empty() && name == anki.sentence_field) sentence = html_to_text(html);
+
+            const std::string word = html_to_text(value);
+            std::string question = found.size() == 1
+                ? std::format("You already have a card for {}", word)
+                : std::format("You already have {} cards for {}. The first is", found.size(), word);
+            if (!decks.empty()) question += std::format(" in {}", decks);
+            question += std::format(", added on {}", added);
+            question += sentence.empty() ? "." : std::format(", with the sentence:\n\n{}", sentence);
+            return question + "\n\n" + ADD_TOO;
+        }
+    } catch (const std::exception&){
+        // Asked without the card, then
+    }
+    if (!value.empty())
+        return std::format("You already have a card for {}.\n\n{}", html_to_text(value), ADD_TOO);
+    return std::format("Anki already has a card like this one: the first field of its note is the same.\n\n{}",
+                       ADD_TOO);
+}
 
 // A label on the left, at the field's first line
 static void label(int y, const char* text){
@@ -282,7 +327,18 @@ void CardWindow::add(){
             const Image picture = shrink_to_height(crop(screenshot, crop_view->crop()), PICTURE_MAX_H);
             anki_store_media(card.picture_file, encode_jpeg(picture, anki.picture_quality));
         }
-        anki_add_note({.deck = anki.deck, .model = anki.note_type, .fields = format_card(card, anki), .tags = {TAG}});
+        const AnkiNote note{.deck = anki.deck, .model = anki.note_type, .fields = format_card(card, anki), .tags = {TAG}};
+        try {
+            anki_add_note(note);
+        } catch (const AnkiDuplicateError&){
+            const std::string question = duplicate_question(note, anki);
+            win.cursor(FL_CURSOR_DEFAULT);
+            // Cancel leaves the window as it is, like an error does
+            if (fl_choice("%s", "Cancel", "Add Anyway", nullptr, question.c_str()) != 1) return;
+            win.cursor(FL_CURSOR_WAIT);
+            Fl::flush();
+            anki_add_note(note, true);
+        }
         win.cursor(FL_CURSOR_DEFAULT);
     } catch (const std::exception& e){
         win.cursor(FL_CURSOR_DEFAULT);

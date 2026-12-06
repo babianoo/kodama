@@ -71,3 +71,18 @@ std::array<std::string, CARD_PART_COUNT> guess_fields(const std::vector<std::str
     }
     return guesses;
 }
+
+// text in a quoted search term: \ and " would end or change the term,
+// * and _ are wildcards, and : separates a field's name from its text
+static std::string search_escape(const std::string& text){
+    std::string out;
+    for (char c : text){
+        if (c == '\\' || c == '"' || c == '*' || c == '_' || c == ':') out += '\\';
+        out += c;
+    }
+    return out;
+}
+
+std::string anki_field_search(const std::string& model, const std::string& field, const std::string& value){
+    return "\"note:" + search_escape(model) + "\" \"" + search_escape(field) + ":" + search_escape(value) + "\"";
+}

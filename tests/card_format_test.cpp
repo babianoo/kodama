@@ -159,7 +159,25 @@ static void test_dictionary_entry(){
     CHECK(card_glossary("D", "", "li {}").empty());
 }
 
+static void test_html_to_text(){
+    // A sentence as the card has it
+    CHECK(html_to_text("私の<span style=\"font-size:1.3em; color: #00828a;\">予備</span>の鎧です") == "私の予備の鎧です");
+    CHECK(html_to_text("a &lt;b&gt; &amp; &quot;c&quot; &#39;d&#39;&nbsp;e") == "a <b> & \"c\" 'd' e");
+    // Lines, and only the ones with something on them
+    CHECK(html_to_text("one<br>two<BR/>three<div> four </div><div><br></div>") == "one\ntwo\nthree\nfour");
+    // What escape() made of it comes back as it was
+    CardContent card;
+    card.sentence = "x < y & z";
+    AnkiSettings settings;
+    for (const auto& [field, html] : format_card(card, settings))
+        if (field == settings.sentence_field) CHECK(html_to_text(html) == "x < y & z");
+    CHECK(html_to_text("").empty());
+    // Left as it is: an entity it doesn't know. A tag that never closes is cut.
+    CHECK(html_to_text("&unknown; <unclosed") == "&unknown;");
+}
+
 int main(){
+    test_html_to_text();
     test_immersion_layout();
     test_dictionary_entry();
     test_a_field_each();

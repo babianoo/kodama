@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -53,7 +54,27 @@ struct AnkiNote {
 // note's.
 void anki_store_media(const std::string& filename, const std::vector<std::uint8_t>& data);
 
+// Thrown by anki_add_note() for a note that's a duplicate in Anki's eyes
+struct AnkiDuplicateError : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
+
 // Adds note and returns its id. Store its files first. Anki refuses a note
-// whose first field is empty, or the same as another note's of that type
-// in the deck.
-std::int64_t anki_add_note(const AnkiNote& note);
+// whose first field is empty. It refuses one whose first field is the same
+// as another note's of that type, in any deck, with AnkiDuplicateError,
+// unless allow_duplicate.
+std::int64_t anki_add_note(const AnkiNote& note, bool allow_duplicate = false);
+
+// A note in Anki's collection
+struct AnkiNoteInfo {
+    // Also when it was added: milliseconds since 1970
+    std::int64_t id = 0;
+    // Field name and its HTML, in the note type's order
+    std::vector<std::pair<std::string, std::string>> fields;
+    // Where its cards are, each deck once
+    std::vector<std::string> decks;
+};
+
+// The notes Anki's search finds with query (anki_field_search()), oldest
+// first
+std::vector<AnkiNoteInfo> anki_find_notes(const std::string& query);

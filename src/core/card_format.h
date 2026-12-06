@@ -58,3 +58,9 @@ std::vector<std::pair<std::string, std::string>> format_card(const CardContent& 
 // stylesheet from scope_styles() for the same title, which goes along so
 // the entry looks right on any note type. Empty if definitions is.
 std::string card_glossary(std::string_view dictionary, std::string_view definitions, std::string_view styles);
+
+// A field's HTML as the text it shows, e.g. to quote a card that's in
+// Anki already: tags dropped, <br> and each side of a <div> as a new line,
+// and &amp;, &lt;, &gt;, &quot;, &#39; and &nbsp; as what they stand for.
+// Lines are trimmed and empty ones left out.
+std::string html_to_text(std::string_view html);

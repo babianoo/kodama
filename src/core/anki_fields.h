@@ -22,3 +22,8 @@ const std::string& field_for(const AnkiSettings& settings, CardPart part);
 // "Expression" for the word, "SentenceAudio" for the audio. Empty for a
 // part none fits. No field is given to two parts.
 std::array<std::string, CARD_PART_COUNT> guess_fields(const std::vector<std::string>& fields);
+
+// Anki's search for the notes of note type model whose field is value, as
+// it's written in the field, e.g. "note:Kodama" "Word:予備". What has a
+// meaning in a search, like * and ", is escaped, so it's taken as it is.
+std::string anki_field_search(const std::string& model, const std::string& field, const std::string& value);
