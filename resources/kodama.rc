@@ -2,3 +2,8 @@
 // Start menu and a pinned taskbar button show it. src/main.cpp also loads
 // it by this name for the windows' title bars and taskbar buttons.
 APP_ICON ICON "app_icon.ico"
+
+// The app's fonts (fonts/OFL.txt), so the .exe is still one file.
+// src/ui/theme.cpp loads them by these names.
+FONT_REGULAR RCDATA "fonts/IBMPlexSansJP-Regular.ttf"
+FONT_BOLD RCDATA "fonts/IBMPlexSansJP-Bold.ttf"

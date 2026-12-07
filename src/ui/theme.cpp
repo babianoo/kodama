@@ -1,13 +1,172 @@
 #include "ui/theme.h"
 
+#include <algorithm>
+#include <filesystem>
+#include <iostream>
+#include <string>
+
 // FLTK
 #include <FL/Fl.H>
+#include <FL/fl_config.h>
+#include <FL/fl_draw.H>
 #include <FL/Fl_Tooltip.H>
+
+#ifdef _WIN32
+// Already defined by MinGW's C++ library, so std::min isn't broken
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
+
+#ifdef HAVE_FONTCONFIG
+#include <fontconfig/fontconfig.h>
+#include "core/config_dir.h"
+#endif
+
+// ---- Fonts ----
+
+// IBM Plex Sans JP (SIL Open Font License, resources/fonts/OFL.txt): one
+// family for Latin and Japanese, so a transcript and its translation
+// look alike. Regular and Bold; it has no italic.
+static constexpr const char* FONT_FAMILY = "IBM Plex Sans JP";
+
+#ifdef _WIN32
+// Adds a font built into the .exe (resources/kodama.rc) to this process's
+// fonts. Windows keeps its own copy.
+static bool add_font_resource(const wchar_t* name){
+    HMODULE exe = GetModuleHandleW(nullptr);
+    // RT_RCDATA, as a wide string: windows.h makes it a narrow one here
+    HRSRC resource = FindResourceW(exe, name, MAKEINTRESOURCEW(10));
+    if (!resource) return false;
+    HGLOBAL loaded = LoadResource(exe, resource);
+    const DWORD size = SizeofResource(exe, resource);
+    void* bytes = loaded ? LockResource(loaded) : nullptr;
+    if (!bytes || size == 0) return false;
+    DWORD count = 0;
+    return AddFontMemResourceEx(bytes, size, nullptr, &count) && count > 0;
+}
+#endif
+
+// Makes the app's fonts available to it. False if they couldn't be, and
+// the app then keeps FLTK's.
+static bool load_fonts(){
+#ifdef _WIN32
+    return add_font_resource(L"FONT_REGULAR") && add_font_resource(L"FONT_BOLD");
+#elif defined(HAVE_FONTCONFIG)
+    // Next to the program, as the build leaves them, or installed the
+    // Unix way with the program in bin, in share/kodama beside that
+    namespace fs = std::filesystem;
+    const fs::path program = program_dir();
+    std::error_code error;
+    fs::path folder = program / "fonts";
+    if (!fs::exists(folder, error)) folder = program.parent_path() / "share" / "kodama" / "fonts";
+    for (const char* file : {"IBMPlexSansJP-Regular.ttf", "IBMPlexSansJP-Bold.ttf"}){
+        const std::string path = (folder / file).string();
+        if (!FcConfigAppFontAddFile(nullptr, reinterpret_cast<const FcChar8*>(path.c_str()))) return false;
+    }
+    return true;
+#else
+    return false;
+#endif
+}
+
+// Puts the app's fonts in place of FLTK's Helvetica, the font every
+// widget uses unless told otherwise, so all text gets them, including
+// what's drawn with FL_HELVETICA by name. What was italic is plain.
+static void use_fonts(){
+#ifdef FLTK_USE_PANGO
+    // Pango takes the style in the name
+    static const std::string regular = FONT_FAMILY, bold = std::string(FONT_FAMILY) + " Bold";
+#else
+    // Elsewhere the name's first character is its style: ' ' plain, 'B'
+    // bold
+    static const std::string regular = std::string(" ") + FONT_FAMILY, bold = std::string("B") + FONT_FAMILY;
+#endif
+    Fl::set_font(FL_HELVETICA, regular.c_str());
+    Fl::set_font(FL_HELVETICA_BOLD, bold.c_str());
+    Fl::set_font(FL_HELVETICA_ITALIC, regular.c_str());
+    Fl::set_font(FL_HELVETICA_BOLD_ITALIC, bold.c_str());
+}
+
+// ---- Buttons and fields ----
+
+// A radio button's circle, which FLTK draws as a small square
+// FL_ROUND_DOWN_BOX
+static bool is_radio_circle(int w, int h){
+    return w == h && w <= 20;
+}
+
+// A rounded rectangle with a 1 px edge, or a circle. Small boxes, like a
+// checkbox's, get smaller corners, so they stay square.
+static void draw_rounded(int x, int y, int w, int h, Fl_Color fill, Fl_Color edge, bool circle = false){
+    const int r = circle ? w / 2 : std::min(CORNER, std::min(w, h) / 4);
+    if (!Fl::draw_box_active()){
+        fill = fl_inactive(fill);
+        edge = fl_inactive(edge);
+    }
+    fl_color(edge);
+    fl_rounded_rectf(x, y, w, h, r);
+    fl_color(fill);
+    fl_rounded_rectf(x + 1, y + 1, w - 2, h - 2, std::max(r - 1, 0));
+}
+
+// Dark fills (a main button) are their own edge
+static Fl_Color edge_for(Fl_Color fill){
+    uchar r, g, b;
+    Fl::get_color(fill, r, g, b);
+    return (r * 299 + g * 587 + b * 114) / 1000 < 128 ? fill : LINE;
+}
+
+// A button at rest. One in the window's color is drawn white, so it
+// stands out from the window like a panel.
+static void up_box(int x, int y, int w, int h, Fl_Color c){
+    const Fl_Color fill = c == FL_BACKGROUND_COLOR ? FL_BACKGROUND2_COLOR : c;
+    draw_rounded(x, y, w, h, fill, edge_for(fill));
+}
+
+// A field, or a plain button held down: flat, in its own color
+static void down_box(int x, int y, int w, int h, Fl_Color c){
+    draw_rounded(x, y, w, h, c, edge_for(c));
+}
+
+// A round button held down: a little darker than its color. A radio
+// button's circle (also this box) isn't.
+static void round_down_box(int x, int y, int w, int h, Fl_Color c){
+    const bool circle = is_radio_circle(w, h);
+    const Fl_Color fill = circle ? c : fl_color_average(c, FL_BLACK, 0.92f);
+    draw_rounded(x, y, w, h, fill, edge_for(fill), circle);
+}
+
+// Redraws FLTK's raised, sunken and round boxes flat, with rounded
+// corners: every button and field in the app. After Fl::scheme(), which
+// sets them too.
+static void use_boxes(){
+    Fl::set_boxtype(FL_UP_BOX, up_box, 2, 2, 4, 4);
+    Fl::set_boxtype(FL_THIN_UP_BOX, up_box, 2, 2, 4, 4);
+    Fl::set_boxtype(FL_ROUND_UP_BOX, up_box, 2, 2, 4, 4);
+    Fl::set_boxtype(FL_DOWN_BOX, down_box, 2, 2, 4, 4);
+    Fl::set_boxtype(FL_THIN_DOWN_BOX, down_box, 2, 2, 4, 4);
+    Fl::set_boxtype(FL_ROUND_DOWN_BOX, round_down_box, 2, 2, 4, 4);
+}
 
 void init_theme(){
     Fl::scheme("gtk+");
+    Fl::background(247, 244, 238);      // SHIRT
+    Fl::background2(255, 255, 255);     // SURFACE
+    Fl::foreground(30, 38, 51);         // INK
     // White tooltips rather than FLTK's default yellow
     Fl_Tooltip::color(FL_WHITE);
+    Fl_Tooltip::textcolor(INK);
+    if (load_fonts()) use_fonts();
+    else std::cerr << "Couldn't load the app's fonts: using FLTK's\n";
+    reapply_theme();
+}
+
+void reapply_theme(){
+    use_boxes();
+    Fl::set_color(FL_SELECTION_COLOR, DENIM);
 }
 
 Fl_Color sidebar_color(){

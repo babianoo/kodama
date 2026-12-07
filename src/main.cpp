@@ -90,6 +90,7 @@ int main(int argc, char** argv){
 
     MainWindow main_win(settings, history, downloader, capturer, transcriber, stash, dictionary);
     main_win.show(argc, argv);
+    reapply_theme();
 
     // Once there's a window for it to ask in: opens the dictionary, so the
     // first lookup doesn't wait for that, and offers a newer one if this

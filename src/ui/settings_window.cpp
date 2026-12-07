@@ -1378,6 +1378,12 @@ static std::vector<TextSpan> credit_spans(const DictionaryInfo* info, const std:
     heading("jisho.org");
     line("Without the dictionary file, or when it has nothing for a search, such as one in English, words are "
          "looked up on jisho.org instead.");
+    spans.push_back({"\n", CREDIT});
+
+    heading("IBM Plex Sans JP");
+    line("Kodama's text is set in IBM Plex Sans JP, © IBM Corp., used under the SIL Open Font License 1.1, "
+         "which comes with Kodama as IBMPlexSansJP-OFL.txt.");
+    link("github.com/IBM/plex\nopenfontlicense.org");
     return spans;
 }
 

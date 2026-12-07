@@ -56,6 +56,9 @@ Installed on the system:
 - On Linux: libpng, for screenshots from the desktop's screenshot portal
 - Optional, on Linux: `wayland-client`, for a clipboard that works under
   Wayland
+- Optional, on Linux: fontconfig, to use the app's own font (IBM Plex
+  Sans JP, in `resources/fonts/`). The build puts it in `fonts/` next to
+  the program. Without fontconfig, the app uses FLTK's fonts
 - Optional, on Linux: libsystemd (its sd-bus), for screenshots on KDE,
   GNOME and X11. Without it, screenshots only work with grim
 - Optional: Vulkan, to run whisper on the GPU (NVIDIA, AMD or Intel),
@@ -141,7 +144,8 @@ cmake --build build-dist -j --target kodama dictionary
 
 Hand out `kodama.exe`, `onnxruntime.dll` and `jitendex.kdict` from
 `build-dist` together in one folder, with onnxruntime's `LICENSE` and
-`ThirdPartyNotices.txt`. The `.exe` also needs `vulkan-1.dll`, which GPU
+`ThirdPartyNotices.txt`, and the font's licence, `IBMPlexSansJP-OFL.txt`
+(the font itself is built into the `.exe`). The `.exe` also needs `vulkan-1.dll`, which GPU
 drivers install; build with `-DKODAMA_GPU=OFF` for PCs without one.
 
 ### The dictionary
@@ -435,6 +439,14 @@ demand.
 Without the dictionary file, or for a search it has nothing for (in
 English, say), words are looked up on [jisho.org](https://jisho.org)
 instead.
+
+### The font
+
+The app's text is set in [IBM Plex Sans JP](https://github.com/IBM/plex),
+© IBM Corp., under the [SIL Open Font License 1.1](https://openfontlicense.org)
+(`resources/fonts/OFL.txt`, which the build copies next to the program as
+`IBMPlexSansJP-OFL.txt`). The font files are the ones published in
+[Google Fonts' repository](https://github.com/google/fonts/tree/main/ofl/ibmplexsansjp).
 
 ### Word frequency
 

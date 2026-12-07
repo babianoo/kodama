@@ -277,10 +277,36 @@ add_executable(kodama
 # it with --capture) doesn't open a console window. main() stays the entry
 # point with MinGW.
 set_target_properties(kodama PROPERTIES WIN32_EXECUTABLE ON)
-# The app icon, built into the .exe
+# The app's fonts: IBM Plex Sans JP (SIL Open Font License), whose licence
+# goes next to the program, as the licence asks. On Windows they're built
+# into the .exe with the app icon; elsewhere they go in fonts/ next to the
+# program, where src/ui/theme.cpp adds them to fontconfig.
+set(FONT_FILES
+    ${CMAKE_SOURCE_DIR}/resources/fonts/IBMPlexSansJP-Regular.ttf
+    ${CMAKE_SOURCE_DIR}/resources/fonts/IBMPlexSansJP-Bold.ttf
+)
 if(WIN32)
     target_sources(kodama PRIVATE resources/kodama.rc)
+    # Built again when a font changes
+    set_source_files_properties(resources/kodama.rc PROPERTIES
+        OBJECT_DEPENDS "${FONT_FILES};${CMAKE_SOURCE_DIR}/resources/app_icon.ico")
+else()
+    pkg_check_modules(FONTCONFIG QUIET IMPORTED_TARGET fontconfig)
+    if(FONTCONFIG_FOUND)
+        target_link_libraries(kodama PRIVATE PkgConfig::FONTCONFIG)
+        target_compile_definitions(kodama PRIVATE HAVE_FONTCONFIG)
+        add_custom_command(TARGET kodama POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:kodama>/fonts
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${FONT_FILES} $<TARGET_FILE_DIR:kodama>/fonts
+            VERBATIM)
+    else()
+        message(STATUS "fontconfig not found: the app will use FLTK's fonts")
+    endif()
 endif()
+add_custom_command(TARGET kodama POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/resources/fonts/OFL.txt
+            $<TARGET_FILE_DIR:kodama>/IBMPlexSansJP-OFL.txt
+    VERBATIM)
 # Only on our own code: whisper.cpp sets its own warnings, and miniaudio's
 # aren't ours to fix
 target_compile_options(kodama PRIVATE -Wall -Wextra)

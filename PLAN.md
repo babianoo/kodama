@@ -637,6 +637,56 @@ first). Not built yet. To decide first:
 - **One at a time**: a queue that transcribes the lines in turn, not a
   thread per line all waiting for the model, each with its audio loaded.
 
+### 10. Look and feel
+
+Until now the app was only functional: FLTK's gtk+ scheme, grey, one
+blue, Helvetica. For the prototype presentation (16 December 2026) it
+gets a look, taken from the product persona the team described in the
+entrepreneurship class: a smart-casual guy in a white shirt with rolled
+sleeves, blue jeans, brown leather shoes, glasses and an earpiece. He's
+easy to talk to, starts a conversation with anyone, in any language, and
+is confident without being loud. The mockups are on a design canvas
+(claude.ai/artifact/CVVHHVGCkBVteAzPfFa9tN).
+
+- **Colours**, from what he wears: shirt white `#F7F4EE` for windows,
+  white for fields and panels, denim `#2E4A6B` for main buttons and the
+  selection, washed denim `#7C99BE` for the waveform, cognac `#9A5A2E`
+  for the picked word and a card made, stitch gold `#D9A441` for small
+  details, ink `#1E2633` for text. Light theme only for now.
+- **Type**: IBM Plex Sans JP (SIL OFL), one family for Latin and
+  Japanese, Regular and Bold. It has no italic: what was italic is
+  regular and grey.
+- **Shape**: 6 px corners, 1 px edges, no gradients or shadows. The
+  shortcuts are shown next to what they do, as small keys.
+- **Voice**: say what happened, then what to do. No exclamation marks,
+  at most a light line now and then (おかえり), never in an error.
+- **No logo yet.** The first idea (an earpiece mark) was dropped.
+
+Steps:
+
+1. **Foundation** (`src/ui/theme.{h,cpp}`): the palette as FLTK's
+   background, input, text and selection colours; the fonts loaded at
+   startup and put in place of FLTK's Helvetica, so every widget and
+   every `FL_HELVETICA` gets them; FLTK's round and sunken box types
+   redrawn flat and rounded, which restyles every button and field.
+2. **Capture window**: the Audio/Screen switch, waveform, key hints in
+   Play and Transcribe, white panels, a gold tint and a note for words
+   whisper isn't sure of, cognac for the picked entry, "common" as a
+   tag, Add to Anki as the main button.
+3. **Add to Anki window**: word and reading on one row, the clip as a
+   small waveform, the crop with the outside dimmed, a footer bar.
+4. **Main window**: a greeting above the search bar, the shortcuts as
+   keys under it, 32 px icon buttons, a status line (listening or not,
+   the dictionary's age). The **+** menu keeps the APIs.
+5. **Wording**: alerts, status texts and tooltips in the voice above.
+6. Later: the settings, history and stash windows' own details, and new
+   screenshots for the README.
+
+The font files are in `resources/fonts/`, with their licence. On
+Windows they're built into the `.exe` and loaded from memory
+(`AddFontMemResourceEx`), so the program is still one file; on Linux
+they're installed next to the dictionary and added to fontconfig.
+
 ## Settings to add
 
 To `src/core/settings.h`, as new categories in the settings window:
