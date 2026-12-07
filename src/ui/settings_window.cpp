@@ -62,7 +62,7 @@ static constexpr int CATEGORY_H = 36;
 // Space around the sidebar's list and a page's contents
 static constexpr int MARGIN = 20;
 
-static const Fl_Color ERROR_COLOR = fl_rgb_color(200, 40, 40);
+static const Fl_Color ERROR_COLOR = ERROR_RED;
 
 // A row on the Speech-to-Text page, and its button
 static constexpr int MODEL_ROW_H = 34;

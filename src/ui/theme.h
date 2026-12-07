@@ -32,6 +32,8 @@ inline const Fl_Color COGNAC = fl_rgb_color(154, 90, 46);
 inline const Fl_Color STITCH_GOLD = fl_rgb_color(217, 164, 65);
 // Behind words whisper isn't sure of
 inline const Fl_Color UNSURE_TINT = fl_rgb_color(245, 227, 179);
+// What went wrong: a brick red, warm like the rest
+inline const Fl_Color ERROR_RED = fl_rgb_color(166, 58, 44);
 
 // Grey for text that's less important than what's around it, like a
 // reading or a note under a setting

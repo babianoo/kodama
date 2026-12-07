@@ -36,7 +36,7 @@ static constexpr int ROW_H = STASH_THUMBNAIL_HEIGHT + 2 * PAD;
 // Wide enough for a 16:9 thumbnail; a narrower one is centred in it
 static constexpr int THUMB_W = STASH_THUMBNAIL_HEIGHT * 16 / 9;
 
-static const Fl_Color ERROR_COLOR = fl_rgb_color(200, 40, 40);
+static const Fl_Color ERROR_COLOR = ERROR_RED;
 
 // bytes as "2.9 MB", or "640 KB" under one
 static std::string size_text(std::uintmax_t bytes){

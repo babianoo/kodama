@@ -269,7 +269,7 @@ void CardWindow::refresh_destination(){
     const AnkiSettings& anki = settings.get().anki;
     if (anki.deck.empty() || anki.note_type.empty()){
         destination->copy_label("Choose a deck and note type in Settings > Anki first.");
-        destination->labelcolor(fl_rgb_color(200, 40, 40));
+        destination->labelcolor(ERROR_RED);
         add_btn->deactivate();
     } else {
         destination->copy_label(std::format("Goes to {}, as a {} card", anki.deck, anki.note_type).c_str());

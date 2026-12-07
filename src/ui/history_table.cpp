@@ -33,9 +33,9 @@ static constexpr int API_W = 90;
 static constexpr int BADGE = 16;
 static constexpr int BADGE_GAP = 6;
 
-// Indexed by Api: the badge's color and letter
-static const Fl_Color BADGE_COLORS[] = {fl_rgb_color(60, 150, 70), fl_rgb_color(15, 43, 70),
-                                        fl_rgb_color(120, 120, 120)};
+// Indexed by Api: the badge's color and letter. Jisho in denim, DeepL in
+// cognac, MyMemory in grey.
+static const Fl_Color BADGE_COLORS[] = {DENIM, COGNAC, DIM};
 static constexpr const char* BADGE_LETTERS[] = {"J", "D", "M"};
 
 // Left edges of the columns, for a table at x that's w wide
