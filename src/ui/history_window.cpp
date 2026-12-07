@@ -116,6 +116,7 @@ HistoryWindow::HistoryWindow(HistoryStore& history, std::function<void(const std
 
     // No resizable() on purpose: FLTK then keeps the window at a fixed size.
     win.end();
+    win.add_title_bar(sidebar);
     layout();
 
     history_listener = history.add_listener([this]{ refresh(); });
@@ -139,8 +140,8 @@ void HistoryWindow::layout(){
 
     // The filter box on the left, the APIs dropdown on the right, and
     // at least a margin between them. Centered on the sidebar's "History"
-    // row, which refresh_sidebar() puts 2 * MARGIN down.
-    const int top = 2 * MARGIN + (CATEGORY_H - PILL_H) / 2;
+    // row, which refresh_sidebar() puts 2 * MARGIN under the title bar.
+    const int top = win.title_bar_h() + 2 * MARGIN + (CATEGORY_H - PILL_H) / 2;
     api_choice->resize(left + width - API_W, top, API_W, PILL_H);
     const int filter_w = std::min(FILTER_W, width - API_W - MARGIN);
     filter->resize(left, top, filter_w, PILL_H);
@@ -185,7 +186,7 @@ void HistoryWindow::refresh(){
 
 void HistoryWindow::refresh_sidebar(const std::array<bool, TIME_RANGE_COUNT>& has_searches, const std::tm& now){
     // Lines up with the settings window's first category
-    int y = 2 * MARGIN;
+    int y = win.title_bar_h() + 2 * MARGIN;
     all_btn->position(0, y);
     y += CATEGORY_H;
     for (size_t i = 0; i < TIME_RANGE_COUNT; ++i){

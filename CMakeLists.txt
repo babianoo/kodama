@@ -249,6 +249,7 @@ add_executable(kodama
     src/ui/filter_bar.cpp
     src/ui/fit_line.cpp
     src/ui/frame_strip.cpp
+    src/ui/framed_window.cpp
     src/ui/frequency_downloader.cpp
     src/ui/global_hotkey.cpp
     src/ui/history_store.cpp
@@ -290,6 +291,9 @@ set(FONT_FILES
 )
 if(WIN32)
     target_sources(kodama PRIVATE resources/kodama.rc)
+    # The shadow of a window with the app's own title bar
+    # (src/ui/framed_window.cpp)
+    target_link_libraries(kodama PRIVATE dwmapi)
     # Built again when a font changes
     set_source_files_properties(resources/kodama.rc PROPERTIES
         OBJECT_DEPENDS "${FONT_FILES};${CMAKE_SOURCE_DIR}/resources/app_icon.ico")

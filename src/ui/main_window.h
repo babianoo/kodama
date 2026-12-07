@@ -9,11 +9,9 @@
 #include <thread>
 #include <vector>
 
-// FLTK
-#include <FL/Fl_Double_Window.H>
-
 #include "core/api.h"
 #include "core/jisho.h"
+#include "ui/framed_window.h"
 
 // Only pointers and references to these are stored here, so the full
 // headers are included in main_window.cpp instead.
@@ -77,7 +75,7 @@ private:
 
     // Owned by MainWindow as a member, so no new/delete anywhere.
     // When MainWindow dies, win dies and deletes all of its children.
-    Fl_Double_Window win{900, 600, "Kodama"};
+    FramedWindow win{900, 600, "Kodama"};
 
     // Created with new in the constructor and added to win, which
     // deletes them when it dies. MainWindow only keeps a handle to them.

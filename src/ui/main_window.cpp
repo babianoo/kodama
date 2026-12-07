@@ -229,6 +229,7 @@ MainWindow::MainWindow(SettingsStore& settings, HistoryStore& history, ModelDown
 
     // No resizable() on purpose: FLTK then keeps the window at a fixed size.
     win.end();
+    win.add_title_bar();
     win.callback(on_close, this);
 }
 
@@ -552,7 +553,7 @@ void MainWindow::on_search_done(void* data){
 // Like Google: the bar starts in the middle and jumps to the top on the
 // first search, and the results box appears in the space under it.
 void MainWindow::move_bar_to_top(){
-    const int top = MARGIN;
+    const int top = win.title_bar_h() + MARGIN;
     if (search_bar->y() == top) return;
 
     // Moving a group moves its children (input, buttons) along with it

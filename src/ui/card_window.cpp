@@ -214,6 +214,7 @@ CardWindow::CardWindow(SettingsStore& settings) : settings(settings){
     // size, which also makes tiling window managers float it
     win.end();
     win.size(win.w(), y);
+    win.add_title_bar();
     win.callback(on_close, this);
 }
 

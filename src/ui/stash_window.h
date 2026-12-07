@@ -2,8 +2,7 @@
 
 #include <functional>
 
-// FLTK
-#include <FL/Fl_Double_Window.H>
+#include "ui/framed_window.h"
 
 // Only pointers and references to these are stored here, so the full
 // headers are included in stash_window.cpp instead.
@@ -46,7 +45,7 @@ private:
 
     // Owned by StashWindow as a member, so no new/delete anywhere.
     // Closing the window only hides it.
-    Fl_Double_Window win{640, 520, "Stash"};
+    FramedWindow win{640, 520, "Stash"};
 
     // Created with new in the constructor and added to win, which deletes
     // them when it dies. rows is scroll's only child.

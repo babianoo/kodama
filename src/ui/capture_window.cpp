@@ -103,11 +103,12 @@ CaptureWindow::CaptureWindow(SettingsStore& settings, SharedTranscriber& transcr
         return true;
     });
 
-    fit_to_mode();
-
     // No resizable() on purpose: FLTK then keeps the window at a fixed
     // size, which also makes tiling window managers float it
     win.end();
+    win.add_title_bar();
+    // Under the bar, so its height counts
+    fit_to_mode();
     win.callback(on_close, this);
 }
 
@@ -176,7 +177,7 @@ void CaptureWindow::show_mode(){
 
 void CaptureWindow::fit_to_mode(){
     const int pane_h = mode() == CaptureMode::Audio ? audio->height() : screen->height();
-    const int new_h = PANE_Y + pane_h + MARGIN;
+    const int new_h = win.title_bar_h() + PANE_Y + pane_h + MARGIN;
     if (new_h == win.h()) return;
 
     // The window doesn't resize, so its size range is set first: a window

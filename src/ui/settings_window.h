@@ -5,10 +5,8 @@
 #include <string>
 #include <vector>
 
-// FLTK
-#include <FL/Fl_Double_Window.H>
-
 #include "core/anki_fields.h"
+#include "ui/framed_window.h"
 #include "ui/global_hotkey.h"
 
 // Only pointers and references to these are stored here, so the full
@@ -103,7 +101,7 @@ private:
 
     // Owned by SettingsWindow as a member, so no new/delete anywhere.
     // Closing the window only hides it, so its settings stay as they were.
-    Fl_Double_Window win{600, 476, "Settings"};
+    FramedWindow win{600, 476, "Settings"};
 
     // Created with new in the constructor and added to win, which deletes
     // them when it dies. Both are in sidebar order: categories[i] shows

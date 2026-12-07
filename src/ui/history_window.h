@@ -5,11 +5,9 @@
 #include <optional>
 #include <string>
 
-// FLTK
-#include <FL/Fl_Double_Window.H>
-
 #include "core/api.h"
 #include "core/time_ranges.h"
+#include "ui/framed_window.h"
 
 // Only pointers and references to these are stored here, so the full
 // headers are included in history_window.cpp instead.
@@ -59,7 +57,7 @@ private:
 
     // Owned by HistoryWindow as a member, so no new/delete anywhere.
     // Closing the window only hides it.
-    Fl_Double_Window win{860, 560, "History"};
+    FramedWindow win{860, 560, "History"};
 
     // Created with new in the constructor and added to win, which deletes
     // them when it dies. The buttons are the sidebar's children.

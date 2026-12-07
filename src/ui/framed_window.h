@@ -1,0 +1,64 @@
+#pragma once
+
+// FLTK
+#include <FL/Fl_Double_Window.H>
+
+class TitleBar;
+class Fl_Widget;
+
+// A top-level window that, on Windows, can have the app's own title bar
+// instead of the system's: the title, and minimize and close buttons drawn
+// in the app's look.
+//
+// Windows still treats the bar as the window's title bar, so dragging it,
+// snapping, Alt+Space and right-clicking it for the window menu, the
+// taskbar button and its minimize animation, and the shadow (with round
+// corners on Windows 11) all stay. There's no maximize button: the app's
+// windows are all fixed-size.
+//
+// On Linux the desktop's own title bar stays: Wayland lets a window without
+// one be dragged only through calls FLTK doesn't give the app.
+class FramedWindow : public Fl_Double_Window {
+public:
+    // The bar's height on Windows
+    static constexpr int TITLE_BAR_H = 32;
+
+    FramedWindow(int w, int h, const char* label);
+
+    // Puts the app's title bar along the top, in place of the system's.
+    // Call once, after the window's widgets are made: it moves them all
+    // down by the bar's height and makes the window that much taller, so
+    // they keep their room. Code that places a widget after this adds
+    // title_bar_h() to its top.
+    //
+    // Over sidebar (a child of the window), the bar is the sidebar's color
+    // while it's shown, so the sidebar runs on up to the top.
+    //
+    // Does nothing on Linux.
+    void add_title_bar(Fl_Widget* sidebar = nullptr);
+
+    // How far down add_title_bar() moved the widgets: 0 without a bar
+    int title_bar_h() const;
+
+    // Also redraws the bar, which shows the label
+    using Fl_Double_Window::label;
+    void label(const char* text);
+
+    // Also show(argc, argv), which calls this one
+    using Fl_Double_Window::show;
+    // With a bar on Windows, shown anew, the window gets the frame the bar
+    // needs from the moment it's made, so it never has the system's title
+    // bar, even for a moment
+    void show() override;
+
+    // Whether the window has the keyboard focus. Its bar is dimmed while
+    // it hasn't, like the system's.
+    bool is_active() const { return active; }
+
+private:
+    TitleBar* bar = nullptr;
+    bool active = true;
+
+    // Called by the window's message handling on Windows
+    friend struct FramedWindowAccess;
+};

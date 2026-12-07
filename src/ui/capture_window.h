@@ -5,11 +5,9 @@
 #include <string>
 #include <vector>
 
-// FLTK
-#include <FL/Fl_Double_Window.H>
-
 #include "core/screen_frames.h"
 #include "core/transcript.h"
+#include "ui/framed_window.h"
 
 // Only pointers and references to these are stored here, so the full
 // headers are included in capture_window.cpp instead.
@@ -103,7 +101,7 @@ private:
     SettingsStore& settings;
 
     // Owned by CaptureWindow as a member, so no new/delete anywhere
-    Fl_Double_Window win{900, 600, "Capture"};
+    FramedWindow win{900, 600, "Capture"};
 
     // Created with new in the constructor and added to win, which deletes
     // them when it dies

@@ -187,6 +187,7 @@ SettingsWindow::SettingsWindow(SettingsStore& settings, HistoryStore& history, M
 
     // No resizable() on purpose: FLTK then keeps the window at a fixed size.
     win.end();
+    win.add_title_bar(sidebar);
     win.callback(on_close, this);
 
     // While the window is closed too, so a download that finishes then

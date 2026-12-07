@@ -42,7 +42,7 @@ static constexpr int THUMB_W = STASH_THUMBNAIL_HEIGHT * 16 / 9;
 static const Fl_Color ERROR_COLOR = ERROR_RED;
 
 // Top of the list: a margin below the buttons, or below the error when
-// it's shown
+// it's shown. Under the title bar, which adds its height.
 static int list_top(bool error_shown){
     return error_shown ? ERROR_Y + ERROR_H + 4 : MARGIN + BTN_H + MARGIN;
 }
@@ -336,6 +336,7 @@ StashWindow::StashWindow(StashStore& stash, std::function<void(const StashEntry&
     // No resizable() on purpose: FLTK then keeps the window at a fixed
     // size, which also makes tiling window managers float it
     win.end();
+    win.add_title_bar();
 
     stash_listener = stash.add_listener([this]{ refresh(); });
     refresh();
@@ -366,7 +367,7 @@ void StashWindow::refresh(){
         error_box->show();
     }
     // Moves the rows with it; fit_rows() then fits them to its new height
-    const int list_y = list_top(error_box->visible());
+    const int list_y = win.title_bar_h() + list_top(error_box->visible());
     if (scroll->y() != list_y){
         scroll->resize(scroll->x(), list_y, scroll->w(), win.h() - list_y - MARGIN);
         win.redraw();

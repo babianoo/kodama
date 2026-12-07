@@ -690,6 +690,20 @@ Steps:
 5. **Wording**: alerts, status texts and tooltips in the voice above.
 6. Later: the settings, history and stash windows' own details, and new
    screenshots for the README.
+7. **Title bar** (`src/ui/framed_window.{h,cpp}`), Windows only: every
+   window has the app's own bar instead of the system's, in the window's
+   colour (the sidebar's over a sidebar), with the title and a minimize
+   and a close button that goes brick red. No maximize: every window is
+   fixed-size. FLTK makes the window borderless, so its sizes leave the
+   system's frame out; when the HWND is made, before its first message,
+   it gets a caption, the window menu and minimizing back, but its
+   non-client area is made empty and the bar answers to Windows as the
+   caption. Dragging, snapping, Alt+Space, the taskbar button, Alt+Tab
+   and the shadow so all stay. A window shown anew is placed in the
+   middle of the screen the mouse is on, as Windows would put a
+   borderless one in the corner. On Linux the desktop's title bar stays:
+   Wayland lets a window without one be dragged only through calls FLTK
+   1.4 doesn't give the app.
 
 The font files are in `resources/fonts/`, with their licence. On
 Windows they're built into the `.exe` and loaded from memory

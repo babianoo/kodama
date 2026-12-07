@@ -5,11 +5,9 @@
 #include <string>
 #include <vector>
 
-// FLTK
-#include <FL/Fl_Double_Window.H>
-
 #include "core/image.h"
 #include "core/screen_frames.h"
+#include "ui/framed_window.h"
 
 // Only pointers and references to these are stored here, so the full
 // headers are included in card_window.cpp instead.
@@ -95,7 +93,7 @@ private:
 
     // Owned by CardWindow as a member, so no new/delete anywhere. Closing
     // it (or Escape) hides it.
-    Fl_Double_Window win{720, 686, "Add to Anki"};
+    FramedWindow win{720, 686, "Add to Anki"};
 
     // Created with new in the constructor and added to win, which deletes
     // them when it dies
