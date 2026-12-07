@@ -21,6 +21,7 @@
 #include "core/settings.h"
 #include "core/transcriber.h"
 #include "core/whisper_models.h"
+#include "ui/key_hint.h"
 #include "ui/lookup_panels.h"
 #include "ui/settings_store.h"
 #include "ui/shared_transcriber.h"
@@ -31,8 +32,9 @@
 // Space between things
 static constexpr int MARGIN = 10;
 static constexpr int WAVEFORM_H = 160;
-static constexpr int BTN_W = 90, BTN_H = 28;
-static constexpr int TRANSCRIBE_W = 130;
+// Play and Transcribe show their keys, so they're wider
+static constexpr int PLAY_W = 110, BTN_H = 28;
+static constexpr int TRANSCRIBE_W = 170;
 static constexpr int ANKI_W = 120;
 static constexpr int TRANSLATE_W = 100;
 static constexpr int SUBTITLES_W = 100;
@@ -135,14 +137,13 @@ AudioPane::AudioPane(int x, int y, int w, SettingsStore& settings, SharedTranscr
     remove_subtitles_btn->hide();
 
     const int row_y = y + WAVEFORM_H + MARGIN;
-    play_btn = new Fl_Button(x, row_y, BTN_W, BTN_H, "Play");
-    play_btn->box(FL_ROUND_UP_BOX);
+    play_btn = new KeyButton(x, row_y, PLAY_W, BTN_H, "Play", "Space");
     play_btn->clear_visible_focus();
     play_btn->shortcut(' ');
     play_btn->tooltip("Play the selection (Space)");
     play_btn->callback(on_play, this);
 
-    const int subtitles_x = x + BTN_W + MARGIN;
+    const int subtitles_x = x + PLAY_W + MARGIN;
     subtitles_btn = new Fl_Button(subtitles_x, row_y, SUBTITLES_W, BTN_H, "Subtitles...");
     subtitles_btn->box(FL_ROUND_UP_BOX);
     subtitles_btn->clear_visible_focus();
@@ -167,8 +168,7 @@ AudioPane::AudioPane(int x, int y, int w, SettingsStore& settings, SharedTranscr
     translate_btn->shortcut(FL_CTRL | 't');
     translate_btn->callback(on_translate, this);
 
-    transcribe_btn = new Fl_Button(transcribe_x, row_y, TRANSCRIBE_W, BTN_H);
-    transcribe_btn->box(FL_ROUND_UP_BOX);
+    transcribe_btn = new KeyButton(transcribe_x, row_y, TRANSCRIBE_W, BTN_H, nullptr, "Enter");
     transcribe_btn->clear_visible_focus();
     transcribe_btn->shortcut(FL_Enter);
     transcribe_btn->tooltip("Turn the selection into text (Enter)");
@@ -176,6 +176,7 @@ AudioPane::AudioPane(int x, int y, int w, SettingsStore& settings, SharedTranscr
 
     anki_btn = new Fl_Button(anki_x, row_y, ANKI_W, BTN_H, "Add to Anki");
     anki_btn->box(FL_ROUND_UP_BOX);
+    main_button(anki_btn);
     anki_btn->clear_visible_focus();
     anki_btn->tooltip("Make a card of the word looked up and this line (Ctrl+N)");
     anki_btn->shortcut(FL_CTRL | 'n');

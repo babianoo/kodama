@@ -254,6 +254,7 @@ add_executable(kodama
     src/ui/history_table.cpp
     src/ui/history_window.cpp
     src/ui/jisho_format.cpp
+    src/ui/key_hint.cpp
     src/ui/lookup_panels.cpp
     src/ui/main_window.cpp
     src/ui/mode_switch.cpp

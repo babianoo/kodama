@@ -385,7 +385,9 @@ void WrappedText::draw_line(const Line& line, int x, int baseline, bool on_selec
             fl_color(active_r() ? *background : fl_inactive(*background));
             // Rounded out, so pieces side by side leave no gap between them
             const int left = static_cast<int>(piece_x), right = static_cast<int>(piece_x + piece_w + 0.5);
-            fl_rectf(left, baseline - line.baseline, right - left, line.h);
+            // As tall as its own text, so a small tag on a line of big
+            // text gets a box its own size
+            fl_rectf(left, baseline - (fl_height() - fl_descent()), right - left, fl_height());
         }
 
         Fl_Color color = runs[r].style.color;

@@ -6,11 +6,11 @@
 // FLTK
 #include <FL/Fl_Widget.H>
 
-// Two choices side by side in one pill, e.g. Audio | Screen, the chosen one
-// filled in blue. Clicking the other one, or pressing F2, switches to it,
+// Two choices side by side in one box, e.g. Audio | Screen, the chosen one
+// filled in denim. Clicking the other one, or pressing F2, switches to it,
 // and the callback runs. Either can be turned off, e.g. Audio when there's
-// no audio, and either can show a small green dot after its name, e.g. that
-// it has text waiting.
+// no audio, and either can show a small cognac dot after its name, e.g.
+// that it has text waiting.
 class ModeSwitch : public Fl_Widget {
 public:
     ModeSwitch(int x, int y, int w, int h, const char* first, const char* second);

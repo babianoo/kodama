@@ -8,7 +8,6 @@
 // FLTK
 #include <FL/Fl.H>
 #include <FL/fl_ask.H>
-#include <FL/Fl_Box.H>
 
 #include "core/deepl.h"
 #include "core/lookup_text.h"
@@ -20,7 +19,7 @@
 #include "ui/theme.h"
 #include "ui/wrapped_text.h"
 
-// Space between the text and the line, and the line and the panel
+// Space between the text's card and the lookup's
 static constexpr int GAP = 10;
 // The text's width; the panel takes the rest
 static constexpr int TEXT_W = 360;
@@ -30,33 +29,28 @@ static constexpr int TEXT_W = 360;
 static const TextStyle TEXT{FL_HELVETICA, 24};
 static const TextStyle NOTE{FL_HELVETICA, 14, DIM};
 // A word in the text that may be wrong, e.g. one whisper wasn't sure it
-// heard right: black on pale yellow, like a highlighter's, readable
-// whatever the window's colors are
-static const TextStyle UNSURE{FL_HELVETICA, 24, FL_BLACK, fl_rgb_color(255, 228, 140)};
+// heard right: on a pale gold, like a highlighter's
+static const TextStyle UNSURE{FL_HELVETICA, 24, INK, UNSURE_TINT};
+
+// Each a white card, with the scrollbar inside it and the text inside its
+// edge
+static SmoothScroll* card(int x, int y, int w, int h, WrappedText*& view){
+    SmoothScroll* scroll = new SmoothScroll(x, y, w, h);
+    scroll->box(FL_DOWN_BOX);
+    scroll->color(FL_BACKGROUND2_COLOR);
+    view = new WrappedText(x + Fl::box_dx(scroll->box()), y + Fl::box_dy(scroll->box()), scroll->content_w());
+    view->color(FL_BACKGROUND2_COLOR);
+    scroll->end();
+    return scroll;
+}
 
 LookupPanels::LookupPanels(int x, int y, int w, int h){
-    // Both blend into the window, like the main window's results
-    text_scroll = new SmoothScroll(x, y, TEXT_W, h);
-    text_scroll->box(FL_FLAT_BOX);
-    text_scroll->color(FL_BACKGROUND_COLOR);
-    text_view = new WrappedText(x, y, text_scroll->content_w());
-    text_view->color(FL_BACKGROUND_COLOR);
+    text_scroll = card(x, y, TEXT_W, h, text_view);
     text_view->on_select([this]{ look_up_selection(); });
-    text_scroll->end();
 
-    const int line_x = x + TEXT_W + GAP;
-    Fl_Box* line = new Fl_Box(line_x, y, 1, h);
-    line->box(FL_FLAT_BOX);
-    line->color(sidebar_color());
-
-    const int panel_x = line_x + 1 + GAP;
-    lookup_scroll = new SmoothScroll(panel_x, y, x + w - panel_x, h);
-    lookup_scroll->box(FL_FLAT_BOX);
-    lookup_scroll->color(FL_BACKGROUND_COLOR);
-    lookup_view = new WrappedText(panel_x, y, lookup_scroll->content_w());
-    lookup_view->color(FL_BACKGROUND_COLOR);
+    const int panel_x = x + TEXT_W + GAP;
+    lookup_scroll = card(panel_x, y, x + w - panel_x, h, lookup_view);
     lookup_view->on_link([this](int index){ pick(index); });
-    lookup_scroll->end();
 }
 
 void LookupPanels::show_text(const std::string& text, std::span<const UnsureWord> unsure){
@@ -81,7 +75,7 @@ void LookupPanels::show_text(const std::string& text, std::span<const UnsureWord
     ++latest;
     if (unsure.empty()) set_panel({{"Select a word in the text to look it up.", NOTE}});
     else set_panel({{"Select a word in the text to look it up.\n\n"
-                     "Whisper wasn't sure it heard the highlighted words right: listen for them.", NOTE}});
+                     "Not sure about the highlighted words. Give them a listen.", NOTE}});
     if (change_listener) change_listener();
 }
 

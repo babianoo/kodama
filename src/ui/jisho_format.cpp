@@ -9,17 +9,21 @@
 // Looks of the parts of a result
 static const TextStyle WORD{FL_HELVETICA_BOLD, 24};
 static const TextStyle READING{FL_HELVETICA, 16, DIM};
-static const TextStyle COMMON{FL_HELVETICA_BOLD, 12, fl_rgb_color(40, 120, 40)};
+// A small denim tag on a light denim tint
+static const TextStyle COMMON{FL_HELVETICA_BOLD, 11, DENIM, fl_rgb_color(220, 228, 238)};
 static const TextStyle NUMBER{FL_HELVETICA, 14, DIM};
 static const TextStyle DEFINITION{};
 static const TextStyle PART_OF_SPEECH{FL_HELVETICA_ITALIC, 12, DIM};
 static const TextStyle OTHER_FORMS{FL_HELVETICA, 13, DIM};
-static const TextStyle FREQUENCY_SOURCE{FL_HELVETICA_BOLD, 12, fl_rgb_color(30, 110, 130)};
+static const TextStyle FREQUENCY_SOURCE{FL_HELVETICA_BOLD, 12, DENIM};
 static const TextStyle FREQUENCY{FL_HELVETICA, 12, DIM};
-// The circles that pick an entry: 12 pixels wide, outlined in black, and
-// with a blue dot for the picked entry
-static const TextStyle PICK{FL_HELVETICA, 12, FL_BLACK};
-static const TextStyle PICKED{FL_HELVETICA, 12, FL_BLACK, ACCENT};
+// The circles that pick an entry: 12 pixels wide, outlined in grey, and
+// the picked entry's in cognac with a cognac dot: the word picked for the
+// card
+static const TextStyle PICK{FL_HELVETICA, 12, DIM};
+static const TextStyle PICKED{FL_HELVETICA, 12, COGNAC, COGNAC};
+// A non-breaking space (U+00A0), so the tag's tint reaches past its word
+static constexpr const char* NBSP = "\xC2\xA0";
 // Non-breaking spaces (U+00A0), which make room for a circle: a bit
 // wider than it, so it doesn't touch what's beside it
 static constexpr const char* PICK_ROOM = "\xC2\xA0\xC2\xA0\xC2\xA0\xC2\xA0\xC2\xA0";
@@ -35,13 +39,13 @@ static std::string join(const std::vector<std::string>& parts, std::string_view 
 
 // The results, styled a bit like jisho.org:
 //
-//   兄弟  きょうだい  common word  JPDBv2㋕ <rank>   (big bold word, grey reading)
+//   兄弟  きょうだい  [common]  JPDBv2㋕ <rank>   (big bold word, grey reading)
 //       1. brothers and sisters; siblings  Noun
 //       Other forms: 兄弟 (けいてい)
 std::vector<TextSpan> format_entries(const std::vector<WordEntry>& entries, std::optional<size_t> picked){
-    // A light tint of the picked button's blue. Worked out here, not once:
-    // the window's color can change before the first window is shown.
-    const Fl_Color tint = fl_color_average(ACCENT, FL_BACKGROUND_COLOR, 0.12f);
+    // A light tint of the picked circle's cognac, on the white panel the
+    // entries are on
+    const Fl_Color tint = fl_color_average(COGNAC, SURFACE, 0.08f);
 
     std::vector<TextSpan> spans;
     for (size_t i = 0; i < entries.size(); ++i){
@@ -67,7 +71,10 @@ std::vector<TextSpan> format_entries(const std::vector<WordEntry>& entries, std:
                 add("  " + main.reading, READING);
             }
         }
-        if (entry.is_common) add("  common word", COMMON);
+        if (entry.is_common){
+            add("  ");
+            add(std::format("{}common{}", NBSP, NBSP), COMMON);
+        }
         // As Yomitan shows it: JPDBv2㋕ 312, 19896㋕
         if (!entry.frequencies.empty()){
             add("  " + entry.frequency_source + " ", FREQUENCY_SOURCE);

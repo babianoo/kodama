@@ -265,11 +265,11 @@ the desktop's screenshot portal (xdg-desktop-portal), which:
    stops it.
 3. **Enter** transcribes the selection. **Esc** cancels a transcription
    that's running. Words whisper wasn't sure it heard right (under 50%
-   likely) are highlighted in yellow: listen for those before trusting
+   likely) are highlighted in pale gold: listen for those before trusting
    them.
 4. Select text in the transcript to look it up. The card gets the first
    entry found; to use another, click the circle before it. The picked
-   entry's circle has a blue dot, and the entry is tinted blue.
+   entry's circle has a brown dot, and the entry is tinted.
 5. To make a card, press **Add to Anki**, check the fields, crop the
    screenshot to the video (the last crop is remembered), and press
    **Add**. The card gets the selected audio unless you untick it;
@@ -323,7 +323,7 @@ runs while you watch, which can slow down a game.
 
 The capture window has two sides, switched with the buttons at its top
 or **F2**: **Audio**, the waveform above, and **Screen**, the
-screenshots. Each has its own text and lookups, and a green dot on the
+screenshots. Each has its own text and lookups, and a brown dot on the
 other side says it has text too. The capture shortcut opens it on Audio,
 the screen capture shortcut on Screen; both take the same: the audio in
 the buffer and the screenshots kept while it played.

@@ -26,8 +26,9 @@ static constexpr float MIN_PEAK = 0.05f;
 static constexpr int MIN_TICK_GAP = 60;
 
 Waveform::Waveform(int x, int y, int w, int h) : Fl_Widget(x, y, w, h){
-    box(FL_FLAT_BOX);
-    color(fl_lighter(FL_BACKGROUND_COLOR));
+    // draw() draws the panel the wave is on, with the time axis under it
+    box(FL_NO_BOX);
+    color(FL_BACKGROUND2_COLOR);
 }
 
 void Waveform::audio(std::span<const float> new_samples, int new_rate){
@@ -158,35 +159,44 @@ int Waveform::handle(int event){
 }
 
 void Waveform::draw(){
-    draw_box();
     const int wh = wave_h();
     const int mid = y() + wh / 2;
     const int half = wh / 2 - 4;
+
+    // The panel: the window's color at its rounded corners, then a field's
+    // box in white. What's on it stays inside its edge.
+    fl_color(FL_BACKGROUND_COLOR);
+    fl_rectf(x(), y(), w(), wh);
+    fl_draw_box(FL_DOWN_BOX, x(), y(), w(), wh, color());
+    fl_push_clip(x() + 1, y() + 1, w() - 2, wh - 2);
 
     // Behind the waveform
     const bool selected = sel_begin != sel_end;
     const int begin_x = x_of(sel_begin), end_x = x_of(sel_end);
     if (selected){
-        fl_color(fl_color_average(ACCENT, color(), 0.18f));
+        fl_color(fl_color_average(DENIM, color(), 0.14f));
         fl_rectf(begin_x, y(), end_x - begin_x, wh);
     }
 
     // The center line, so silence still shows as something
-    fl_color(fl_color_average(DIM, color(), 0.3f));
+    fl_color(fl_color_average(WASHED_DENIM, color(), 0.5f));
     fl_xyline(x(), mid, x() + w() - 1);
 
+    // Washed denim, and the selected line in denim
+    const Fl_Color unselected = fl_color_average(WASHED_DENIM, color(), 0.6f);
     for (size_t c = 0; c < columns.size(); ++c){
         const int cx = x() + static_cast<int>(c);
         const bool in = selected && cx >= begin_x && cx < end_x;
-        fl_color(in ? ACCENT : fl_color_average(DIM, color(), 0.6f));
+        fl_color(in ? DENIM : unselected);
         const auto [lo, hi] = columns[c];
         // Higher samples are drawn higher up, so hi gives the top
         fl_yxline(cx, mid - static_cast<int>(hi * half), mid - static_cast<int>(lo * half));
     }
 
+    // The selection's edges, dashed in gold like jeans' stitching
     if (selected){
-        fl_color(ACCENT);
-        fl_line_style(FL_SOLID, 2);
+        fl_color(STITCH_GOLD);
+        fl_line_style(FL_DASH, 2);
         fl_yxline(begin_x, y(), y() + wh - 1);
         fl_yxline(end_x - 1, y(), y() + wh - 1);
         fl_line_style(0);
@@ -196,6 +206,7 @@ void Waveform::draw(){
         fl_color(FL_FOREGROUND_COLOR);
         fl_yxline(x_of(playhead_at), y(), y() + wh - 1);
     }
+    fl_pop_clip();
 
     draw_axis(y() + wh);
 }

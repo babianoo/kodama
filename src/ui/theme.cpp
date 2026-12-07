@@ -7,6 +7,7 @@
 
 // FLTK
 #include <FL/Fl.H>
+#include <FL/Fl_Button.H>
 #include <FL/fl_config.h>
 #include <FL/fl_draw.H>
 #include <FL/Fl_Tooltip.H>
@@ -167,6 +168,12 @@ void init_theme(){
 void reapply_theme(){
     use_boxes();
     Fl::set_color(FL_SELECTION_COLOR, DENIM);
+}
+
+void main_button(Fl_Button* button){
+    button->color(DENIM);
+    button->selection_color(fl_color_average(DENIM, FL_BLACK, 0.8f));
+    button->labelcolor(FL_WHITE);
 }
 
 Fl_Color sidebar_color(){

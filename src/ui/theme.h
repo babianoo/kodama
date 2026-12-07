@@ -39,6 +39,11 @@ inline const Fl_Color DIM = fl_rgb_color(91, 100, 114);
 // For what's selected or in progress
 inline const Fl_Color ACCENT = DENIM;
 
+class Fl_Button;
+// Makes a window's main button stand out: denim, with white text, e.g.
+// Add to Anki
+void main_button(Fl_Button* button);
+
 // A window's sidebar: a bit darker than the window, so it stands apart
 // from what's beside it. A function, not a constant: the background color
 // can still change (e.g. with -bg) before the first window is created.

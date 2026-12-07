@@ -6,8 +6,6 @@
 
 #include "ui/theme.h"
 
-// The green of a dot, like the dictionary's "common word"
-static const Fl_Color DOT = fl_rgb_color(46, 158, 68);
 static constexpr int DOT_D = 7;
 static constexpr int DOT_GAP = 6;
 
@@ -43,11 +41,11 @@ void ModeSwitch::choose(int index){
 }
 
 void ModeSwitch::draw(){
-    // The pill, like a button's, and the chosen half as a blue pill in it
+    // A button's box, and the chosen half as a denim one a little inside it
     draw_box(box(), x(), y(), w(), h(), FL_BACKGROUND_COLOR);
     const int half = w() / 2;
     const int chosen_x = x() + chosen * half;
-    fl_draw_box(FL_ROUND_UP_BOX, chosen_x, y(), chosen == 0 ? half : w() - half, h(), ACCENT);
+    fl_draw_box(FL_ROUND_UP_BOX, chosen_x + 2, y() + 2, (chosen == 0 ? half : w() - half) - 4, h() - 4, ACCENT);
 
     for (int i = 0; i < 2; ++i){
         const auto index = static_cast<size_t>(i);
@@ -65,7 +63,7 @@ void ModeSwitch::draw(){
         fl_color(color);
         fl_draw(names[index].c_str(), text_x, y(), text_w + 1, h(), FL_ALIGN_LEFT);
         if (dots[index]){
-            fl_color(is_chosen ? FL_WHITE : DOT);
+            fl_color(is_chosen ? FL_WHITE : COGNAC);
             fl_pie(text_x + text_w + DOT_GAP, y() + (h() - DOT_D) / 2, DOT_D, DOT_D, 0, 360);
         }
     }

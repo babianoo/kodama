@@ -17,6 +17,7 @@
 #include "core/text_reader.h"
 #include "ui/crop_view.h"
 #include "ui/frame_strip.h"
+#include "ui/key_hint.h"
 #include "ui/lookup_panels.h"
 #include "ui/settings_store.h"
 #include "ui/theme.h"
@@ -30,7 +31,8 @@ static constexpr int STRIP_H = FrameStrip::HEIGHT;
 static constexpr int SCREENSHOT_WITH_STRIP_H = SCREENSHOT_H - STRIP_H - MARGIN;
 static constexpr int BTN_H = 28;
 static constexpr int WHOLE_W = 120;
-static constexpr int READ_W = 130;
+// Read shows its key, so it's wider
+static constexpr int READ_W = 150;
 static constexpr int ANKI_W = 120;
 static constexpr int TRANSLATE_W = 100;
 // The text read and its lookups, under the buttons
@@ -81,6 +83,7 @@ ScreenPane::ScreenPane(int x, int y, int w, SettingsStore& settings) : settings(
 
     anki_btn = new Fl_Button(anki_x, row_y, ANKI_W, BTN_H, "Add to Anki");
     anki_btn->box(FL_ROUND_UP_BOX);
+    main_button(anki_btn);
     anki_btn->clear_visible_focus();
     anki_btn->tooltip("Make a card of the word looked up and this text (Ctrl+N)");
     anki_btn->shortcut(FL_CTRL | 'n');
@@ -89,8 +92,7 @@ ScreenPane::ScreenPane(int x, int y, int w, SettingsStore& settings) : settings(
         if (self->anki_listener) self->anki_listener();
     }, this);
 
-    read_btn = new Fl_Button(read_x, row_y, READ_W, BTN_H);
-    read_btn->box(FL_ROUND_UP_BOX);
+    read_btn = new KeyButton(read_x, row_y, READ_W, BTN_H, nullptr, "Enter");
     read_btn->clear_visible_focus();
     read_btn->shortcut(FL_Enter);
     read_btn->tooltip("Read the text in the rectangle again (Enter)");
@@ -211,7 +213,7 @@ void ScreenPane::read_ahead(){
 void ScreenPane::refresh_area_info(){
     const std::string game = app.empty() ? "" : std::format(" Kept for {}.", app);
     if (picture.empty()) area_info->copy_label("");
-    else if (crop_view->whole()) area_info->copy_label("Reading all of it. Drag around the text to read only that.");
+    else if (crop_view->whole()) area_info->copy_label("Reading it all. Drag around text to read just that.");
     else area_info->copy_label(std::format("Reading the part in the rectangle.{}", game).c_str());
     area_info->redraw();
 }

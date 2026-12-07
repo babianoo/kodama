@@ -7,12 +7,12 @@
 
 // FLTK
 #include <FL/Fl.H>
-#include <FL/Fl_Box.H>
 #include <FL/Fl_Group.H>
 
 #include "ui/audio_pane.h"
 #include "ui/bring_to_front.h"
 #include "ui/card_window.h"
+#include "ui/key_hint.h"
 #include "ui/lookup_panels.h"
 #include "ui/mode_switch.h"
 #include "ui/screen_pane.h"
@@ -55,15 +55,13 @@ CaptureWindow::CaptureWindow(SettingsStore& settings, SharedTranscriber& transcr
     const int inner_w = win.w() - 2 * MARGIN;
     mode_switch = new ModeSwitch(MARGIN, MARGIN, SWITCH_W, SWITCH_H, "Audio", "Screen");
     mode_switch->tooltip("Switch between what was heard and what was on the screen (F2). "
-                         "A green dot says the other one has text.");
+                         "A dot says the other one has text.");
     mode_switch->callback([](Fl_Widget*, void* data){
         static_cast<CaptureWindow*>(data)->show_mode();
     }, this);
 
-    mode_hint = new Fl_Box(MARGIN + SWITCH_W + MARGIN, MARGIN, inner_w - SWITCH_W - MARGIN, SWITCH_H,
-                           "F2 switches · Space plays the selected audio");
-    mode_hint->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    mode_hint->labelcolor(DIM);
+    mode_hint = new KeyHints(MARGIN + SWITCH_W + MARGIN, MARGIN, inner_w - SWITCH_W - MARGIN, SWITCH_H,
+                             {{"F2", "switches"}, {"Space", "plays the selected audio"}});
 
     // Each its own group in win, one shown at a time. A hidden one gets
     // no shortcuts, so Enter, Space and the rest act on the one shown.

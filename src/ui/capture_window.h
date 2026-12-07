@@ -15,11 +15,11 @@
 // headers are included in capture_window.cpp instead.
 class AudioPane;
 class CardWindow;
+class KeyHints;
 class ModeSwitch;
 class ScreenPane;
 class SettingsStore;
 class SharedTranscriber;
-class Fl_Box;
 class Fl_Widget;
 
 // What a capture holds: the last seconds of what the computer played and
@@ -72,7 +72,7 @@ enum class CaptureMode { Audio, Screen };
 // and the other half is there too: a visual novel's line can be read on
 // the screen and its voice selected on the waveform for the same card. The
 // screen is read as soon as it opens, in Screen, or in the background in
-// Audio once the models that read it are downloaded; a green dot on the
+// Audio once the models that read it are downloaded; a dot on the
 // other half says it has text. Whisper only runs when asked, with Enter.
 //
 // Closing it (or Escape) hides it, stops playing, transcribing and
@@ -104,7 +104,7 @@ private:
     // Created with new in the constructor and added to win, which deletes
     // them when it dies
     ModeSwitch* mode_switch = nullptr;
-    Fl_Box* mode_hint = nullptr;
+    KeyHints* mode_hint = nullptr;
 
     // From open(). The screen half borrows its frames.
     Capture capture;
