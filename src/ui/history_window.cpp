@@ -10,6 +10,7 @@
 
 // FLTK
 #include <FL/Fl.H>
+#include <FL/Fl_Choice.H>
 #include <FL/Fl_Group.H>
 
 #include "core/api.h"
@@ -29,8 +30,12 @@ static constexpr int SIDEBAR_W = 170;
 static constexpr int CATEGORY_H = 32;
 // Left of the sidebar's text, and the ranges indented under "History"
 static constexpr int ALL_INDENT = 20, RANGE_INDENT = 36;
-// The filter box is no wider than this, centered over the table
+// The filter box is no wider than this, on the left over the table
 static constexpr int FILTER_W = 420;
+// The APIs dropdown, on the right over the table
+static constexpr int API_W = 150;
+// The APIs dropdown's first item; the rest are API_NAMES
+static constexpr const char* ALL_APIS = "All APIs";
 static constexpr int DETAILS_H = 130;
 
 // Looks of the details pane's parts
@@ -84,6 +89,16 @@ HistoryWindow::HistoryWindow(HistoryStore& history, std::function<void(const std
     filter->callback(on_filter, this);
     filter->on_key([this](int key){ return table->handle_key(key); });
 
+    // Item 0 shows every API, item i + 1 the Api i. The names have no
+    // '/', '&' or '\', which add() would read as menu syntax.
+    api_choice = new Fl_Choice(0, 0, API_W, PILL_H);
+    api_choice->add(ALL_APIS);
+    for (const char* name : API_NAMES) api_choice->add(name);
+    api_choice->value(0);
+    api_choice->clear_visible_focus();
+    api_choice->tooltip("Show only the searches made with one API");
+    api_choice->callback(on_api, this);
+
     table = new HistoryTable(0, 0, win.w(), win.h());
     table->on_select([this]{ show_details(); });
     table->on_activate([this](const std::string& query, Api api){ this->search(query, api); });
@@ -122,8 +137,11 @@ void HistoryWindow::layout(){
     const int left = (sidebar->visible() ? SIDEBAR_W : 0) + MARGIN;
     const int width = win.w() - left - MARGIN;
 
-    const int filter_w = std::min(FILTER_W, width);
-    filter->resize(left + (width - filter_w) / 2, MARGIN, filter_w, PILL_H);
+    // The filter box on the left, the APIs dropdown on the right, and
+    // at least a margin between them
+    api_choice->resize(left + width - API_W, MARGIN, API_W, PILL_H);
+    const int filter_w = std::min(FILTER_W, width - API_W - MARGIN);
+    filter->resize(left, MARGIN, filter_w, PILL_H);
 
     const int table_y = filter->y() + filter->h() + MARGIN;
     const int details_y = win.h() - MARGIN - DETAILS_H;
@@ -152,10 +170,12 @@ void HistoryWindow::refresh(){
     std::vector<const HistoryEntry*> entries;
     for (const HistoryEntry& entry : history.entries()){
         if (shown_range && range_of(entry.time, now) != *shown_range) continue;
+        if (shown_api && entry.api != *shown_api) continue;
         if (matches(entry, filter_text)) entries.push_back(&entry);
     }
     // A range is only in the sidebar while it has searches, so with some
-    // in the history, it's the filter that left none
+    // in the history, it's the filter box or the APIs dropdown that
+    // left none
     table->entries(std::move(entries), history.entries().empty() ? "No searches yet" : "No searches match");
     // The selected search may have changed too, e.g. been made again
     show_details();
@@ -195,6 +215,16 @@ void HistoryWindow::on_range(Fl_Widget* w, void* data){
 
 void HistoryWindow::on_filter(Fl_Widget*, void* data){
     HistoryWindow* self = static_cast<HistoryWindow*>(data);
+    self->table->scroll_to_top();
+    self->refresh();
+}
+
+void HistoryWindow::on_api(Fl_Widget*, void* data){
+    HistoryWindow* self = static_cast<HistoryWindow*>(data);
+    const int item = self->api_choice->value();
+    if (item <= 0) self->shown_api.reset();
+    else self->shown_api = static_cast<Api>(item - 1);
+
     self->table->scroll_to_top();
     self->refresh();
 }

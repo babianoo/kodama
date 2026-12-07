@@ -19,14 +19,17 @@ class HistoryStore;
 class HistoryTable;
 class SmoothScroll;
 class WrappedText;
+class Fl_Choice;
 class Fl_Group;
 class Fl_Widget;
 
 // The window the clock button opens, laid out like a browser's history:
 // on the left a sidebar of time ranges (Today, Yesterday...), each only
-// if it has searches. On the right a box that filters the searches by
-// their text, the searches in a table, newest first, and under it the
-// selected one in full, with its DeepL translation if there's one kept.
+// if it has searches. On the right, over the table, a box that filters the
+// searches by their text and a dropdown that shows only one API's
+// (Jisho, DeepL...). Then the searches in a table, newest first, and under
+// it the selected one in full, with its DeepL translation if there's one
+// kept.
 // It follows the history as it changes, open or not.
 //
 // A search in the table can be made again, or deleted (see HistoryTable).
@@ -66,6 +69,8 @@ private:
     // Indexed by TimeRange
     std::array<CategoryButton*, TIME_RANGE_COUNT> range_btns{};
     FilterBar* filter = nullptr;
+    // "All APIs", then API_NAMES
+    Fl_Choice* api_choice = nullptr;
     HistoryTable* table = nullptr;
     // details_text is details' only child
     SmoothScroll* details = nullptr;
@@ -73,11 +78,14 @@ private:
 
     // The range whose searches are shown, or all of them if none
     std::optional<TimeRange> shown_range;
+    // The API whose searches are shown, or all of them if none
+    std::optional<Api> shown_api;
 
     // Static because FLTK callbacks are plain functions; the HistoryWindow
     // comes in through data.
     static void on_range(Fl_Widget* w, void* data);
     static void on_filter(Fl_Widget* w, void* data);
+    static void on_api(Fl_Widget* w, void* data);
 
     // Places everything right of the sidebar, or across the whole window
     // while it's hidden
