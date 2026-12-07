@@ -14,11 +14,12 @@
 //
 //   {"anki": {"deck": "Mining"},
 //    "api": {"auto_translate": true, "deepl_key": "...", "last_api": "jisho"},
-//    "buffer": {"seconds": 30}, "controller": {"capture": "Back+A"},
+//    "buffer": {"seconds": 30, "capture_half": "screen"},
+//    "controller": {"capture": "Back+A"},
 //    "general": {"scroll_speed": 50},
 //    "history": {"capacity": 100},
 //    "screen_text": {"areas": {"fate.exe": {"x": 0.1, ...}}},
-//    "speech": {"whisper_model": "small", "use_gpu": true}, "version": 1}
+//    "speech": {"whisper_model": "small", "use_gpu": true}, "version": 2}
 //
 // The field names are the JSON keys, so renaming one changes the file
 // format. A field's default is what it gets when the file doesn't have it.
@@ -84,6 +85,9 @@ struct BufferSettings {
     // The capture shortcut on Windows, as parse_shortcut reads it. Unused
     // on Linux, where the desktop owns the key.
     std::string shortcut = DEFAULT_SHORTCUT;
+    // The half of the capture window the shortcut opens it on: the one
+    // last switched to there, CAPTURE_AUDIO or CAPTURE_SCREEN
+    std::string capture_half = CAPTURE_AUDIO;
     // The same for stashing a capture to look at later
     std::string stash_shortcut = DEFAULT_STASH_SHORTCUT;
     // Whether stashing plays a short chime, so it's heard to have worked
@@ -101,6 +105,8 @@ struct BufferSettings {
     bool screenshots = true;
     int screenshot_seconds = 3;
 
+    static constexpr const char* CAPTURE_AUDIO = "audio";
+    static constexpr const char* CAPTURE_SCREEN = "screen";
     static constexpr int MIN_SECONDS = 10;
     static constexpr int MAX_SECONDS = 120;
     static constexpr int MIN_SCREENSHOT_SECONDS = 1;
@@ -153,9 +159,6 @@ struct ScreenArea {
 
 // The Screen Text category: reading text on the screen (OCR)
 struct ScreenTextSettings {
-    // The screen capture shortcut on Windows, as parse_shortcut reads it.
-    // Unused on Linux, where the desktop owns the key.
-    std::string shortcut = DEFAULT_SCREEN_SHORTCUT;
     // The part of the screen to read in each game, by the program that had
     // the focus (focused_app()), "" for any when the desktop doesn't say.
     // Chosen in the capture window's screen half; a game with none is read
@@ -169,7 +172,6 @@ struct ScreenTextSettings {
 // since no buttons are free in every game. Windows only for now.
 struct ControllerSettings {
     std::string capture;
-    std::string read_screen;
     std::string stash;
 };
 

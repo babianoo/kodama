@@ -4,16 +4,16 @@
 #include <functional>
 #include <string>
 
-// What a global shortcut does: a capture of what the computer played, one
-// of the text on the screen, or a capture saved for later without opening
-enum class HotkeyAction { Capture, ReadScreen, Stash };
+// What a global shortcut does: a capture, opened in the capture window on
+// the half (what was heard, or the text on the screen) last shown there,
+// or a capture saved for later without opening
+enum class HotkeyAction { Capture, Stash };
 
 // How many there are, e.g. to size an array indexed by them
-inline constexpr size_t HOTKEY_ACTION_COUNT = 3;
+inline constexpr size_t HOTKEY_ACTION_COUNT = 2;
 
 // Every action, in order
-inline constexpr HotkeyAction HOTKEY_ACTIONS[HOTKEY_ACTION_COUNT] = {HotkeyAction::Capture, HotkeyAction::ReadScreen,
-                                                                     HotkeyAction::Stash};
+inline constexpr HotkeyAction HOTKEY_ACTIONS[HOTKEY_ACTION_COUNT] = {HotkeyAction::Capture, HotkeyAction::Stash};
 
 // The shortcuts that take a capture, pressed in any app: mpv, a
 // fullscreen browser, a game. One for each HotkeyAction.
@@ -23,7 +23,6 @@ inline constexpr HotkeyAction HOTKEY_ACTIONS[HOTKEY_ACTION_COUNT] = {HotkeyActio
 // gives for each, e.g. in hyprland.conf:
 //
 //   bind = SUPER, A, exec, /path/to/kodama --capture
-//   bind = SUPER, S, exec, /path/to/kodama --read-screen
 //   bind = SUPER, Z, exec, /path/to/kodama --stash
 //
 // That command passes the press on to the running app through a socket in
@@ -74,8 +73,11 @@ private:
 // The arguments that make the app send a press and quit, instead of
 // starting
 inline constexpr const char* CAPTURE_ARG = "--capture";
-inline constexpr const char* READ_SCREEN_ARG = "--read-screen";
 inline constexpr const char* STASH_ARG = "--stash";
+// What the screen capture had before it became the same shortcut as the
+// capture: still a capture, so a key bound to it in the desktop doesn't
+// start a second copy of the app
+inline constexpr const char* OLD_READ_SCREEN_ARG = "--read-screen";
 
 // The argument that sends a press for action
 const char* hotkey_arg(HotkeyAction action);

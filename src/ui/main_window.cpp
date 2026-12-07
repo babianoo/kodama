@@ -391,9 +391,9 @@ void MainWindow::refresh_hints(){
     const auto add = [&](const std::string& shortcut, const char* what){
         if (!shortcut.empty()) hints.emplace_back(shortcut, what);
     };
-    // Catching a line needs the buffer
-    if (s.buffer.enabled) add(s.buffer.shortcut, "catch a line");
-    add(s.screen_text.shortcut, "read the screen");
+    // Without the buffer the capture only reads the screen, and there's
+    // nothing to stash
+    add(s.buffer.shortcut, s.buffer.enabled ? "catch a line" : "read the screen");
     if (s.buffer.enabled) add(s.buffer.stash_shortcut, "save it for later");
 #endif
     key_hints->hints(std::move(hints));

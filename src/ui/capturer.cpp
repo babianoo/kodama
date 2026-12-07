@@ -74,7 +74,7 @@ Capturer::Capturer(SettingsStore& settings, SharedTranscriber& transcriber, Stas
     try {
         hotkey = std::make_unique<GlobalHotkey>([this](HotkeyAction action){ press(action); });
     } catch (const std::exception& e){
-        // Shown on the Buffer and Screen Text settings pages too
+        // Shown on the Shortcuts settings page too
         std::cerr << std::format("No capture shortcuts: {}\n", e.what());
         hotkey_errors.fill(e.what());
     }
@@ -90,7 +90,6 @@ Capturer::Capturer(SettingsStore& settings, SharedTranscriber& transcriber, Stas
 void Capturer::press(HotkeyAction action){
     switch (action){
     case HotkeyAction::Capture: capture(); break;
-    case HotkeyAction::ReadScreen: read_screen(); break;
     case HotkeyAction::Stash: stash_now(); break;
     }
 }
@@ -139,9 +138,7 @@ void Capturer::apply_shortcuts(){
         // them written so they can be read.
         const ControllerSettings& combos = settings.get().controller;
         for (HotkeyAction action : HOTKEY_ACTIONS){
-            const std::string& combo = action == HotkeyAction::Capture  ? combos.capture
-                                     : action == HotkeyAction::ReadScreen ? combos.read_screen
-                                                                          : combos.stash;
+            const std::string& combo = action == HotkeyAction::Capture ? combos.capture : combos.stash;
             controller_listener->set_combo(action, parse_controller_combo(combo).value_or(0));
         }
     }
@@ -170,7 +167,6 @@ void Capturer::apply_shortcuts(){
 const std::string& Capturer::wanted_shortcut(HotkeyAction action) const {
     switch (action){
     case HotkeyAction::Capture: return settings.get().buffer.shortcut;
-    case HotkeyAction::ReadScreen: return settings.get().screen_text.shortcut;
     case HotkeyAction::Stash: return settings.get().buffer.stash_shortcut;
     }
     return settings.get().buffer.shortcut;
@@ -236,31 +232,22 @@ Capture Capturer::take(){
 }
 
 void Capturer::capture(){
-    if (!recording()){
-        // Modal: waits for OK before returning
-        if (!settings.get().buffer.enabled)
-            fl_alert("Nothing to catch: recording is off.\n\n"
-                     "Turn it on in Settings > Recording. From then on, the last seconds of what the computer "
-                     "plays are kept, in memory only.");
-        else
-            fl_alert("Nothing to catch: the computer's audio couldn't be recorded.\n\n%s", error_.c_str());
-        return;
-    }
-    if (!capture_win) capture_win = std::make_unique<CaptureWindow>(settings, transcriber);
-    capture_win->open(take(), CaptureMode::Audio);
-}
-
-void Capturer::read_screen(){
-    // With the audio too, when the buffer records, e.g. for a visual
-    // novel's voice line
     Capture capture = take();
-    if (capture.frames.empty()){
+    if (capture.audio.empty() && capture.frames.empty()){
+        const std::string no_audio = !settings.get().buffer.enabled
+            ? "Recording is off: turn it on in Settings > Recording to catch what the computer plays."
+            : std::format("The computer's audio couldn't be recorded. {}", error_);
         // Modal: waits for OK before returning
-        fl_alert("Couldn't take a screenshot to read.\n\n%s", capture.screenshot_error.c_str());
+        fl_alert("Nothing to catch: no audio, and no screenshot.\n\n%s\n\nThe screenshot couldn't be taken. %s",
+                 no_audio.c_str(), capture.screenshot_error.c_str());
         return;
     }
+    // A half with nothing, e.g. Audio with the buffer off, opens the
+    // other, without changing which the next capture opens on
+    const CaptureMode mode = settings.get().buffer.capture_half == BufferSettings::CAPTURE_SCREEN
+                           ? CaptureMode::Screen : CaptureMode::Audio;
     if (!capture_win) capture_win = std::make_unique<CaptureWindow>(settings, transcriber);
-    capture_win->open(std::move(capture), CaptureMode::Screen);
+    capture_win->open(std::move(capture), mode);
 }
 
 void Capturer::stash_now(){

@@ -44,7 +44,7 @@
 #include "ui/wrapped_text.h"
 
 // In sidebar order. General has the DeepL key, the history and scrolling;
-// Recording the rolling buffer and stashing; Shortcuts all three hotkeys,
+// Recording the rolling buffer and stashing; Shortcuts both hotkeys,
 // from the keyboard and a controller.
 // Sources isn't settings but what the app is built on, so it sits apart,
 // at the bottom of the sidebar under a line.
@@ -730,10 +730,10 @@ struct HotkeyText {
     const char* tip;
 };
 static constexpr HotkeyText HOTKEY_TEXTS[HOTKEY_ACTION_COUNT] = {
-    {"Capture", "Opens what the computer just played, to transcribe, look up and add to Anki."},
-    {"Read screen", "Reads the text on the screen, e.g. in a game or visual novel. Drag around the text box "
-                    "to read only that; it's kept for the game.\nThe models that read it (PaddleOCR, about "
-                    "30 MB) are downloaded the first time."},
+    {"Capture", "Opens what the computer just played and what's on the screen, to look up and add to Anki.\n"
+                "It opens on the side you last switched to: Audio to transcribe the line, Screen to read the "
+                "text, e.g. in a game or visual novel. F2 switches.\nThe models that read the screen "
+                "(PaddleOCR, about 30 MB) are downloaded the first time."},
     {"Stash", "Saves what a capture would open without stopping anything, to look at after the episode.\n"
               "Open them with the stash button in the main window."},
 };
@@ -744,7 +744,6 @@ template <typename S>
 static auto& shortcut_setting(S& s, HotkeyAction action){
     switch (action){
     case HotkeyAction::Capture: return s.buffer.shortcut;
-    case HotkeyAction::ReadScreen: return s.screen_text.shortcut;
     case HotkeyAction::Stash: return s.buffer.stash_shortcut;
     }
     return s.buffer.shortcut;
@@ -755,7 +754,6 @@ template <typename S>
 static auto& controller_setting(S& s, HotkeyAction action){
     switch (action){
     case HotkeyAction::Capture: return s.controller.capture;
-    case HotkeyAction::ReadScreen: return s.controller.read_screen;
     case HotkeyAction::Stash: return s.controller.stash;
     }
     return s.controller.capture;

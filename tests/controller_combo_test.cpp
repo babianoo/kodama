@@ -55,7 +55,7 @@ static void test_rejects(){
 }
 
 static void test_pressed(){
-    // Capture, read screen, stash
+    // Three shortcuts, the second with none
     const std::array<ControllerButtons, 3> combos = {cb::BACK | cb::A, 0, cb::BACK | cb::B};
     CHECK(combos_pressed(combos, 0, cb::BACK).empty());
     CHECK(combos_pressed(combos, cb::BACK, cb::BACK | cb::A) == std::vector<size_t>{0});

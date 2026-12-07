@@ -6,7 +6,6 @@
 const char* hotkey_arg(HotkeyAction action){
     switch (action){
     case HotkeyAction::Capture: return CAPTURE_ARG;
-    case HotkeyAction::ReadScreen: return READ_SCREEN_ARG;
     case HotkeyAction::Stash: return STASH_ARG;
     }
     return CAPTURE_ARG;
@@ -30,8 +29,7 @@ const char* hotkey_arg(HotkeyAction action){
 
 // The hidden window's class, which send_hotkey_press finds it by
 static constexpr const wchar_t* WINDOW_CLASS = L"KodamaCaptureShortcut";
-// What RegisterHotKey knows each shortcut by: 1 for Capture, 2 for
-// ReadScreen, 3 for Stash
+// What RegisterHotKey knows each shortcut by: 1 for Capture, 2 for Stash
 static int hotkey_id(HotkeyAction action){
     return static_cast<int>(action) + 1;
 }
@@ -160,7 +158,6 @@ std::string hotkey_command(HotkeyAction){
 // What a press is sent as, for each action. One byte, so it arrives whole
 // or not at all.
 static constexpr char CAPTURE_PRESS = 'c';
-static constexpr char READ_SCREEN_PRESS = 's';
 static constexpr char STASH_PRESS = 'k';
 
 // Closes the socket when it goes out of scope, unless released
@@ -246,7 +243,6 @@ void GlobalHotkey::on_message(int fd, void* data){
     if (n != 1) return;
     auto* self = static_cast<GlobalHotkey*>(data);
     if (message == CAPTURE_PRESS) self->on_press(HotkeyAction::Capture);
-    else if (message == READ_SCREEN_PRESS) self->on_press(HotkeyAction::ReadScreen);
     else if (message == STASH_PRESS) self->on_press(HotkeyAction::Stash);
 }
 
@@ -256,8 +252,7 @@ void send_hotkey_press(HotkeyAction action){
     const sockaddr_un address = socket_address();
     Socket fd(new_socket());
     if (!connect_to(fd.fd, address)) throw std::runtime_error("The app isn't running");
-    const char press = action == HotkeyAction::Capture ? CAPTURE_PRESS
-                     : action == HotkeyAction::ReadScreen ? READ_SCREEN_PRESS : STASH_PRESS;
+    const char press = action == HotkeyAction::Capture ? CAPTURE_PRESS : STASH_PRESS;
     if (write(fd.fd, &press, 1) != 1)
         throw std::runtime_error(std::format("Couldn't send the capture to the app: {}", std::strerror(errno)));
 }

@@ -402,9 +402,9 @@ below).
 `TextReader` (src/core/text_reader.h) runs the two models; everything
 around them that needs no model is in src/core/ocr_text.h, tested.
 
-A screen capture has its own shortcut (`kodama --read-screen` on
-Linux, `Win+Alt+X` on Windows, set in Settings > Shortcuts). A screen
-capture reads the screenshot as it opens: the part kept for the game, or
+The screen is read with the capture shortcut, on the capture window's
+Screen half (below). Screen reads the screenshot as it's shown: the part
+kept for the game, or
 all of it. Dragging a rectangle reads that and keeps it for the game;
 Whole screen forgets it. The models (about 30 MB, from PaddlePaddle on
 Hugging Face at a fixed commit, SHA-1 checked) download the first time.
@@ -415,7 +415,15 @@ buffer's audio if it records, the screenshots kept while it played, one
 taken now) and open the one capture window (src/ui/capture_window.h),
 which has two halves to switch between at the top, or with F2: Audio
 (`AudioPane`, the waveform and whisper) and Screen (`ScreenPane`, the
-screenshots and OCR). The shortcut only picks which is shown first. Each
+screenshots and OCR). The shortcut only picks which is shown first.
+
+**One shortcut since December 2026.** The screen capture had its own
+(`--read-screen`, `Win+Alt+X`, and controller buttons) until the two
+merged: the capture shortcut opens on the half last switched to
+(`buffer.capture_half`, saved), so someone playing a visual novel
+switches to Screen once. Settings files of version 1 give the screen's
+controller buttons to the capture if it had none; `--read-screen` still
+captures, so a key bound to it doesn't start a second copy. Each
 half has its own text, lookups and translation (a `LookupPanels` each),
 and a green dot on the other half's switch says it has text.
 
@@ -441,7 +449,8 @@ and a green dot on the other half's switch says it has text.
   and its translation waits until the half is shown, so nothing goes to
   DeepL for a screen never looked at. Whisper never runs ahead: it waits
   for Enter, and the model only starts loading when Audio is shown.
-- With the buffer off, the screen shortcut still works, without Audio.
+- With the buffer off, the capture shortcut still works, on Screen,
+  without Audio.
 
 `build/read_text <models folder> <png>...` reads saved screenshots, for
 checking the OCR without the app: all 22 test screenshots read exactly

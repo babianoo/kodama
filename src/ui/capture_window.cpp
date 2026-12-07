@@ -18,6 +18,7 @@
 #include "ui/lookup_panels.h"
 #include "ui/mode_switch.h"
 #include "ui/screen_pane.h"
+#include "ui/settings_store.h"
 #include "ui/theme.h"
 
 // Space around and between things
@@ -58,8 +59,14 @@ CaptureWindow::CaptureWindow(SettingsStore& settings, SharedTranscriber& transcr
     mode_switch = new ModeSwitch(MARGIN, MARGIN, SWITCH_W, SWITCH_H, "Audio", "Screen");
     mode_switch->tooltip("Switch between what was heard and what was on the screen (F2). "
                          "A dot says the other one has text.");
+    // Only called when the user switches, not by open(). The shortcut then
+    // opens the next capture on that half.
     mode_switch->callback([](Fl_Widget*, void* data){
-        static_cast<CaptureWindow*>(data)->show_mode();
+        CaptureWindow* self = static_cast<CaptureWindow*>(data);
+        const char* half = self->mode() == CaptureMode::Audio ? BufferSettings::CAPTURE_AUDIO
+                                                              : BufferSettings::CAPTURE_SCREEN;
+        self->settings.update([half](Settings& s){ s.buffer.capture_half = half; });
+        self->show_mode();
     }, this);
 
     const int hint_x = MARGIN + SWITCH_W + MARGIN;

@@ -24,10 +24,10 @@ struct StashEntry;
 // the app quits, as the Buffer settings say: on or off, how long, and on
 // Windows the capture shortcut. When the shortcut is pressed, it opens
 // what's in the buffer in the capture window, with the screenshots taken
-// while it played. The screen capture shortcut opens the same in the
-// capture window's screen half instead, to read its text. The stash
-// shortcut saves what the capture shortcut would open, without opening
-// anything, to look at after the episode.
+// while it played, on the half last switched to there: Audio, to
+// transcribe the line, or Screen, to read the text on the screen. The
+// stash shortcut saves what the capture shortcut would open, without
+// opening anything, to look at after the episode.
 //
 // UI thread only, like the widgets.
 class Capturer {
@@ -65,12 +65,10 @@ public:
 
     // Opens the last seconds in the capture window, with a screenshot
     // taken now and those kept every few seconds before it, as the
-    // shortcut does
+    // shortcut does. On the half last switched to there, or on Screen when
+    // there's no audio: it works with the buffer off too, to read the
+    // screen.
     void capture();
-    // Opens the same in the capture window's screen half, which reads the
-    // text on the screenshot taken now, as the screen shortcut does. Works
-    // with the buffer off too, without the audio.
-    void read_screen();
     // Saves the last seconds and a screenshot taken now in the stash,
     // without opening a window or taking the focus, as the stash shortcut
     // does. A chime says whether it worked, if the settings say to; why it
@@ -117,7 +115,7 @@ private:
     std::unique_ptr<StashTranscriber> stash_transcriber;
 
     static size_t index(HotkeyAction action){ return static_cast<size_t>(action); }
-    // What both capture shortcuts open: the audio in the buffer if it's
+    // What the capture shortcut opens: the audio in the buffer if it's
     // recording, the screenshots kept while it played, and one taken now,
     // or why it couldn't be
     Capture take();

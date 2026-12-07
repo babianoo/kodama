@@ -208,21 +208,20 @@ Hover over a setting for more on what it does.
 
 ### The capture shortcuts
 
-There are three: the capture of what the computer played, the screen
-capture, which reads the text on the screen, and the stash, which saves
-a capture for later.
+There are two: the capture, which opens what the computer played and
+what's on the screen, and the stash, which saves a capture for later.
+The capture opens on the side you last switched to: Audio to transcribe
+the line, Screen to read the text on the screen.
 
-- **Windows**: `Win+Alt+C`, `Win+Alt+X` and `Win+Alt+Z` by default.
-  Change them in Settings > Shortcuts by pressing the new keys in their
-  box.
+- **Windows**: `Win+Alt+C` and `Win+Alt+Z` by default. Change them in
+  Settings > Shortcuts by pressing the new keys in their box.
 - **Linux**: Wayland doesn't let apps grab keys, so bind keys in your
-  desktop to `kodama --capture`, `kodama --read-screen` and
-  `kodama --stash`, which tell the running app what to do. Settings >
-  Shortcuts shows the commands with the right path. For Hyprland:
+  desktop to `kodama --capture` and `kodama --stash`, which tell the
+  running app what to do. Settings > Shortcuts shows the commands with
+  the right path. For Hyprland:
 
   ```
   bind = SUPER, A, exec, /path/to/kodama --capture
-  bind = SUPER, S, exec, /path/to/kodama --read-screen
   bind = SUPER, Z, exec, /path/to/kodama --stash
   ```
 
@@ -325,17 +324,19 @@ runs while you watch, which can slow down a game.
 The capture window has two sides, switched with the buttons at its top
 or **F2**: **Audio**, the waveform above, and **Screen**, the
 screenshots. Each has its own text and lookups, and a brown dot on the
-other side says it has text too. The capture shortcut opens it on Audio,
-the screen capture shortcut on Screen; both take the same: the audio in
-the buffer and the screenshots kept while it played.
+other side says it has text too. The capture shortcut takes the audio
+in the buffer and the screenshots kept while it played, and opens on the
+side you last switched to, so after switching to Screen once, the next
+captures open there until you switch back. With the buffer off it opens
+on Screen.
 
-1. Press the screen capture shortcut in the game. The window opens on
-   Screen with the screenshot taken then, and the text on it is read. The
-   first time, the models that read it are downloaded (about 30 MB).
-   After that, a capture opened on Audio reads the screen in the
-   background too, so it's there when you switch.
+1. Press the capture shortcut in the game, and switch to Screen if it
+   opens on Audio. Screen shows the screenshot taken then, and the text
+   on it is read. The first time, the models that read it are downloaded
+   (about 30 MB). After that, a capture opened on Audio reads the screen
+   in the background too, so it's there when you switch.
 2. Drag around the text box in the screenshot to read only that. It's
-   kept for the game, so the next screen capture there reads only it too.
+   kept for the game, so the next capture there reads only it too.
    **Whole screen** goes back to all of it.
 3. If the line you wanted is already gone, click an earlier screenshot in
    the row under it (taken every 3 seconds, as for cards) to read that

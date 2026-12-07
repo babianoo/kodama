@@ -31,7 +31,9 @@ int main(int argc, char** argv){
     // that's running, and quits
     if (argc == 2)
         for (HotkeyAction action : HOTKEY_ACTIONS){
-            if (std::string_view(argv[1]) != hotkey_arg(action)) continue;
+            const std::string_view arg = argv[1];
+            const bool old_arg = action == HotkeyAction::Capture && arg == OLD_READ_SCREEN_ARG;
+            if (arg != hotkey_arg(action) && !old_arg) continue;
             try {
                 send_hotkey_press(action);
                 return 0;

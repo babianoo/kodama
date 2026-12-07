@@ -4,15 +4,14 @@
 
 Register the shortcuts through the XDG **GlobalShortcuts portal**
 (`org.freedesktop.portal.GlobalShortcuts`), and keep the commands
-(`kodama --capture`, `--read-screen` and `--stash`) as the fallback
+(`kodama --capture` and `--stash`) as the fallback
 for desktops whose portal doesn't offer it. Not done yet; this note
 records the decision for when it is.
 
 ## Today
 
 Wayland lets no app grab keys, so on Linux the user binds a key in their
-desktop to each of `kodama --capture`, `kodama --read-screen` and
-`kodama --stash`. Each command passes the press to the running app
+desktop to each of `kodama --capture` and `kodama --stash`. Each command passes the press to the running app
 through a socket in `$XDG_RUNTIME_DIR` (`src/ui/global_hotkey.cpp`). It works everywhere, but the user has to find
 their desktop's shortcut settings and type a command with the right path.
 On Windows the app registers the key itself (`RegisterHotKey`), so Linux is
@@ -23,9 +22,9 @@ the odd one out.
 The app asks the desktop for a shortcut over D-Bus and the desktop owns
 the key:
 
-1. `CreateSession`, then `BindShortcuts` with three shortcuts, `capture`,
-   `read-screen` and `stash`, and preferred triggers such as `Meta+Alt+C`,
-   `Meta+Alt+X` and `Meta+Alt+Z` (matching the Windows defaults).
+1. `CreateSession`, then `BindShortcuts` with two shortcuts, `capture`
+   and `stash`, and preferred triggers such as `Meta+Alt+C` and
+   `Meta+Alt+Z` (matching the Windows defaults).
 2. The desktop shows a one-time dialog where the user accepts that key or
    picks another. No command to type.
 3. Each press arrives as an `Activated` signal on the session.

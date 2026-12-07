@@ -22,7 +22,28 @@ namespace fs = std::filesystem;
 
 // Written into the file. Bump it when a field is renamed or changes
 // meaning, so load_settings can tell an older file apart and convert it.
-static constexpr int VERSION = 1;
+// 2: the screen capture's shortcuts went, the capture's opening on the
+// half last shown instead.
+static constexpr int VERSION = 2;
+
+// Turns what an older version saved, j, into what this one reads
+static void convert(json& j){
+    if (!j.is_object()) return;
+    const auto version = j.find("version");
+    if (version == j.end() || !version->is_number_integer() || version->get<int>() < 2){
+        // The screen capture's controller buttons are the capture's now,
+        // unless it had its own. Its key goes: the capture's is always
+        // saved, so it's there to keep.
+        const auto controller = j.find("controller");
+        if (controller != j.end() && controller->is_object()){
+            const auto capture = controller->find("capture");
+            const auto read_screen = controller->find("read_screen");
+            const bool has_capture = capture != controller->end() && capture->is_string() && !capture->get<std::string>().empty();
+            if (!has_capture && read_screen != controller->end() && read_screen->is_string())
+                (*controller)["capture"] = *read_screen;
+        }
+    }
+}
 
 // Saved by its id, not its number, so reordering Api can't change what an
 // old file says. One it doesn't know (e.g. from a newer version) is
@@ -46,15 +67,15 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(AnkiSettings, deck, note_type, w
                                                 screen_card_audio, even_loudness)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ApiSettings, auto_translate, deepl_key, last_api)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(BufferSettings, enabled, seconds, selection_seconds, shortcut,
-                                                stash_shortcut, stash_chime, stash_transcribe, screenshots,
-                                                screenshot_seconds)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ControllerSettings, capture, read_screen, stash)
+                                                capture_half, stash_shortcut, stash_chime, stash_transcribe,
+                                                screenshots, screenshot_seconds)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ControllerSettings, capture, stash)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(DictionarySettings, update_declined)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(GeneralSettings, scroll_speed)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(HistorySettings, capacity)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(SpeechSettings, whisper_model, input_device, use_gpu)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ScreenArea, x, y, w, h)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ScreenTextSettings, shortcut, areas)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ScreenTextSettings, areas)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(Settings, anki, api, buffer, controller, dictionary, general, history,
                                                 screen_text, speech)
 
@@ -64,7 +85,9 @@ Settings load_settings(const fs::path& file){
 
     try {
         // Keys it doesn't know, like "version", are ignored
-        Settings settings = json::parse(in).get<Settings>();
+        json j = json::parse(in);
+        convert(j);
+        Settings settings = j.get<Settings>();
         sanitize(settings);
         return settings;
     } catch (const json::exception& e){
@@ -99,20 +122,17 @@ void sanitize(Settings& settings){
     buffer.selection_seconds = std::clamp(buffer.selection_seconds, 1, buffer.seconds);
     buffer.screenshot_seconds = std::clamp(buffer.screenshot_seconds, BufferSettings::MIN_SCREENSHOT_SECONDS,
                                            BufferSettings::MAX_SCREENSHOT_SECONDS);
+    if (buffer.capture_half != BufferSettings::CAPTURE_SCREEN) buffer.capture_half = BufferSettings::CAPTURE_AUDIO;
     // Written the one way, so a change can be told by comparing. One that
     // can't be read is replaced, so there's always one.
     const std::optional<Shortcut> shortcut = parse_shortcut(buffer.shortcut);
     buffer.shortcut = shortcut ? format_shortcut(*shortcut) : DEFAULT_SHORTCUT;
     const std::optional<Shortcut> stash_shortcut = parse_shortcut(buffer.stash_shortcut);
     buffer.stash_shortcut = stash_shortcut ? format_shortcut(*stash_shortcut) : DEFAULT_STASH_SHORTCUT;
-    std::string& screen_shortcut = settings.screen_text.shortcut;
-    const std::optional<Shortcut> parsed_screen = parse_shortcut(screen_shortcut);
-    screen_shortcut = parsed_screen ? format_shortcut(*parsed_screen) : DEFAULT_SCREEN_SHORTCUT;
     // The same for the controller's, which can be none. One that can't be
     // read, or that an earlier one has too, is none.
     std::vector<ControllerButtons> combos;
-    for (std::string* combo : {&settings.controller.capture, &settings.controller.read_screen,
-                               &settings.controller.stash}){
+    for (std::string* combo : {&settings.controller.capture, &settings.controller.stash}){
         const ControllerButtons buttons = parse_controller_combo(*combo).value_or(0);
         const bool taken = std::ranges::find(combos, buttons) != combos.end();
         *combo = buttons && !taken ? format_controller_combo(buttons) : "";

@@ -71,8 +71,9 @@ enum class CaptureMode { Audio, Screen };
 // the audio selected on the waveform, or stops it, in either half, and
 // switching halves doesn't stop it.
 //
-// The capture shortcut opens it in Audio, the screen shortcut in Screen,
-// and the other half is there too: a visual novel's line can be read on
+// The capture shortcut opens it on the half last switched to here
+// (buffer.capture_half in the settings), and the other half is there too:
+// a visual novel's line can be read on
 // the screen and its voice selected on the waveform for the same card. The
 // screen is read as soon as it opens, in Screen, or in the background in
 // Audio once the models that read it are downloaded; a dot on the
