@@ -16,8 +16,6 @@
 
 // Space between the text and the widget's edges
 static constexpr int PAD = 6;
-// Inside a link's circle while the mouse is down on it
-static const Fl_Color LINK_PRESSED = fl_rgb_color(200, 200, 200);
 
 // Bytes in the UTF-8 character starting at s[i]. At least 1, so a broken
 // byte still moves the loops below forward.
@@ -367,13 +365,9 @@ void WrappedText::draw_line(const Line& line, int x, int baseline, bool on_selec
             const int left = static_cast<int>(piece_x + (piece_w - d) / 2 + 0.5);
             const int top = baseline - line.baseline + (line.h - d) / 2;
             const auto shade = [this](Fl_Color color){ return active_r() ? color : fl_inactive(color); };
-            fill_pill(left, top, d, d, shade(runs[r].link == pressed_link ? LINK_PRESSED : FL_WHITE));
-            if (background){
-                const int dot = d / 2;
-                fill_pill(left + (d - dot) / 2, top + (d - dot) / 2, dot, dot, shade(*background));
-            }
-            fl_color(shade(runs[r].style.color));
-            fl_arc(left, top, d, d, 0, 360);
+            draw_radio_circle(left, top, d, shade(runs[r].link == pressed_link ? RADIO_PRESSED : FL_WHITE),
+                              shade(runs[r].style.color), background.has_value(),
+                              shade(background.value_or(FL_WHITE)));
 
             piece_x += piece_w;
             from = piece_end;

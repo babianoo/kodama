@@ -202,6 +202,16 @@ void fill_pill(int x, int y, int w, int h, Fl_Color color){
     pill->draw(x, y);
 }
 
+void draw_radio_circle(int x, int y, int d, Fl_Color fill, Fl_Color edge, bool picked, Fl_Color dot_color){
+    fill_pill(x, y, d, d, fill);
+    if (picked){
+        const int dot = d / 2;
+        fill_pill(x + (d - dot) / 2, y + (d - dot) / 2, dot, dot, dot_color);
+    }
+    fl_color(edge);
+    fl_arc(x, y, d, d, 0, 360);
+}
+
 Fl_Color sidebar_color(){
     return fl_color_average(FL_BACKGROUND_COLOR, FL_BLACK, 0.92f);
 }

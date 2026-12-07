@@ -51,6 +51,16 @@ void main_button(Fl_Button* button);
 // Windows draw with stair-stepped edges that look cut off at this size.
 void fill_pill(int x, int y, int w, int h, Fl_Color color);
 
+// Inside a radio button's circle while the mouse is down on it
+inline const Fl_Color RADIO_PRESSED = fl_rgb_color(200, 200, 200);
+
+// A radio button's circle, d pixels wide, at (x, y): filled, outlined in
+// edge, and with a dot of dot_color in the middle if it's picked. Like the
+// circles that pick a dictionary entry: grey when not picked, cognac with
+// a cognac dot when picked. Pass colors already dimmed for an inactive
+// widget.
+void draw_radio_circle(int x, int y, int d, Fl_Color fill, Fl_Color edge, bool picked, Fl_Color dot_color);
+
 // A window's sidebar: a bit darker than the window, so it stands apart
 // from what's beside it. A function, not a constant: the background color
 // can still change (e.g. with -bg) before the first window is created.

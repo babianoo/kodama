@@ -260,6 +260,7 @@ add_executable(kodama
     src/ui/main_window.cpp
     src/ui/mode_switch.cpp
     src/ui/model_downloader.cpp
+    src/ui/radio_button.cpp
     src/ui/screen_pane.cpp
     src/ui/search_bar.cpp
     src/ui/settings_store.cpp

@@ -15,7 +15,6 @@
 #include <FL/Fl_Choice.H>
 #include <FL/Fl_Group.H>
 #include <FL/Fl_Progress.H>
-#include <FL/Fl_Round_Button.H>
 #include <FL/Fl_SVG_Image.H>
 
 #include "core/anki_connect.h"
@@ -37,6 +36,7 @@
 #include "ui/history_store.h"
 #include "ui/icons.h"
 #include "ui/model_downloader.h"
+#include "ui/radio_button.h"
 #include "ui/settings_store.h"
 #include "ui/shortcut_input.h"
 #include "ui/smooth_scroll.h"
@@ -371,8 +371,7 @@ void SettingsWindow::add_speech_settings(int x, int w){
 
         // Not in a group of their own: radio buttons only deselect the
         // ones in the same group, which is the page for all of them
-        row.choose = new Fl_Round_Button(left, y, status_x - 8 - left, MODEL_ROW_H);
-        row.choose->type(FL_RADIO_BUTTON);
+        row.choose = new RadioButton(left, y, status_x - 8 - left, MODEL_ROW_H);
         row.choose->copy_label(std::string(model.id).c_str());
         row.choose->clear_visible_focus();
         row.choose->callback(on_model_chosen, this);
