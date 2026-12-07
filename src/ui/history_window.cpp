@@ -28,6 +28,9 @@
 static constexpr int MARGIN = 10;
 static constexpr int SIDEBAR_W = 170;
 static constexpr int CATEGORY_H = 32;
+// Above the sidebar's "History" row, which the filter row lines up with:
+// close under the title bar, like the settings window's first category
+static constexpr int TOP = 10;
 // Left of the sidebar's text, and the ranges indented under "History"
 static constexpr int ALL_INDENT = 20, RANGE_INDENT = 36;
 // The filter box is no wider than this, on the left over the table
@@ -140,8 +143,8 @@ void HistoryWindow::layout(){
 
     // The filter box on the left, the APIs dropdown on the right, and
     // at least a margin between them. Centered on the sidebar's "History"
-    // row, which refresh_sidebar() puts 2 * MARGIN under the title bar.
-    const int top = win.title_bar_h() + 2 * MARGIN + (CATEGORY_H - PILL_H) / 2;
+    // row, which refresh_sidebar() puts TOP under the title bar.
+    const int top = win.title_bar_h() + TOP + (CATEGORY_H - PILL_H) / 2;
     api_choice->resize(left + width - API_W, top, API_W, PILL_H);
     const int filter_w = std::min(FILTER_W, width - API_W - MARGIN);
     filter->resize(left, top, filter_w, PILL_H);
@@ -186,7 +189,7 @@ void HistoryWindow::refresh(){
 
 void HistoryWindow::refresh_sidebar(const std::array<bool, TIME_RANGE_COUNT>& has_searches, const std::tm& now){
     // Lines up with the settings window's first category
-    int y = win.title_bar_h() + 2 * MARGIN;
+    int y = win.title_bar_h() + TOP;
     all_btn->position(0, y);
     y += CATEGORY_H;
     for (size_t i = 0; i < TIME_RANGE_COUNT; ++i){

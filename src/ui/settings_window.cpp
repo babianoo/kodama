@@ -61,6 +61,9 @@ static constexpr int DICTIONARY_BTN_W = 150;
 static constexpr int CATEGORY_H = 36;
 // Space around the sidebar's list and a page's contents
 static constexpr int MARGIN = 20;
+// Above the first category, and a page's first row, which lines up with
+// it: less than the margin, so they sit close under the title bar
+static constexpr int TOP = 10;
 
 static const Fl_Color ERROR_COLOR = ERROR_RED;
 
@@ -153,7 +156,7 @@ SettingsWindow::SettingsWindow(SettingsStore& settings, HistoryStore& history, M
     sidebar->box(FL_FLAT_BOX);
     sidebar->color(sidebar_color());
     for (size_t i = 0; i < std::size(CATEGORY_NAMES); ++i){
-        int y = MARGIN + static_cast<int>(i) * CATEGORY_H;
+        int y = TOP + static_cast<int>(i) * CATEGORY_H;
         if (i == SOURCES){
             // At the bottom, as far from the edge as the first is from the
             // top, with a line over it as wide as the names
@@ -227,7 +230,7 @@ void SettingsWindow::add_general_settings(int x, int w){
     const int left = x + MARGIN, right = x + w - MARGIN;
     const int box_x = left + LABEL_W;
     // Lines up with the first category in the sidebar
-    int y = MARGIN + (CATEGORY_H - PILL_H) / 2;
+    int y = TOP + (CATEGORY_H - PILL_H) / 2;
 
     Fl_Box* key_label = row_label(left, y, "DeepL API key");
     // Same height as the search bar; the button is square, like the gear
@@ -353,7 +356,7 @@ void SettingsWindow::on_clear_history(Fl_Widget*, void* data){
 void SettingsWindow::add_speech_settings(int x, int w){
     const int left = x + MARGIN, right = x + w - MARGIN;
     // Lines up with the first category in the sidebar, like the General page
-    int y = MARGIN + (CATEGORY_H - 20) / 2;
+    int y = TOP + (CATEGORY_H - 20) / 2;
 
     Fl_Box* label = new Fl_Box(left, y, right - left, 20, "Whisper model");
     label->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
@@ -647,7 +650,7 @@ void SettingsWindow::add_recording_settings(int x, int w){
     const int left = x + MARGIN, right = x + w - MARGIN;
     const int box_x = left + LABEL_W;
     // Lines up with the first category in the sidebar, like the General page
-    int y = MARGIN + (CATEGORY_H - PILL_H) / 2;
+    int y = TOP + (CATEGORY_H - PILL_H) / 2;
 
     buffer_enabled = new Fl_Check_Button(left, y, right - left, PILL_H,
                                          "Keep the last seconds of what the computer plays");
@@ -784,7 +787,7 @@ void SettingsWindow::add_shortcut_settings(int x, int w){
     const bool commands = !hotkey_command(HotkeyAction::Capture).empty();
     // Lines up with the first category in the sidebar, like the General
     // and Speech-to-Text pages
-    int y = MARGIN + (CATEGORY_H - (commands ? PILL_H : HEADING_H)) / 2;
+    int y = TOP + (CATEGORY_H - (commands ? PILL_H : HEADING_H)) / 2;
     if (!commands){
         section_heading(left, y, "Keyboard");
         y += HEADING_H + 4;
@@ -1038,7 +1041,7 @@ static Fl_Choice* labelled_choice(int left, int y, int w, const char* label_text
 void SettingsWindow::add_anki_settings(int x, int w){
     const int left = x + MARGIN, right = x + w - MARGIN;
     // Lines up with the first category in the sidebar, like the General page
-    int y = MARGIN + (CATEGORY_H - PILL_H) / 2;
+    int y = TOP + (CATEGORY_H - PILL_H) / 2;
 
     deck_choice = labelled_choice(left, y, right - left, "Deck");
     deck_choice->callback(on_deck_chosen, this);
@@ -1248,7 +1251,7 @@ static const TextStyle CREDIT_SMALL{FL_HELVETICA, 12, DIM};
 void SettingsWindow::add_sources(int x, int w){
     const int left = x + MARGIN, right = x + w - MARGIN;
     // Lines up with the first category in the sidebar, like the General page
-    int y = MARGIN + (CATEGORY_H - 20) / 2;
+    int y = TOP + (CATEGORY_H - 20) / 2;
 
     Fl_Box* label = new Fl_Box(left, y, LABEL_W, 20, "Dictionary");
     label->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
