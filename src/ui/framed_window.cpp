@@ -53,6 +53,11 @@ static constexpr int BUTTON_W = 36;
 // The glyphs on them
 static constexpr int GLYPH = 10;
 static constexpr int TITLE_SIZE = 14;
+// The line along the bar's bottom: how thick, how far in from the sides,
+// and how much of the edge color is in it, mixed into what's behind it so
+// it's a little see-through
+static constexpr int DIVIDER_H = 2, DIVIDER_INSET = 12;
+static constexpr float DIVIDER_OPACITY = 0.6f;
 
 // The window properties, on its HWND, that hold its FramedWindow and the
 // window procedure FLTK gave it
@@ -88,9 +93,9 @@ Fl_SVG_Image* glyph_image(Glyph glyph, Fl_Color color){
 
 } // namespace
 
-// The app's title bar: the window's title on the left, minimize and close
-// on the right. Windows is told the rest of it is the title bar, so it
-// gets no mouse events there.
+// The app's title bar: the window's title in the middle, minimize and close
+// on the right, and a thin rounded line under it. Windows is told the rest
+// of it is the title bar, so it gets no mouse events there.
 class TitleBar : public Fl_Widget {
 public:
     TitleBar(FramedWindow& win, Fl_Widget* sidebar)
@@ -118,6 +123,17 @@ protected:
             // centered and clear of them
             const int side = x() + w() - buttons_x();
             fl_draw(title, x() + side, y(), w() - 2 * side, h(), FL_ALIGN_CENTER | FL_ALIGN_CLIP);
+        }
+
+        // Sets the bar apart from the window. Mixed into the sidebar's
+        // color where it crosses a sidebar. Under the buttons, which cover
+        // it while lit.
+        const int line_x = x() + DIVIDER_INSET, line_y = y() + h() - DIVIDER_H, line_w = w() - 2 * DIVIDER_INSET;
+        fill_pill(line_x, line_y, line_w, DIVIDER_H, fl_color_average(LINE, bg, DIVIDER_OPACITY));
+        if (sidebar && sidebar->visible()){
+            fl_push_clip(sidebar->x(), line_y, sidebar->w(), DIVIDER_H);
+            fill_pill(line_x, line_y, line_w, DIVIDER_H, fl_color_average(LINE, sidebar->color(), DIVIDER_OPACITY));
+            fl_pop_clip();
         }
 
         draw_button(Part::Minimize, Glyph::Minimize, active, bg);
