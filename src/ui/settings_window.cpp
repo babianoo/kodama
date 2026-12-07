@@ -62,8 +62,8 @@ static constexpr int CATEGORY_H = 36;
 // Space around the sidebar's list and a page's contents
 static constexpr int MARGIN = 20;
 // Above the first category, and a page's first row, which lines up with
-// it: none, so they start right under the title bar
-static constexpr int TOP = 0;
+// it: a sliver, so they start just under the title bar
+static constexpr int TOP = 2;
 
 static const Fl_Color ERROR_COLOR = ERROR_RED;
 
