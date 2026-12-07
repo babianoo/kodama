@@ -63,7 +63,7 @@ static constexpr int CATEGORY_H = 36;
 static constexpr int MARGIN = 20;
 // Above the first category, and a page's first row, which lines up with
 // it: a sliver, so they start just under the title bar
-static constexpr int TOP = 2;
+static constexpr int TOP = 4;
 
 static const Fl_Color ERROR_COLOR = ERROR_RED;
 
