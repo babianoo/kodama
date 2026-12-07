@@ -33,12 +33,14 @@ static const TextStyle NOTE{FL_HELVETICA, 14, DIM};
 static const TextStyle UNSURE{FL_HELVETICA, 24, INK, UNSURE_TINT};
 
 // Each a white card, with the scrollbar inside it and the text inside its
-// edge
+// edge. The text's widget goes on under the scrollbar, so the picked
+// entry's tint reaches the card's edge; its text stays clear of it.
 static SmoothScroll* card(int x, int y, int w, int h, WrappedText*& view){
     SmoothScroll* scroll = new SmoothScroll(x, y, w, h);
     scroll->box(FL_DOWN_BOX);
     scroll->color(FL_BACKGROUND2_COLOR);
-    view = new WrappedText(x + Fl::box_dx(scroll->box()), y + Fl::box_dy(scroll->box()), scroll->content_w());
+    view = new WrappedText(x + Fl::box_dx(scroll->box()), y + Fl::box_dy(scroll->box()), scroll->inner_w());
+    view->right_margin(SmoothScroll::BAR_W);
     view->color(FL_BACKGROUND2_COLOR);
     scroll->end();
     return scroll;

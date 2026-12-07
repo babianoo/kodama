@@ -7,9 +7,11 @@
 // instead of jumping a whole step at once. Dragging the scrollbar still
 // moves it directly.
 //
-// It draws its own thin scrollbar, just a handle on a trough: Fl_Scroll's
-// built-in one always has arrow buttons, and their boxes don't line up
-// with the arrows at small sizes.
+// It draws its own thin scrollbar, just a handle: Fl_Scroll's built-in one
+// always has arrow buttons, and their boxes don't line up with the arrows
+// at small sizes. The handle is drawn over the content, so a child as wide
+// as inner_w() goes on under it, e.g. a selected row's highlight right up
+// to the edge.
 //
 // Add children like for any Fl_Group: the constructor calls begin(), so
 // call end() after creating them.
@@ -33,8 +35,15 @@ public:
     // arrow keys. Jumps rather than glides, like text fields do.
     void scroll_into_view(int top, int height);
 
+    // The scrollbar's width, along the right edge inside the box
+    static constexpr int BAR_W = 8;
+
     // Width a child can use without ending up under the scrollbar
     int content_w() const;
+    // Width inside the box, the scrollbar's strip included: for a child
+    // whose background or highlight should go on under the scrollbar. Its
+    // text should then stay BAR_W clear of its right edge.
+    int inner_w() const;
 
     // Hides or shows the scrollbar. Hidden, the wheel still scrolls, but
     // the scrollbar's strip is left empty and can't be dragged.

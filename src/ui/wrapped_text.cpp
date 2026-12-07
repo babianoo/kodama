@@ -51,6 +51,13 @@ void WrappedText::text(const std::vector<TextSpan>& spans){
     redraw();
 }
 
+void WrappedText::right_margin(int pixels){
+    if (pixels == margin_right) return;
+    margin_right = pixels;
+    if (!full_text.empty()) rewrap();
+    redraw();
+}
+
 void WrappedText::resize(int x, int y, int w, int h){
     // Scrolling moves this widget too, but only a new width changes the wrapping
     const bool width_changed = w != this->w();
@@ -60,7 +67,7 @@ void WrappedText::resize(int x, int y, int w, int h){
 
 void WrappedText::rewrap(){
     lines.clear();
-    const int max_w = w() - 2 * PAD;
+    const int max_w = w() - 2 * PAD - margin_right;
 
     size_t para_start = 0;
     while (true){
@@ -403,12 +410,16 @@ void WrappedText::draw(){
 
     for (const Line& line : lines){
         const int line_y = y() + PAD + line.y;
-        // Most lines are scrolled out of view; skip those
-        if (!fl_not_clipped(x(), line_y, w(), line.h)) continue;
+        // Most lines are scrolled out of view; skip those. The padding
+        // above the first and below the last is drawn with them.
+        const bool first = &line == &lines.front(), last = &line == &lines.back();
+        const int area_top = first ? y() : line_y;
+        const int area_bottom = last ? y() + h() : line_y + line.h;
+        if (!fl_not_clipped(x(), area_top, w(), area_bottom - area_top)) continue;
 
         if (line.band){
             fl_color(active_r() ? *line.band : fl_inactive(*line.band));
-            fl_rectf(x(), line_y, w(), line.h);
+            fl_rectf(x(), area_top, w(), area_bottom - area_top);
         }
         const int text_x = x() + PAD + line.indent, baseline = line_y + line.baseline;
         draw_line(line, text_x, baseline, false);

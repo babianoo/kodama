@@ -30,6 +30,9 @@
 static constexpr int MARGIN = 10;
 static constexpr int BTN_W = 90, BTN_H = 28;
 static constexpr int CLEAR_W = 100;
+// Why the last stash failed, under the buttons
+static constexpr int ERROR_Y = MARGIN + BTN_H + 4;
+static constexpr int ERROR_H = 20;
 // A row: the thumbnail with space around it, then the text
 static constexpr int PAD = 8;
 static constexpr int ROW_H = STASH_THUMBNAIL_HEIGHT + 2 * PAD;
@@ -37,6 +40,12 @@ static constexpr int ROW_H = STASH_THUMBNAIL_HEIGHT + 2 * PAD;
 static constexpr int THUMB_W = STASH_THUMBNAIL_HEIGHT * 16 / 9;
 
 static const Fl_Color ERROR_COLOR = ERROR_RED;
+
+// Top of the list: a margin below the buttons, or below the error when
+// it's shown
+static int list_top(bool error_shown){
+    return error_shown ? ERROR_Y + ERROR_H + 4 : MARGIN + BTN_H + MARGIN;
+}
 
 // bytes as "2.9 MB", or "640 KB" under one
 static std::string size_text(std::uintmax_t bytes){
@@ -209,7 +218,7 @@ private:
         const StashEntry& entry = stash.entries()[static_cast<size_t>(i)];
         const int top = y() + i * ROW_H;
         if (i == selected)
-            fl_draw_box(FL_FLAT_BOX, x(), top, w(), ROW_H, fl_color_average(ACCENT, FL_BACKGROUND2_COLOR, 0.2f));
+            fl_draw_box(FL_FLAT_BOX, x(), top, w(), ROW_H, PICKED_TINT);
         // A line between rows
         fl_color(fl_color_average(FL_BLACK, FL_BACKGROUND2_COLOR, 0.1f));
         fl_xyline(x(), top + ROW_H - 1, x() + w() - 1);
@@ -229,7 +238,8 @@ private:
         }
 
         const int text_x = thumb_x + THUMB_W + 2 * PAD;
-        const int text_w = x() + w() - PAD - text_x;
+        // Stops before the scrollbar the row goes on under
+        const int text_w = x() + w() - SmoothScroll::BAR_W - PAD - text_x;
         fl_push_clip(text_x, top, text_w, ROW_H);
         fl_font(FL_HELVETICA_BOLD, FL_NORMAL_SIZE + 1);
         fl_color(FL_FOREGROUND_COLOR);
@@ -298,18 +308,18 @@ StashWindow::StashWindow(StashStore& stash, std::function<void(const StashEntry&
     clear_btn->callback(on_clear, this);
 
     // Only shown while the last stash failed
-    const int error_y = MARGIN + BTN_H + 4;
-    error_box = new Fl_Box(MARGIN, error_y, inner_w, 20);
+    error_box = new Fl_Box(MARGIN, ERROR_Y, inner_w, ERROR_H);
     error_box->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_CLIP);
     error_box->labelcolor(ERROR_COLOR);
     error_box->labelsize(12);
 
-    const int list_y = error_y + 20 + 4;
-    scroll = new SmoothScroll(MARGIN, list_y, inner_w, win.h() - list_y - MARGIN);
+    // Moved down by refresh() while the error's shown
+    scroll = new SmoothScroll(MARGIN, list_top(false), inner_w, win.h() - list_top(false) - MARGIN);
+    const int list_y = scroll->y();
     scroll->box(FL_DOWN_BOX);
     scroll->color(FL_BACKGROUND2_COLOR);
     rows = new StashRows(MARGIN + Fl::box_dx(scroll->box()), list_y + Fl::box_dy(scroll->box()),
-                         scroll->content_w(), scroll->h(), stash);
+                         scroll->inner_w(), scroll->h(), stash);
     rows->select_listener = [this]{
         if (rows->selected < 0){
             open_btn->deactivate();
@@ -355,6 +365,12 @@ void StashWindow::refresh(){
         error_box->copy_label(std::format("The last stash didn't work. {}", stash.last_error()).c_str());
         error_box->show();
     }
+    // Moves the rows with it; fit_rows() then fits them to its new height
+    const int list_y = list_top(error_box->visible());
+    if (scroll->y() != list_y){
+        scroll->resize(scroll->x(), list_y, scroll->w(), win.h() - list_y - MARGIN);
+        win.redraw();
+    }
 
     if (entries.empty()) clear_btn->deactivate();
     else clear_btn->activate();
@@ -365,8 +381,8 @@ void StashWindow::refresh(){
 
 void StashWindow::fit_rows(){
     const int count = static_cast<int>(stash.entries().size());
-    // Stops before the scrollbar
-    rows->size(scroll->content_w(), std::max(count * ROW_H, scroll->h() - Fl::box_dh(scroll->box())));
+    // On under the scrollbar, so a selected line's tint reaches the edge
+    rows->size(scroll->inner_w(), std::max(count * ROW_H, scroll->h() - Fl::box_dh(scroll->box())));
     // Its scrollbar depends on the rows' height
     scroll->redraw();
 }

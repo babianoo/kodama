@@ -138,10 +138,12 @@ void HistoryWindow::layout(){
     const int width = win.w() - left - MARGIN;
 
     // The filter box on the left, the APIs dropdown on the right, and
-    // at least a margin between them
-    api_choice->resize(left + width - API_W, MARGIN, API_W, PILL_H);
+    // at least a margin between them. Centered on the sidebar's "History"
+    // row, which refresh_sidebar() puts 2 * MARGIN down.
+    const int top = 2 * MARGIN + (CATEGORY_H - PILL_H) / 2;
+    api_choice->resize(left + width - API_W, top, API_W, PILL_H);
     const int filter_w = std::min(FILTER_W, width - API_W - MARGIN);
-    filter->resize(left, MARGIN, filter_w, PILL_H);
+    filter->resize(left, top, filter_w, PILL_H);
 
     const int table_y = filter->y() + filter->h() + MARGIN;
     const int details_y = win.h() - MARGIN - DETAILS_H;

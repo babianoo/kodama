@@ -43,17 +43,13 @@ static std::string join(const std::vector<std::string>& parts, std::string_view 
 //       1. brothers and sisters; siblings  Noun
 //       Other forms: 兄弟 (けいてい)
 std::vector<TextSpan> format_entries(const std::vector<WordEntry>& entries, std::optional<size_t> picked){
-    // A light tint of the picked circle's cognac, on the white panel the
-    // entries are on
-    const Fl_Color tint = fl_color_average(COGNAC, SURFACE, 0.08f);
-
     std::vector<TextSpan> spans;
     for (size_t i = 0; i < entries.size(); ++i){
         const WordEntry& entry = entries[i];
         const bool is_picked = picked == i;
         // Each part of the entry, tinted if it's the picked one
         auto add = [&](std::string text, TextStyle style = {}, int link = -1){
-            if (is_picked) style.band = tint;
+            if (is_picked) style.band = PICKED_TINT;
             spans.push_back({std::move(text), style, link});
         };
 

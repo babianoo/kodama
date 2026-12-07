@@ -18,7 +18,8 @@ struct TextStyle {
     // link's circle gets a dot of it in the middle instead.
     std::optional<Fl_Color> background{};
     // Filled in across the widget's whole width behind every line the text
-    // is on, e.g. to set a few lines apart from the rest
+    // is on, e.g. to set a few lines apart from the rest. On the first or
+    // last line, it fills the padding above or below it too.
     std::optional<Fl_Color> band{};
 };
 
@@ -71,6 +72,11 @@ public:
     // replace the text.
     void on_link(std::function<void(int)> listener) { link_listener = std::move(listener); }
 
+    // Keeps the text this many pixels further in from the right edge than
+    // the padding does, e.g. clear of a SmoothScroll's scrollbar it goes
+    // under. Bands still go all the way. Re-wraps.
+    void right_margin(int pixels);
+
     // Re-wraps when the width changes
     void resize(int x, int y, int w, int h) override;
 
@@ -107,6 +113,8 @@ private:
     std::vector<Run> runs;
     // full_text split into lines that fit the width
     std::vector<Line> lines;
+    // As set by right_margin()
+    int margin_right = 0;
 
     // The selection, as byte offsets into full_text: where the drag
     // started and where the mouse is now. Equal when nothing's selected.

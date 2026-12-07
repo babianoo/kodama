@@ -40,6 +40,10 @@ inline const Fl_Color ERROR_RED = fl_rgb_color(166, 58, 44);
 inline const Fl_Color DIM = fl_rgb_color(91, 100, 114);
 // For what's selected or in progress
 inline const Fl_Color ACCENT = DENIM;
+// Behind what's picked or selected in a list on a white surface: the
+// dictionary entry a card gets, a stashed line, a search in History. A
+// light tint of the picked radio circle's cognac.
+inline const Fl_Color PICKED_TINT = fl_color_average(COGNAC, SURFACE, 0.08f);
 
 class Fl_Button;
 // Makes a window's main button stand out: denim, with white text, e.g.

@@ -13,8 +13,7 @@ static int wheel_step = 50;
 // Seconds between animation frames (60 fps)
 static constexpr double TICK = 1.0 / 60;
 
-// Scrollbar width, and the shortest the handle gets so it stays easy to grab
-static constexpr int BAR_W = 8;
+// The shortest the scrollbar's handle gets, so it stays easy to grab
 static constexpr int MIN_HANDLE_H = 24;
 static const Fl_Color HANDLE_COLOR = fl_rgb_color(160, 160, 160);
 static const Fl_Color HANDLE_DRAG_COLOR = fl_rgb_color(120, 120, 120);
@@ -85,9 +84,18 @@ void SmoothScroll::draw(){
     Fl_Scroll::draw();
     if (max_y() == 0) return;
 
-    // The whole strip, since scrolling just copied it along with the content
+    // The whole strip again, background and the content under the handle,
+    // since scrolling just copied the old handle along with the content
+    const int strip_y = y() + Fl::box_dy(box()), strip_h = h() - Fl::box_dh(box());
+    fl_push_clip(bar_x(), strip_y, BAR_W, strip_h);
     fl_color(color());
-    fl_rectf(bar_x(), y() + Fl::box_dy(box()), BAR_W, h() - Fl::box_dh(box()));
+    fl_rectf(bar_x(), strip_y, BAR_W, strip_h);
+    for (int i = 0; i < children(); ++i){
+        Fl_Widget* c = child(i);
+        // The two scrollbars are children too, but they aren't content
+        if (c != &scrollbar && c != &hscrollbar) draw_child(*c);
+    }
+    fl_pop_clip();
     if (!scrollbar_shown) return;
 
     int top, height;
@@ -113,7 +121,11 @@ void SmoothScroll::scroll_into_view(int top, int height){
 }
 
 int SmoothScroll::content_w() const {
-    return w() - Fl::box_dw(box()) - BAR_W;
+    return inner_w() - BAR_W;
+}
+
+int SmoothScroll::inner_w() const {
+    return w() - Fl::box_dw(box());
 }
 
 void SmoothScroll::show_scrollbar(bool show){

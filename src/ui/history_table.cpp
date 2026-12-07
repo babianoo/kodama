@@ -84,6 +84,13 @@ public:
     }
 
     std::vector<const HistoryEntry*> entries;
+
+    // The columns of text, which stop before the scrollbar the rows go on
+    // under
+    Columns text_columns() const {
+        return columns(x(), w() - SmoothScroll::BAR_W);
+    }
+
     // Shown when there are no entries
     const char* empty_note = "";
     // Indexes into entries, -1 for none
@@ -240,11 +247,11 @@ private:
         // Computed here, not as constants: the colors can still change
         // (e.g. with -bg) before the first window is created
         if (i == selected)
-            fl_draw_box(FL_FLAT_BOX, x(), top, w(), ROW_H, fl_color_average(ACCENT, FL_BACKGROUND2_COLOR, 0.2f));
+            fl_draw_box(FL_FLAT_BOX, x(), top, w(), ROW_H, PICKED_TINT);
         else if (i == hovered)
             fl_draw_box(FL_FLAT_BOX, x(), top, w(), ROW_H, fl_color_average(FL_BLACK, FL_BACKGROUND2_COLOR, 0.06f));
 
-        const Columns col = columns(x(), w());
+        const Columns col = text_columns();
         draw_badge(entry.api, col.search + PAD, top + (ROW_H - BADGE) / 2);
 
         fl_font(FL_HELVETICA, FL_NORMAL_SIZE);
@@ -292,8 +299,8 @@ void HistoryTable::place_scroll(){
 }
 
 void HistoryTable::fit_rows(){
-    // Stops before the scrollbar
-    rows->size(scroll->content_w(), std::max(static_cast<int>(rows->entries.size()) * ROW_H, scroll->h()));
+    // On under the scrollbar, so a selected row's tint reaches the edge
+    rows->size(scroll->inner_w(), std::max(static_cast<int>(rows->entries.size()) * ROW_H, scroll->h()));
     // Its scrollbar depends on the rows' height
     scroll->redraw();
 }
@@ -361,8 +368,8 @@ void HistoryTable::draw(){
     fl_color(fl_color_average(FL_BLACK, FL_BACKGROUND2_COLOR, 0.15f));
     fl_xyline(left, top + HEADER_H - 1, left + width - 1);
 
-    // Lined up with the rows, which stop before the scrollbar
-    const Columns col = columns(rows->x(), rows->w());
+    // Lined up with the rows' text
+    const Columns col = rows->text_columns();
     for (const int divider : {col.time, col.api}) fl_yxline(divider, top + 6, top + HEADER_H - 7);
 
     fl_font(FL_HELVETICA, 12);
