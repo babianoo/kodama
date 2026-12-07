@@ -272,8 +272,9 @@ the desktop's screenshot portal (xdg-desktop-portal), which:
    entry's circle has a brown dot, and the entry is tinted.
 5. To make a card, press **Add to Anki**, check the fields, crop the
    screenshot to the video (the last crop is remembered), and press
-   **Add**. The card gets the selected audio unless you untick it;
-   **Play** there plays it. Cards are tagged `kodama`.
+   **Add card**. The card gets the selected audio unless you untick
+   **On the card**; the play button beside it plays it. Cards are tagged
+   `kodama`.
 
    While it records, Kodama also keeps a screenshot every 3 seconds,
    so you don't have to press the shortcut at the right moment. The card

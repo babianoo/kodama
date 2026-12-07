@@ -190,7 +190,8 @@ void CropView::draw(){
     shown_image->draw(x() + image_x, y() + image_y);
     fl_pop_clip();
 
-    fl_color(ACCENT);
+    // Shirt white: it shows on dark pictures, which most are
+    fl_color(SHIRT);
     fl_line_style(FL_SOLID, 2);
     fl_rect(r.x, r.y, r.w, r.h);
     fl_line_style(0);

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <exception>
 #include <format>
+#include <initializer_list>
 #include <utility>
 
 // FLTK
@@ -22,18 +23,30 @@
 #include "core/loudness.h"
 #include "core/media_encoding.h"
 #include "core/settings.h"
+#include "ui/clip_wave.h"
 #include "ui/clipboard_input.h"
 #include "ui/crop_view.h"
 #include "ui/frame_strip.h"
 #include "ui/settings_store.h"
 #include "ui/theme.h"
 
-static constexpr int MARGIN = 10;
+static constexpr int MARGIN = 16;
 // The labels' column, left of the fields
 static constexpr int LABEL_W = 80;
-static constexpr int ROW_GAP = 6;
-static constexpr int BTN_W = 90, BTN_H = 28;
+static constexpr int ROW_GAP = 8;
+// The word is bigger and bold, and its row a bit taller
+static constexpr int WORD_H = 36, WORD_W = 200, WORD_SIZE = 20;
+static constexpr int READING_SIZE = 16;
+static constexpr int PLAY_W = 36;
+static constexpr int LENGTH_W = 56;
+static constexpr int CHECK_W = 110;
+static constexpr int BTN_W = 90, ADD_W = 110, BTN_H = 30;
 static constexpr int CROP_H = 330;
+// The white bar at the bottom with where the card goes and the buttons
+static constexpr int FOOTER_H = 54;
+// FLTK's symbols, drawn in the label's colour
+static constexpr const char* PLAY_SYMBOL = "@>";
+static constexpr const char* STOP_SYMBOL = "@-3square";
 // Seconds between checks for the end of the audio while it plays
 static constexpr double PLAY_TICK = 0.1;
 
@@ -86,51 +99,73 @@ static std::string duplicate_question(const AnkiNote& note, const AnkiSettings& 
                        ADD_TOO);
 }
 
-// A label on the left, at the field's first line
-static void label(int y, const char* text){
-    Fl_Box* box = new Fl_Box(MARGIN, y, LABEL_W, PILL_H, text);
+// A label on the left, in grey, at the field's first line
+static void label(int y, int h, const char* text){
+    Fl_Box* box = new Fl_Box(MARGIN, y, LABEL_W, h, text);
     box->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    box->labelsize(13);
+    box->labelcolor(DIM);
 }
 
 CardWindow::CardWindow(SettingsStore& settings) : settings(settings){
     // win is the current group here, like in MainWindow
     const int field_x = MARGIN + LABEL_W, field_w = win.w() - field_x - MARGIN;
+    const int field_right = field_x + field_w;
     int y = MARGIN;
 
     const auto add_field = [&](const char* name, int lines){
-        label(y, name);
+        label(y, PILL_H, name);
         auto* input = new ClipboardInput(field_x, y, field_w, lines == 1 ? PILL_H : 8 + lines * 20);
         if (lines > 1) input->type(FL_MULTILINE_INPUT_WRAP);
         y += input->h() + ROW_GAP;
         return input;
     };
-    word_input = add_field("Word", 1);
-    reading_input = add_field("Reading", 1);
+
+    // The word, big and bold, and its reading beside it, like a
+    // dictionary's headword
+    label(y, WORD_H, "Word");
+    word_input = new ClipboardInput(field_x, y, WORD_W, WORD_H);
+    word_input->textfont(FL_HELVETICA_BOLD);
+    word_input->textsize(WORD_SIZE);
+    const int reading_x = field_x + WORD_W + ROW_GAP;
+    reading_input = new ClipboardInput(reading_x, y, field_right - reading_x, WORD_H);
+    reading_input->textsize(READING_SIZE);
+    reading_input->tooltip("The reading");
+    y += WORD_H + ROW_GAP;
+
     meaning_input = add_field("Meaning", 4);
     sentence_input = add_field("Sentence", 2);
     highlight_input = add_field("Highlight", 1);
     highlight_input->tooltip("The part of the sentence to show bigger and in color, as it's written there");
 
-    label(y, "Audio");
-    // "None", or the box to tick and the button to hear it, in its place
+    // The button to hear it, the clip drawn small, how long it is and the
+    // box to tick; or "None" in their place
+    label(y, PILL_H, "Audio");
     audio_info = new Fl_Box(field_x, y, field_w, PILL_H);
     audio_info->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
     audio_info->labelcolor(DIM);
-    const int play_x = win.w() - MARGIN - BTN_W;
-    audio_check = new Fl_Check_Button(field_x, y, play_x - MARGIN - field_x, PILL_H);
-    audio_check->clear_visible_focus();
-    audio_check->tooltip("Whether the card gets the line selected on the capture window's waveform. "
-                         "Select another there and add the card again to change it.");
-    audio_check->hide();
-    play_btn = new Fl_Button(play_x, y + (PILL_H - BTN_H) / 2, BTN_W, BTN_H, "Play");
+    play_btn = new Fl_Button(field_x, y, PLAY_W, PILL_H, PLAY_SYMBOL);
     play_btn->box(FL_ROUND_UP_BOX);
+    play_btn->labelcolor(DENIM);
+    play_btn->labelsize(12);
     play_btn->clear_visible_focus();
     play_btn->tooltip("Hear the audio the card gets");
     play_btn->callback(on_play, this);
-    play_btn->hide();
+    const int check_x = field_right - CHECK_W, length_x = check_x - LENGTH_W;
+    const int wave_x = field_x + PLAY_W + ROW_GAP + 4;
+    clip_wave = new ClipWave(wave_x, y + 3, length_x - ROW_GAP - wave_x, PILL_H - 6);
+    audio_length = new Fl_Box(length_x, y, LENGTH_W, PILL_H);
+    audio_length->align(FL_ALIGN_RIGHT | FL_ALIGN_INSIDE);
+    audio_length->labelsize(13);
+    audio_length->labelcolor(DIM);
+    audio_check = new Fl_Check_Button(check_x + 12, y, CHECK_W - 12, PILL_H, "On the card");
+    audio_check->clear_visible_focus();
+    audio_check->tooltip("Whether the card gets the line selected on the capture window's waveform. "
+                         "Select another there and add the card again to change it.");
+    for (Fl_Widget* w : std::initializer_list<Fl_Widget*>{play_btn, clip_wave, audio_length, audio_check}) w->hide();
     y += PILL_H + ROW_GAP;
 
-    label(y, "Picture");
+    label(y, PILL_H, "Picture");
     crop_view = new CropView(field_x, y, field_w, CROP_H);
     y += CROP_H + ROW_GAP;
 
@@ -144,28 +179,41 @@ CardWindow::CardWindow(SettingsStore& settings) : settings(settings){
         show_frame(index);
     });
     frame_strip->hide();
+    y += MARGIN - ROW_GAP;
 
-    const int buttons_y = win.h() - MARGIN - BTN_H;
-    destination = new Fl_Box(MARGIN, buttons_y, win.w() - 3 * MARGIN - 2 * BTN_W, BTN_H);
+    // A white bar, its top edge a line, under all the rest
+    auto* footer = new Fl_Box(0, y, win.w(), FOOTER_H);
+    footer->box(FL_FLAT_BOX);
+    footer->color(SURFACE);
+    auto* footer_edge = new Fl_Box(0, y, win.w(), 1);
+    footer_edge->box(FL_FLAT_BOX);
+    footer_edge->color(fl_color_average(LINE, SURFACE, 0.5f));
+
+    const int buttons_y = y + (FOOTER_H - BTN_H) / 2;
+    const int add_x = win.w() - MARGIN - ADD_W, cancel_x = add_x - ROW_GAP - BTN_W;
+    destination = new Fl_Box(MARGIN, buttons_y, cancel_x - 2 * MARGIN, BTN_H);
     destination->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_CLIP);
-    destination->labelsize(12);
+    destination->labelsize(13);
     destination->labelcolor(DIM);
 
-    auto* cancel_btn = new Fl_Button(win.w() - 2 * MARGIN - 2 * BTN_W, buttons_y, BTN_W, BTN_H, "Cancel");
+    auto* cancel_btn = new Fl_Button(cancel_x, buttons_y, BTN_W, BTN_H, "Cancel");
     cancel_btn->box(FL_ROUND_UP_BOX);
     cancel_btn->clear_visible_focus();
     cancel_btn->callback(on_close, this);
 
-    add_btn = new Fl_Button(win.w() - MARGIN - BTN_W, buttons_y, BTN_W, BTN_H, "Add");
+    add_btn = new Fl_Button(add_x, buttons_y, ADD_W, BTN_H, "Add card");
     add_btn->box(FL_ROUND_UP_BOX);
+    main_button(add_btn);
     add_btn->clear_visible_focus();
     add_btn->tooltip("Add the card to Anki (Ctrl+Enter)");
     add_btn->shortcut(FL_CTRL | FL_Enter);
     add_btn->callback(on_add, this);
+    y += FOOTER_H;
 
     // No resizable() on purpose: FLTK then keeps the window at a fixed
     // size, which also makes tiling window managers float it
     win.end();
+    win.size(win.w(), y);
     win.callback(on_close, this);
 }
 
@@ -190,20 +238,19 @@ void CardWindow::open(CardDraft new_draft, std::function<void()> new_on_added){
     sentence_input->value(draft.sentence.c_str());
     highlight_input->value(draft.highlight.c_str());
 
+    const std::initializer_list<Fl_Widget*> clip_widgets{play_btn, clip_wave, audio_length, audio_check};
     if (draft.audio.empty()){
         audio_info->copy_label("None");
         audio_info->show();
-        audio_check->hide();
-        play_btn->hide();
+        for (Fl_Widget* w : clip_widgets) w->hide();
     } else {
-        audio_check->copy_label(std::format("{:.1f} s, the selection on the waveform",
-                                            static_cast<double>(draft.audio.size()) / draft.rate).c_str());
+        clip_wave->samples(draft.audio);
+        audio_length->copy_label(std::format("{:.1f} s", static_cast<double>(draft.audio.size()) / draft.rate).c_str());
         // A card of what was heard has it; one of the screen as the last
         // did, since a game without voices only has music to give
         audio_check->value(draft.source == CardSource::Audio || settings.get().anki.screen_card_audio);
         audio_info->hide();
-        audio_check->show();
-        play_btn->show();
+        for (Fl_Widget* w : clip_widgets) w->show();
     }
 
     frame_strip->frames(&draft.frames, draft.captured_at, draft.frame);
@@ -378,7 +425,8 @@ void CardWindow::on_play(Fl_Widget*, void* data){
         fl_alert("%s", e.what());
         return;
     }
-    self->play_btn->label("Stop");
+    self->play_btn->label(STOP_SYMBOL);
+    self->play_btn->tooltip("Stop");
     Fl::add_timeout(PLAY_TICK, on_play_tick, self);
 }
 
@@ -388,13 +436,16 @@ void CardWindow::on_play_tick(void* data){
         self->stop_playing();
         return;
     }
+    self->clip_wave->played(static_cast<double>(self->player->position()) / static_cast<double>(self->draft.audio.size()));
     Fl::repeat_timeout(PLAY_TICK, on_play_tick, data);
 }
 
 void CardWindow::stop_playing(){
     Fl::remove_timeout(on_play_tick, this);
     if (player) player->stop();
-    play_btn->label("Play");
+    play_btn->label(PLAY_SYMBOL);
+    play_btn->tooltip("Hear the audio the card gets");
+    clip_wave->played(0);
 }
 
 void CardWindow::close(){

@@ -240,6 +240,7 @@ add_executable(kodama
     src/ui/capturer.cpp
     src/ui/category_button.cpp
     src/ui/clipboard.cpp
+    src/ui/clip_wave.cpp
     src/ui/clipboard_input.cpp
     src/ui/controller_input.cpp
     src/ui/controller_listener.cpp

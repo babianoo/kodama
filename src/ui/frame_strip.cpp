@@ -82,9 +82,9 @@ void FrameStrip::draw(){
         if (slot_x + SLOT_W + FRAME_W < x() || slot_x - FRAME_W > x() + w()) continue;
         const bool is_picked = static_cast<int>(i) == picked;
 
-        // The picked one in a blue frame, the rest in a thin grey one
+        // The picked one in a cognac frame, the rest in a thin grey one
         if (is_picked){
-            fl_color(ACCENT);
+            fl_color(COGNAC);
             fl_rectf(slot_x - FRAME_W, thumb_y - FRAME_W, SLOT_W + 2 * FRAME_W, FRAME_THUMBNAIL_HEIGHT + 2 * FRAME_W);
         } else {
             fl_color(fl_darker(FL_BACKGROUND_COLOR));
@@ -99,7 +99,7 @@ void FrameStrip::draw(){
         }
 
         fl_font(is_picked ? FL_HELVETICA_BOLD : FL_HELVETICA, 12);
-        fl_color(is_picked ? ACCENT : DIM);
+        fl_color(is_picked ? COGNAC : DIM);
         fl_draw(when_label(captured_at, (*shown)[i].time).c_str(), slot_x, thumb_y + FRAME_THUMBNAIL_HEIGHT + FRAME_W,
                 SLOT_W, 18, FL_ALIGN_CENTER);
     }

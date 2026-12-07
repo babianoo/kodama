@@ -14,7 +14,7 @@ class Fl_RGB_Image;
 
 // A row of screenshots' thumbnails, oldest on the left, each with how long
 // before the capture it was taken, to pick a card's picture from. The one
-// picked has a blue frame. Clicking another picks it; the mouse wheel
+// picked has a cognac frame. Clicking another picks it; the mouse wheel
 // scrolls the row when they don't all fit.
 class FrameStrip : public Fl_Widget {
 public:

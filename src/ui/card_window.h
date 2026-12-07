@@ -14,6 +14,7 @@
 // Only pointers and references to these are stored here, so the full
 // headers are included in card_window.cpp instead.
 class ClipPlayer;
+class ClipWave;
 class ClipboardInput;
 class CropView;
 class FrameStrip;
@@ -59,13 +60,14 @@ struct CardDraft {
 };
 
 // The window "Add to Anki" opens: the card's text in fields that can be
-// edited, formatted like the user's Yomitan cards when added (see
-// format_card()), whether it gets the audio (which can be played to
-// check it), and the screenshot with a rectangle to crop it to, which starts
-// where the last card's crop was. With more than one screenshot, a row of
-// them under it picks which. The card is only added when Add is
-// pressed, to the deck and note type chosen in Settings > Anki, each part
-// in the field chosen there.
+// edited (the word big, with its reading beside it), formatted like the
+// user's Yomitan cards when added (see format_card()), whether it gets the
+// audio (drawn small, and played to check it), and the screenshot with a
+// rectangle to crop it to, which starts where the last card's crop was.
+// With more than one screenshot, a row of them under it picks which. The
+// card is only added when Add card is pressed, to the deck and note type
+// chosen in Settings > Anki, each part in the field chosen there. Where it
+// goes and the buttons are in a white bar at the bottom.
 class CardWindow {
 public:
     // settings has to outlive the window
@@ -96,11 +98,13 @@ private:
     ClipboardInput* meaning_input = nullptr;
     ClipboardInput* sentence_input = nullptr;
     ClipboardInput* highlight_input = nullptr;
-    // "None" when there's no audio. Otherwise whether the card gets it,
-    // with how long it is, and a button to hear it.
+    // "None" when there's no audio. Otherwise a button to hear it, the
+    // clip drawn small, how long it is, and whether the card gets it.
     Fl_Box* audio_info = nullptr;
-    Fl_Check_Button* audio_check = nullptr;
     Fl_Button* play_btn = nullptr;
+    ClipWave* clip_wave = nullptr;
+    Fl_Box* audio_length = nullptr;
+    Fl_Check_Button* audio_check = nullptr;
     CropView* crop_view = nullptr;
     // Under crop_view, shown only with more than one screenshot
     FrameStrip* frame_strip = nullptr;
