@@ -5,7 +5,7 @@ FramedWindow::FramedWindow(int w, int h, const char* label) : Fl_Double_Window(w
 #ifndef _WIN32
 
 // On Linux the desktop's title bar stays, and nothing moves
-void FramedWindow::add_title_bar(Fl_Widget*){}
+void FramedWindow::add_title_bar(){}
 
 int FramedWindow::title_bar_h() const {
     return 0;
@@ -53,10 +53,10 @@ static constexpr int BUTTON_W = 36;
 // The glyphs on them
 static constexpr int GLYPH = 10;
 static constexpr int TITLE_SIZE = 14;
-// The line along the bar's bottom: how thick, how far in from the sides,
-// and how much of the edge color is in it, mixed into what's behind it so
-// it's a little see-through
-static constexpr int DIVIDER_H = 2, DIVIDER_INSET = 12;
+// The line along the bar's bottom, edge to edge: how thick, and how much
+// of the edge color is in it, mixed into the bar's so it's a little
+// see-through
+static constexpr int DIVIDER_H = 2;
 static constexpr float DIVIDER_OPACITY = 0.6f;
 
 // The window properties, on its HWND, that hold its FramedWindow and the
@@ -94,12 +94,11 @@ Fl_SVG_Image* glyph_image(Glyph glyph, Fl_Color color){
 } // namespace
 
 // The app's title bar: the window's title in the middle, minimize and close
-// on the right, and a thin rounded line under it. Windows is told the rest
+// on the right, and a thin line under it. Windows is told the rest
 // of it is the title bar, so it gets no mouse events there.
 class TitleBar : public Fl_Widget {
 public:
-    TitleBar(FramedWindow& win, Fl_Widget* sidebar)
-        : Fl_Widget(0, 0, win.w(), FramedWindow::TITLE_BAR_H), sidebar(sidebar){}
+    explicit TitleBar(FramedWindow& win) : Fl_Widget(0, 0, win.w(), FramedWindow::TITLE_BAR_H){}
 
     // Whether (x, y), in the window, is part of the bar that drags the
     // window: the bar but its buttons
@@ -109,10 +108,10 @@ public:
 
 protected:
     void draw() override {
+        // The window's color all the way across, over a sidebar too, which
+        // starts under it
         const Fl_Color bg = window()->color();
         fl_rectf(x(), y(), w(), h(), bg);
-        if (sidebar && sidebar->visible())
-            fl_rectf(sidebar->x(), y(), sidebar->w(), h(), sidebar->color());
 
         const bool active = static_cast<const FramedWindow*>(window())->is_active();
         if (const char* title = window()->label()){
@@ -125,16 +124,9 @@ protected:
             fl_draw(title, x() + side, y(), w() - 2 * side, h(), FL_ALIGN_CENTER | FL_ALIGN_CLIP);
         }
 
-        // Sets the bar apart from the window. Mixed into the sidebar's
-        // color where it crosses a sidebar. Under the buttons, which cover
-        // it while lit.
-        const int line_x = x() + DIVIDER_INSET, line_y = y() + h() - DIVIDER_H, line_w = w() - 2 * DIVIDER_INSET;
-        fill_pill(line_x, line_y, line_w, DIVIDER_H, fl_color_average(LINE, bg, DIVIDER_OPACITY));
-        if (sidebar && sidebar->visible()){
-            fl_push_clip(sidebar->x(), line_y, sidebar->w(), DIVIDER_H);
-            fill_pill(line_x, line_y, line_w, DIVIDER_H, fl_color_average(LINE, sidebar->color(), DIVIDER_OPACITY));
-            fl_pop_clip();
-        }
+        // Sets the bar apart from the window. Under the buttons, which
+        // cover it while lit.
+        fl_rectf(x(), y() + h() - DIVIDER_H, w(), DIVIDER_H, fl_color_average(LINE, bg, DIVIDER_OPACITY));
 
         draw_button(Part::Minimize, Glyph::Minimize, active, bg);
         draw_button(Part::Close, Glyph::Close, active, bg);
@@ -171,8 +163,6 @@ protected:
     }
 
 private:
-    // Drawn in its color while shown, under the bar too
-    Fl_Widget* sidebar;
     Part hovered = Part::None, pressed = Part::None;
 
     int buttons_x() const {
@@ -305,7 +295,7 @@ static LRESULT CALLBACK on_cbt(int code, WPARAM wparam, LPARAM lparam){
     return CallNextHookEx(nullptr, code, wparam, lparam);
 }
 
-void FramedWindow::add_title_bar(Fl_Widget* sidebar){
+void FramedWindow::add_title_bar(){
     if (bar) return;
     for (int i = 0; i < children(); ++i){
         Fl_Widget* child = this->child(i);
@@ -318,7 +308,7 @@ void FramedWindow::add_title_bar(Fl_Widget* sidebar){
     // Not into whatever group is being built now
     Fl_Group* current = Fl_Group::current();
     Fl_Group::current(nullptr);
-    bar = new TitleBar(*this, sidebar);
+    bar = new TitleBar(*this);
     Fl_Group::current(current);
     // First, so it's drawn first: nothing is over it anyway
     insert(*bar, 0);

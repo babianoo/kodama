@@ -116,7 +116,7 @@ HistoryWindow::HistoryWindow(HistoryStore& history, std::function<void(const std
 
     // No resizable() on purpose: FLTK then keeps the window at a fixed size.
     win.end();
-    win.add_title_bar(sidebar);
+    win.add_title_bar();
     layout();
 
     history_listener = history.add_listener([this]{ refresh(); });

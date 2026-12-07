@@ -692,8 +692,9 @@ Steps:
    screenshots for the README.
 7. **Title bar** (`src/ui/framed_window.{h,cpp}`), Windows only: every
    window has the app's own bar instead of the system's, in the window's
-   colour (the sidebar's over a sidebar), with the title and a minimize
-   and a close button that goes brick red. No maximize: every window is
+   colour all the way across (over a sidebar too), with the title in the
+   middle, a minimize and a close button that goes brick red, and a
+   thin, faint line along its bottom. No maximize: every window is
    fixed-size. FLTK makes the window borderless, so its sizes leave the
    system's frame out; when the HWND is made, before its first message,
    it gets a caption, the window menu and minimizing back, but its

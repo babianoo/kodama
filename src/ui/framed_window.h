@@ -4,7 +4,6 @@
 #include <FL/Fl_Double_Window.H>
 
 class TitleBar;
-class Fl_Widget;
 
 // A top-level window that, on Windows, can have the app's own title bar
 // instead of the system's: the title, and minimize and close buttons drawn
@@ -31,11 +30,11 @@ public:
     // they keep their room. Code that places a widget after this adds
     // title_bar_h() to its top.
     //
-    // Over sidebar (a child of the window), the bar is the sidebar's color
-    // while it's shown, so the sidebar runs on up to the top.
+    // The bar is the window's color all the way across, over a sidebar
+    // too, with a thin line under it.
     //
     // Does nothing on Linux.
-    void add_title_bar(Fl_Widget* sidebar = nullptr);
+    void add_title_bar();
 
     // How far down add_title_bar() moved the widgets: 0 without a bar
     int title_bar_h() const;
