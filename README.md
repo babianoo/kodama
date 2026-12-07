@@ -2,7 +2,7 @@
 
 Turn words you hear into flashcards.
 
-![A line from a video is captured with Win+Alt+C, selected on the waveform, transcribed, looked up on Jisho and added to Anki](docs/capture.gif)
+![A line from a video is captured with Win+Alt+C, selected on the waveform, transcribed, looked up in the dictionary and added to Anki](docs/capture.gif)
 
 A desktop app for learning Japanese from what you watch. It keeps the last
 few seconds of whatever your computer is playing (anime in mpv, a YouTube
@@ -348,9 +348,9 @@ the buffer and the screenshots kept while it played.
    With the buffer off there's no audio, and only the screenshot taken
    when you pressed the shortcut.
 
-![The capture window: the selected line's waveform, its transcript with 映画 selected, and Jisho's entries for it](docs/lookup.png)
+![The capture window: the selected line's waveform, its transcript with 映画 selected, and its dictionary entry](docs/lookup.png)
 
-![Add to Anki: the word, reading, meaning and sentence filled in, with the screenshot to crop](docs/card.png)
+![Add to Anki: the word, reading, meaning and sentence filled in, the line's audio, and the screenshot to crop, picked from the frames around it](docs/card.png)
 
 ## Where files go
 
