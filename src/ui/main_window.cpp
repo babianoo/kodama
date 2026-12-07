@@ -260,7 +260,7 @@ void MainWindow::start_recording(){
     if (!model || !is_installed(*model)){
         // Modal: waits for an answer before returning
         if (fl_choice("No whisper model is ready to turn speech into text.\n\n"
-                      "Download one and choose it in Settings > Speech-to-Text.",
+                      "Download one in Settings > Speech-to-Text, then record again.",
                       "Cancel", "Open Settings", nullptr) == 1)
             settings_window().show_speech_to_text();
         return;
@@ -414,7 +414,7 @@ void MainWindow::refresh_status(){
     else if (buffer.enabled)
         status_line->listening(false, "Not listening: the computer's audio couldn't be recorded.");
     else
-        status_line->listening(false, "Not listening. Settings > Recording turns it on.");
+        status_line->listening(false, "Not listening. Turn it on in Settings > Recording.");
 
     using Status = DictionaryUpdater::Status;
     const DictionaryUpdater::State& state = dictionary.state();
@@ -481,9 +481,7 @@ void MainWindow::search(){
         deepl_key = effective_deepl_key(settings.get());
         if (deepl_key.empty()){
             // Modal: waits for OK before returning
-            fl_alert("No DeepL API key found.\n\n"
-                     "Input the DeepL key in the settings or "
-                     "set the DEEPL_API_KEY environment variable to use DeepL.");
+            fl_alert("%s", DEEPL_NO_KEY);
             return;
         }
     }
@@ -493,7 +491,7 @@ void MainWindow::search(){
     move_bar_to_top();
 
     if (api == Api::MyMemory){
-        show_text("MyMemory isn't connected yet.");
+        show_text("MyMemory isn't connected yet. Pick Jisho or DeepL in the + menu.");
         return;
     }
 
@@ -588,14 +586,17 @@ void MainWindow::show_result(const SearchResult& result){
     if (result.id != latest_search) return;
 
     if (!result.error.empty()){
-        show_text(std::format("Search failed: {}", result.error));
+        // Not the keyword for a translation: it can be a whole paragraph
+        show_text(result.api == Api::DeepL ? std::format("Couldn't translate it.\n\n{}", result.error)
+                                           : std::format("Couldn't look up {}.\n\n{}", result.keyword, result.error));
     } else if (result.translation){
         show_text(*result.translation);
         history.add(result.keyword, result.api, result.translation);
     } else if (result.entries.empty()){
         // Not in the history: most likely a typo, and nothing to look at
         // again
-        show_text(std::format("No results for {}.", result.keyword));
+        show_text(std::format("Nothing found for {}. Check how it's written, or try the word's dictionary form.",
+                              result.keyword));
     } else {
         show_text(format_entries(result.entries));
         history.add(result.keyword, result.api);

@@ -1123,8 +1123,13 @@ void SettingsWindow::refresh_anki(){
         note_types = anki_model_names();
         anki_status->copy_label("Connected to Anki.");
         anki_status->labelcolor(DIM);
+        anki_status->tooltip(nullptr);
     } catch (const std::exception& e){
-        anki_status->copy_label(e.what());
+        // Its first line, which says what happened; the details, under it,
+        // in the tooltip
+        const std::string error = e.what();
+        anki_status->copy_label(error.substr(0, error.find('\n')).c_str());
+        anki_status->copy_tooltip(error.c_str());
         anki_status->labelcolor(ERROR_COLOR);
     }
     anki_status->redraw();

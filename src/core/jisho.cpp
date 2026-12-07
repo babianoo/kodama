@@ -41,7 +41,7 @@ std::vector<WordEntry> jisho_search(std::string_view keyword){
         }
     } catch (const json::exception& e){
         // Callers only need to catch one exception type
-        throw std::runtime_error(std::string("Unexpected Jisho response: ") + e.what());
+        throw std::runtime_error(std::string("jisho.org answered in a way Kodama doesn't understand.\n\n") + e.what());
     }
 
     return entries;

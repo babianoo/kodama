@@ -2,11 +2,13 @@
 
 #include <algorithm>
 #include <chrono>
+#include <format>
 #include <functional>
 #include <utility>
 
 // FLTK
 #include <FL/Fl.H>
+#include <FL/Fl_Box.H>
 #include <FL/Fl_Group.H>
 
 #include "ui/audio_pane.h"
@@ -60,8 +62,18 @@ CaptureWindow::CaptureWindow(SettingsStore& settings, SharedTranscriber& transcr
         static_cast<CaptureWindow*>(data)->show_mode();
     }, this);
 
-    mode_hint = new KeyHints(MARGIN + SWITCH_W + MARGIN, MARGIN, inner_w - SWITCH_W - MARGIN, SWITCH_H,
+    const int hint_x = MARGIN + SWITCH_W + MARGIN;
+    mode_hint = new KeyHints(hint_x, MARGIN, inner_w - SWITCH_W - MARGIN, SWITCH_H,
                              {{"F2", "switches"}, {"Space", "plays the selected audio"}});
+    // As wide as the hints are, so the note after them has room
+    mode_hint->size(mode_hint->natural_w(), SWITCH_H);
+
+    // In the rest of the row, on the right, in cognac: the card just added
+    const int note_x = hint_x + mode_hint->w() + MARGIN;
+    added_note = new Fl_Box(note_x, MARGIN, MARGIN + inner_w - note_x, SWITCH_H);
+    added_note->align(FL_ALIGN_RIGHT | FL_ALIGN_INSIDE | FL_ALIGN_CLIP);
+    added_note->labelsize(13);
+    added_note->labelcolor(COGNAC);
 
     // Each its own group in win, one shown at a time. A hidden one gets
     // no shortcuts, so Enter, Space and the rest act on the one shown.
@@ -102,6 +114,8 @@ CaptureWindow::~CaptureWindow(){
 void CaptureWindow::open(Capture new_capture, CaptureMode wanted){
     capture = std::move(new_capture);
     if (capture.captured_at <= 0) capture.captured_at = clock_now();
+    // That was another capture's card
+    added_note->copy_label("");
     // Borrowed by the window, so kept in a member
     win.label(capture.title.c_str());
 
@@ -206,7 +220,17 @@ void CaptureWindow::add_to_anki(){
     else draft.frame = static_cast<int>(capture.frames.size()) - 1;
 
     if (!card_win) card_win = std::make_unique<CardWindow>(settings);
-    card_win->open(std::move(draft), capture.on_card_added);
+    // A copy of the capture's own, which a new capture would replace
+    card_win->open(std::move(draft), [this, on_card_added = capture.on_card_added](const AddedCard& card){
+        if (on_card_added) on_card_added();
+        show_added(card);
+    });
+}
+
+void CaptureWindow::show_added(const AddedCard& card){
+    added_note->copy_label(card.word.empty() ? std::format("Added to your {} deck.", card.deck).c_str()
+                           : std::format("Added. {} is in your {} deck.", card.word, card.deck).c_str());
+    win.redraw();
 }
 
 void CaptureWindow::on_close(Fl_Widget*, void* data){

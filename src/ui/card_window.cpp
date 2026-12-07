@@ -60,7 +60,7 @@ static constexpr const char* TAG = "kodama";
 // already, where, since when, and with what sentence, so it's clear
 // whether this one is worth adding too. Anki only says it's a duplicate.
 static std::string duplicate_question(const AnkiNote& note, const AnkiSettings& anki){
-    static constexpr const char* ADD_TOO = "Add this one as well?";
+    static constexpr const char* ADD_TOO = "Add this one anyway?";
     std::string first_field, value;
     try {
         // What Anki compares
@@ -221,7 +221,7 @@ CardWindow::~CardWindow(){
     Fl::remove_timeout(on_play_tick, this);
 }
 
-void CardWindow::open(CardDraft new_draft, std::function<void()> new_on_added){
+void CardWindow::open(CardDraft new_draft, std::function<void(const AddedCard&)> new_on_added){
     // What plays is the card there was
     stop_playing();
     draft = std::move(new_draft);
@@ -272,7 +272,7 @@ void CardWindow::refresh_destination(){
         destination->labelcolor(fl_rgb_color(200, 40, 40));
         add_btn->deactivate();
     } else {
-        destination->copy_label(std::format("To {}, as {}", anki.deck, anki.note_type).c_str());
+        destination->copy_label(std::format("Goes to {}, as a {} card", anki.deck, anki.note_type).c_str());
         destination->labelcolor(DIM);
         add_btn->activate();
     }
@@ -391,9 +391,10 @@ void CardWindow::add(){
         win.cursor(FL_CURSOR_DEFAULT);
         // Modal: waits for OK before returning. The window stays, so
         // nothing typed is lost.
-        fl_alert("Couldn't add the card:\n\n%s", e.what());
+        fl_alert("Couldn't add the card. It's still here, as you left it.\n\n%s", e.what());
         return;
     }
+    const AddedCard added_card{.word = card.word, .deck = anki.deck};
 
     // The next card of the screen starts the same
     if (draft.source == CardSource::Screen && !draft.audio.empty()){
@@ -403,7 +404,7 @@ void CardWindow::add(){
 
     // Before close() forgets it. A copy: what it calls may open this
     // window again with another card, replacing on_added.
-    if (const std::function<void()> added = on_added) added();
+    if (const std::function<void(const AddedCard&)> added = on_added) added(added_card);
     close();
 }
 

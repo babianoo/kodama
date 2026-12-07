@@ -59,6 +59,12 @@ struct CardDraft {
     double captured_at = 0;
 };
 
+// A card that was just added, as it went in
+struct AddedCard {
+    std::string word;
+    std::string deck;
+};
+
 // The window "Add to Anki" opens: the card's text in fields that can be
 // edited (the word big, with its reading beside it), formatted like the
 // user's Yomitan cards when added (see format_card()), whether it gets the
@@ -82,7 +88,7 @@ public:
     // Shows draft in place of the card there was, and brings the window to
     // the front. on_added, if there's one, is called once the card is in
     // Anki.
-    void open(CardDraft draft, std::function<void()> on_added = {});
+    void open(CardDraft draft, std::function<void(const AddedCard&)> on_added = {});
 
 private:
     SettingsStore& settings;
@@ -114,7 +120,7 @@ private:
 
     // What frame_strip shows; it only borrows it
     CardDraft draft;
-    std::function<void()> on_added;
+    std::function<void(const AddedCard&)> on_added;
     // The picked screenshot, decoded, which crop_view shows and only
     // borrows. Empty if there's none.
     Image screenshot;

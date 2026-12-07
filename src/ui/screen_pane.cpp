@@ -176,7 +176,7 @@ void ScreenPane::pick(int index){
     if (picture.empty()) panels_->show_note(std::format("No screenshot to read: {}", error));
     else if (const std::optional<std::string>& text = texts[static_cast<size_t>(index)]; text) show_read_text(*text);
     else if (visible) read();
-    else panels_->show_note("Not read yet.");
+    else panels_->show_note("Not read yet. Press Enter to read it.");
     refresh_buttons();
 }
 

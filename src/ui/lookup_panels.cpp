@@ -146,7 +146,7 @@ void LookupPanels::on_lookup_done(void* data){
     self->picked = 0;
 
     if (!result->error.empty())
-        self->set_panel({{std::format("Couldn't look up {}: {}", result->keyword, result->error), NOTE}});
+        self->set_panel({{std::format("Couldn't look up {}.\n\n{}", result->keyword, result->error), NOTE}});
     else if (self->entries.empty())
         self->set_panel({{std::format("Nothing found for {}. Try selecting less, or the word's dictionary form.",
                                       result->keyword), NOTE}});
@@ -168,9 +168,7 @@ void LookupPanels::translate(const Settings& settings){
     std::string key = effective_deepl_key(settings);
     if (key.empty()){
         // Modal: waits for OK before returning
-        fl_alert("No DeepL API key found.\n\n"
-                 "Input the DeepL key in the settings or "
-                 "set the DEEPL_API_KEY environment variable to use DeepL.");
+        fl_alert("%s", DEEPL_NO_KEY);
         return;
     }
     start_translation(std::move(key));
@@ -209,7 +207,7 @@ void LookupPanels::on_translation_done(void* data){
     // A lookup started since, or the text changed
     if (result->id != self->latest) return;
 
-    if (!result->error.empty()) self->set_panel({{std::format("Couldn't translate: {}", result->error), NOTE}});
+    if (!result->error.empty()) self->set_panel({{std::format("Couldn't translate it.\n\n{}", result->error), NOTE}});
     else self->set_panel({{result->translation}});
 }
 

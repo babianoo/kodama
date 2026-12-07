@@ -60,7 +60,7 @@ static std::uintmax_t folder_bytes(const fs::path& folder){
 }
 
 StashEntry stash_line(const fs::path& dir, const StashCapture& capture){
-    if (capture.audio.empty() || capture.rate <= 0) throw std::runtime_error("There's nothing to stash yet");
+    if (capture.audio.empty() || capture.rate <= 0) throw std::runtime_error("There's nothing to stash yet.");
 
     fs::create_directories(dir);
 #ifndef _WIN32

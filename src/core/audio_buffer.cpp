@@ -133,7 +133,7 @@ void AudioBuffer::open_device(){
     ma_device_id id{};
     if (impl->backend == Backend::System){
         impl->output = default_output(impl->context);
-        if (impl->output.empty()) throw std::runtime_error("No audio output found to record from");
+        if (impl->output.empty()) throw std::runtime_error("No audio output found to record from.");
         const std::string monitor = impl->output + ".monitor";
         if (monitor.size() >= sizeof(id.pulse)) throw std::runtime_error("The audio output's name is too long");
         monitor.copy(id.pulse, monitor.size());

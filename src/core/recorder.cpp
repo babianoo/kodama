@@ -88,7 +88,7 @@ void Recorder::start(const std::string& device){
     ma_device_info* capture = nullptr;
     ma_uint32 capture_count = 0;
     ma_context_get_devices(&impl->context, &playback, &playback_count, &capture, &capture_count);
-    if (capture_count == 0) throw std::runtime_error("No microphone found");
+    if (capture_count == 0) throw std::runtime_error("No microphone found. Plug one in, then try again.");
 
     ma_device_config config = ma_device_config_init(ma_device_type_capture);
     config.capture.format = ma_format_f32;

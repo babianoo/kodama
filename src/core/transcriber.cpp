@@ -160,7 +160,7 @@ void Transcriber::load(const WhisperModel& new_model, bool gpu){
     unload();
 
     if (!is_installed(new_model))
-        throw std::runtime_error(std::format("The {} model isn't downloaded", new_model.id));
+        throw std::runtime_error(std::format("The {} model isn't downloaded. Download it in Settings > Speech-to-Text.", new_model.id));
     const std::filesystem::path path = model_path(new_model);
 
     ggml_backend_dev_t device = gpu ? find_gpu() : nullptr;
@@ -175,7 +175,7 @@ void Transcriber::load(const WhisperModel& new_model, bool gpu){
     if (!ctx) ctx.reset(init(path, new_model, false));
     // It was checked against its SHA-1 when downloaded, so it's most
     // likely run out of memory, or the file was changed since
-    if (!ctx) throw std::runtime_error(std::format("Couldn't load the {} model", new_model.id));
+    if (!ctx) throw std::runtime_error(std::format("Couldn't load the {} model. Downloading it again in Settings > Speech-to-Text may help.", new_model.id));
     model = &new_model;
     gpu_wanted = gpu;
 }
@@ -217,7 +217,7 @@ Transcript Transcriber::transcribe(const WhisperModel& wanted, bool gpu, std::sp
     if (whisper_full(ctx.get(), params, samples.data(), static_cast<int>(samples.size())) != 0){
         // An abort fails it like an error does, and logs "failed to encode"
         if (stop.stop_requested()) throw TranscriptionCancelled();
-        throw std::runtime_error("whisper.cpp couldn't transcribe the audio");
+        throw std::runtime_error("Whisper couldn't transcribe the audio.");
     }
     // It may have finished just as the stop came: the text is kept anyway,
     // since it's done

@@ -36,7 +36,7 @@ static void check_sha1(const fs::path& file, std::string_view expected, std::sto
 
     const std::string actual = sha1.hex_digest();
     if (actual != expected)
-        throw std::runtime_error(std::format("The download is damaged: its SHA-1 is {}, not {}", actual, expected));
+        throw std::runtime_error(std::format("The download came out damaged. Try again. (Its SHA-1 is {}, not {}.)", actual, expected));
 }
 
 void download_verified(const std::string& url, const fs::path& file, std::string_view sha1,

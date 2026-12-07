@@ -15,11 +15,13 @@
 // headers are included in capture_window.cpp instead.
 class AudioPane;
 class CardWindow;
+struct AddedCard;
 class KeyHints;
 class ModeSwitch;
 class ScreenPane;
 class SettingsStore;
 class SharedTranscriber;
+class Fl_Box;
 class Fl_Widget;
 
 // What a capture holds: the last seconds of what the computer played and
@@ -64,7 +66,8 @@ enum class CaptureMode { Audio, Screen };
 //   games and visual novels.
 // Add to Anki (Ctrl+N) in either opens a card with that half's text and
 // word, the audio selected on the waveform (which the card window can
-// leave out), and the screenshots to pick the picture from. Space plays
+// leave out), and the screenshots to pick the picture from. Once it's
+// added, the top row says so. Space plays
 // the audio selected on the waveform, or stops it, in either half, and
 // switching halves doesn't stop it.
 //
@@ -105,6 +108,8 @@ private:
     // them when it dies
     ModeSwitch* mode_switch = nullptr;
     KeyHints* mode_hint = nullptr;
+    // After the hints: which card was just added, until another capture
+    Fl_Box* added_note = nullptr;
 
     // From open(). The screen half borrows its frames.
     Capture capture;
@@ -128,4 +133,6 @@ private:
     void refresh_dots();
     // Opens the card window with what the half shown has
     void add_to_anki();
+    // Says card is in Anki now, after the key hints
+    void show_added(const AddedCard& card);
 };

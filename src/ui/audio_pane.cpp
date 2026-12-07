@@ -239,7 +239,8 @@ void AudioPane::open(std::vector<float> new_audio, int new_rate, int selection_s
     }
 
     if (audio.empty())
-        panels_->show_note("No audio: the buffer isn't recording. Turn it on in Settings > Recording.");
+        panels_->show_note("No audio: the computer's audio wasn't being recorded. "
+                           "Turn recording on in Settings > Recording.");
     else if (transcript.text.empty())
         panels_->show_note("Press Enter to turn the selection into text, or Space to hear it first.");
     else {
@@ -385,7 +386,7 @@ void AudioPane::transcribe(){
     if (!model || !is_installed(*model)){
         // Modal: waits for OK before returning
         fl_alert("No whisper model is ready to turn speech into text.\n\n"
-                 "Download one and choose it in Settings > Speech-to-Text.");
+                 "Download one in Settings > Speech-to-Text, then press Enter again.");
         return;
     }
 
@@ -441,8 +442,10 @@ void AudioPane::on_job_done(void* data){
     self->transcribing = 0;
 
     if (!result->error.empty())
-        self->panels_->show_note(std::format("Couldn't turn the speech into text: {}", result->error));
-    else if (result->text.text.empty()) self->panels_->show_note("No speech found in the selection.");
+        self->panels_->show_note(std::format("Couldn't turn the speech into text. Press Enter to try again.\n\n{}",
+                                             result->error));
+    else if (result->text.text.empty())
+        self->panels_->show_note("No speech found in the selection. Select where someone talks, then press Enter.");
     else self->show_transcript(result->text);
     self->refresh_buttons();
 }

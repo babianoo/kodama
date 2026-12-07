@@ -18,6 +18,9 @@ using json = nlohmann::json;
 static constexpr const char* ANKI_CONNECT = "http://127.0.0.1:8765";
 // The API version these calls are written for
 static constexpr int VERSION = 6;
+// When its answer isn't what this version of the API sends
+static constexpr const char* NOT_UNDERSTOOD =
+    "AnkiConnect answered in a way Kodama doesn't understand. Updating the add-on may help.";
 
 // Thrown by request() when Anki answers that the action failed
 struct AnkiSaid : std::runtime_error {
@@ -25,7 +28,7 @@ struct AnkiSaid : std::runtime_error {
     // duplicate"
     std::string error;
     explicit AnkiSaid(std::string error)
-        : std::runtime_error(std::format("Anki said: {}", error)), error(std::move(error)){}
+        : std::runtime_error(std::format("Anki said no: {}", error)), error(std::move(error)){}
 };
 
 // Sends action with params, and returns AnkiConnect's "result"
@@ -35,10 +38,11 @@ static json request(const std::string& action, const json& params = json::object
     try {
         response = http_post(ANKI_CONNECT, body.dump(), {"Content-Type: application/json"});
     } catch (const HttpError& e){
-        throw std::runtime_error(std::format("AnkiConnect answered with an error: {}", e.what()));
+        throw std::runtime_error(
+            std::format("AnkiConnect answered with an error. Restarting Anki may help.\n\n{}", e.what()));
     } catch (const std::runtime_error&){
         // Most likely nothing listens on the port
-        throw std::runtime_error("Couldn't reach Anki. Check that it's open, with the AnkiConnect add-on installed.");
+        throw std::runtime_error("Anki isn't answering. Open it, with the AnkiConnect add-on installed, then try again.");
     }
 
     try {
@@ -46,7 +50,7 @@ static json request(const std::string& action, const json& params = json::object
         if (!answer.at("error").is_null()) throw AnkiSaid(answer.at("error").get<std::string>());
         return answer.at("result");
     } catch (const json::exception& e){
-        throw std::runtime_error(std::format("Unexpected answer from AnkiConnect: {}", e.what()));
+        throw std::runtime_error(std::format("{}\n\n{}", NOT_UNDERSTOOD, e.what()));
     }
 }
 
@@ -54,7 +58,7 @@ static std::vector<std::string> strings(const json& list){
     try {
         return list.get<std::vector<std::string>>();
     } catch (const json::exception& e){
-        throw std::runtime_error(std::format("Unexpected answer from AnkiConnect: {}", e.what()));
+        throw std::runtime_error(std::format("{}\n\n{}", NOT_UNDERSTOOD, e.what()));
     }
 }
 
@@ -88,7 +92,7 @@ std::string anki_model_css(const std::string& model){
     try {
         return result.at("css").get<std::string>();
     } catch (const json::exception& e){
-        throw std::runtime_error(std::format("Unexpected answer from AnkiConnect: {}", e.what()));
+        throw std::runtime_error(std::format("{}\n\n{}", NOT_UNDERSTOOD, e.what()));
     }
 }
 
@@ -101,7 +105,7 @@ std::vector<AnkiCardTemplate> anki_model_templates(const std::string& model){
                                  .back = sides.at("Back").get<std::string>()});
         return templates;
     } catch (const json::exception& e){
-        throw std::runtime_error(std::format("Unexpected answer from AnkiConnect: {}", e.what()));
+        throw std::runtime_error(std::format("{}\n\n{}", NOT_UNDERSTOOD, e.what()));
     }
 }
 
@@ -141,7 +145,7 @@ std::int64_t anki_add_note(const AnkiNote& note, bool allow_duplicate){
         if (e.error.find("duplicate") != std::string::npos) throw AnkiDuplicateError(e.what());
         throw;
     }
-    if (!result.is_number_integer()) throw std::runtime_error("Anki didn't add the note");
+    if (!result.is_number_integer()) throw std::runtime_error("Anki didn't add the card, and didn't say why.");
     return result.get<std::int64_t>();
 }
 
@@ -180,6 +184,6 @@ std::vector<AnkiNoteInfo> anki_find_notes(const std::string& query){
         std::ranges::sort(found, {}, &AnkiNoteInfo::id);
         return found;
     } catch (const json::exception& e){
-        throw std::runtime_error(std::format("Unexpected answer from AnkiConnect: {}", e.what()));
+        throw std::runtime_error(std::format("{}\n\n{}", NOT_UNDERSTOOD, e.what()));
     }
 }

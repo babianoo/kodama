@@ -251,7 +251,7 @@ private:
             baseline += fl_height() + 2;
         } else if (!entry.transcript_error.empty()){
             fl_color(DIM);
-            fl_draw(fit_line(std::format("Not transcribed: {}", entry.transcript_error), text_w).c_str(), text_x, baseline);
+            fl_draw(fit_line(std::format("Not transcribed. {}", entry.transcript_error), text_w).c_str(), text_x, baseline);
             baseline += fl_height() + 2;
         }
 
@@ -352,7 +352,7 @@ void StashWindow::refresh(){
 
     if (stash.last_error().empty()) error_box->hide();
     else {
-        error_box->copy_label(std::format("The last stash didn't work: {}", stash.last_error()).c_str());
+        error_box->copy_label(std::format("The last stash didn't work. {}", stash.last_error()).c_str());
         error_box->show();
     }
 

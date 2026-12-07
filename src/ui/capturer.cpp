@@ -239,9 +239,11 @@ void Capturer::capture(){
     if (!recording()){
         // Modal: waits for OK before returning
         if (!settings.get().buffer.enabled)
-            fl_alert("Nothing to capture: the buffer is off.\n\nTurn it on in Settings > Recording.");
+            fl_alert("Nothing to catch: recording is off.\n\n"
+                     "Turn it on in Settings > Recording. From then on, the last seconds of what the computer "
+                     "plays are kept, in memory only.");
         else
-            fl_alert("Nothing to capture: the buffer isn't recording.\n\n%s", error_.c_str());
+            fl_alert("Nothing to catch: the computer's audio couldn't be recorded.\n\n%s", error_.c_str());
         return;
     }
     if (!capture_win) capture_win = std::make_unique<CaptureWindow>(settings, transcriber);
@@ -254,7 +256,7 @@ void Capturer::read_screen(){
     Capture capture = take();
     if (capture.frames.empty()){
         // Modal: waits for OK before returning
-        fl_alert("Couldn't read the screen:\n\n%s", capture.screenshot_error.c_str());
+        fl_alert("Couldn't take a screenshot to read.\n\n%s", capture.screenshot_error.c_str());
         return;
     }
     if (!capture_win) capture_win = std::make_unique<CaptureWindow>(settings, transcriber);
@@ -264,8 +266,9 @@ void Capturer::read_screen(){
 void Capturer::stash_now(){
     // No dialog: the user is watching something, maybe fullscreen
     if (!recording()){
-        stash.set_last_error(settings.get().buffer.enabled ? std::format("The buffer isn't recording: {}", error_)
-                                                           : "The buffer is off. Turn it on in Settings > Recording.");
+        stash.set_last_error(settings.get().buffer.enabled
+                             ? std::format("The computer's audio couldn't be recorded. {}", error_)
+                             : "Recording is off. Turn it on in Settings > Recording.");
         std::cerr << std::format("Couldn't stash: {}\n", stash.last_error());
         chime(false);
         return;

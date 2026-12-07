@@ -80,7 +80,7 @@ GlobalHotkey::GlobalHotkey(std::function<void(HotkeyAction)> on_press) : on_pres
     // those. Its messages still come through any message loop, including
     // the one Windows runs while a window is dragged.
     if (FindWindowExW(HWND_MESSAGE, nullptr, WINDOW_CLASS, nullptr))
-        throw std::runtime_error("Another copy of the app is running, and it gets the capture shortcut");
+        throw std::runtime_error("Another copy of Kodama is running, and it has the shortcuts. Close it to use them here.");
 
     const HINSTANCE instance = GetModuleHandleW(nullptr);
     WNDCLASSW type{};
@@ -114,7 +114,7 @@ void GlobalHotkey::set_shortcut(HotkeyAction action, const std::string& text){
     if (text.empty()) return;
 
     const std::optional<Shortcut> shortcut = parse_shortcut(text);
-    if (!shortcut) throw std::runtime_error(std::format("{} can't be a shortcut", text));
+    if (!shortcut) throw std::runtime_error(std::format("{} can't be a shortcut. Choose another.", text));
     // Held down, it presses once, not again with each repeat
     UINT modifiers = MOD_NOREPEAT;
     if (shortcut->win) modifiers |= MOD_WIN;
@@ -209,7 +209,7 @@ GlobalHotkey::GlobalHotkey(std::function<void(HotkeyAction)> on_press) : on_pres
         // socket behind. Only the second can be taken over.
         Socket probe(new_socket());
         if (connect_to(probe.fd, address))
-            throw std::runtime_error("Another copy of the app is running, and it gets the capture shortcut");
+            throw std::runtime_error("Another copy of Kodama is running, and it has the shortcuts. Close it to use them here.");
         unlink(address.sun_path);
         if (bind(fd.fd, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) != 0)
             throw std::runtime_error(std::format("Couldn't listen for the capture shortcut: {}", std::strerror(errno)));

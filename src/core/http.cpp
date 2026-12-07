@@ -62,17 +62,39 @@ static void set_common_options(CURL* curl, const std::string& url, bool follow_r
 #endif
 }
 
-// Throws if the transfer failed or the status isn't 2xx
+// The server's name in url, e.g. "jisho.org" in "https://jisho.org/api/..."
+static std::string host_of(const std::string& url){
+    const size_t start = url.find("://");
+    const size_t from = start == std::string::npos ? 0 : start + 3;
+    return url.substr(from, url.find_first_of("/:?", from) - from);
+}
+
+// Throws if the transfer failed or the status isn't 2xx, saying so in
+// words, with curl's own after them
 static void check_response(CURL* curl, CURLcode res, const std::string& url){
+    const std::string host = host_of(url);
+    switch (res){
     // CURLE_HTTP_RETURNED_ERROR is CURLOPT_FAILONERROR stopping at the
     // status, which the check below reports
-    if (res != CURLE_OK && res != CURLE_HTTP_RETURNED_ERROR)
-        throw std::runtime_error(curl_easy_strerror(res));
+    case CURLE_OK:
+    case CURLE_HTTP_RETURNED_ERROR:
+        break;
+    case CURLE_COULDNT_RESOLVE_HOST:
+    case CURLE_COULDNT_RESOLVE_PROXY:
+        throw std::runtime_error(std::format("Couldn't find {}. Check the internet connection, then try again.", host));
+    case CURLE_COULDNT_CONNECT:
+        throw std::runtime_error(std::format("Couldn't connect to {}. Check the internet connection, then try again.",
+                                             host));
+    case CURLE_OPERATION_TIMEDOUT:
+        throw std::runtime_error(std::format("{} took too long to answer. Try again in a moment.", host));
+    default:
+        throw std::runtime_error(std::format("Couldn't talk to {}: {}", host, curl_easy_strerror(res)));
+    }
 
     long status = 0;
     curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
     if (status < 200 || status >= 300)
-        throw HttpError(status, std::format("HTTP {} from {}", status, url));
+        throw HttpError(status, std::format("{} answered with an error (HTTP {}).", host, status));
 }
 
 // Sends the request set up on curl and returns the body.
