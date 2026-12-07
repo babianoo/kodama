@@ -29,8 +29,9 @@ static constexpr int MARGIN = 10;
 static constexpr int SIDEBAR_W = 170;
 static constexpr int CATEGORY_H = 32;
 // Above the sidebar's "History" row, which the filter row lines up with:
-// close under the title bar, like the settings window's first category
-static constexpr int TOP = 10;
+// none, so it starts right under the title bar, like the settings
+// window's first category
+static constexpr int TOP = 0;
 // Left of the sidebar's text, and the ranges indented under "History"
 static constexpr int ALL_INDENT = 20, RANGE_INDENT = 36;
 // The filter box is no wider than this, on the left over the table
