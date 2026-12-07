@@ -62,10 +62,29 @@ void KeyButton::draw(){
     draw_key(key.c_str(), left + text_w + KEY_GAP, y() + h() / 2, active_r());
 }
 
+// Between a key and what it does
+static constexpr int HINT_KEY_GAP = KEY_GAP / 2 + 2;
+
 KeyHints::KeyHints(int x, int y, int w, int h, std::vector<std::pair<std::string, std::string>> hints)
-    : Fl_Widget(x, y, w, h), hints(std::move(hints)){
+    : Fl_Widget(x, y, w, h), hints_(std::move(hints)){
     box(FL_NO_BOX);
     labelsize(13);
+}
+
+void KeyHints::hints(std::vector<std::pair<std::string, std::string>> new_hints){
+    hints_ = std::move(new_hints);
+    redraw();
+}
+
+int KeyHints::natural_w() const {
+    int total = 0;
+    for (const auto& [key, what] : hints_){
+        if (total > 0) total += HINT_GAP;
+        total += key_width(key.c_str()) + HINT_KEY_GAP;
+        fl_font(FL_HELVETICA, labelsize());
+        total += static_cast<int>(std::ceil(fl_width(what.c_str())));
+    }
+    return total;
 }
 
 void KeyHints::draw(){
@@ -74,9 +93,9 @@ void KeyHints::draw(){
     fl_rectf(x(), y(), w(), h());
     fl_push_clip(x(), y(), w(), h());
     int at = x();
-    for (const auto& [key, what] : hints){
+    for (const auto& [key, what] : hints_){
         draw_key(key.c_str(), at, y() + h() / 2, active_r());
-        at += key_width(key.c_str()) + KEY_GAP / 2 + 2;
+        at += key_width(key.c_str()) + HINT_KEY_GAP;
         fl_font(FL_HELVETICA, labelsize());
         fl_color(DIM);
         const int what_w = static_cast<int>(std::ceil(fl_width(what.c_str())));

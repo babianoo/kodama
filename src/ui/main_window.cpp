@@ -13,21 +13,25 @@
 // FLTK
 #include <FL/Fl.H>
 #include <FL/fl_ask.H>
+#include <FL/Fl_Box.H>
 #include <FL/Fl_Button.H>
 #include <FL/fl_draw.H>
 #include <FL/Fl_SVG_Image.H>
 
 #include "core/deepl.h"
+#include "core/dictionary_files.h"
 #include "core/recorder.h"
 #include "core/settings.h"
 #include "core/whisper_models.h"
 #include "core/word_lookup.h"
 #include "ui/capturer.h"
 #include "ui/clipboard.h"
+#include "ui/dictionary_updater.h"
 #include "ui/history_store.h"
 #include "ui/history_window.h"
 #include "ui/icons.h"
 #include "ui/jisho_format.h"
+#include "ui/key_hint.h"
 #include "ui/search_bar.h"
 #include "ui/settings_store.h"
 #include "ui/settings_window.h"
@@ -44,10 +48,14 @@ static constexpr int MARGIN = 10;
 static constexpr int ICON_BTN_GAP = 6;
 // Seconds between checks on a recording
 static constexpr double RECORD_TICK = 0.1;
+// The greeting above the search bar, and the gap between them
+static constexpr int GREETING_SIZE = 28, GREETING_H = 40, GREETING_GAP = 14;
+// The shortcuts' row under the search bar, and the gap between them
+static constexpr int HINTS_H = 22, HINTS_GAP = 14;
+// The line along the bottom
+static constexpr int STATUS_H = 20;
 
-// A round button with an icon, like Settings, at x along the top. As tall
-// as the search bar, so it lines up with it once the bar moves to the top.
-// A round icon button with a count in its corner, like a mail app's
+// An icon button with a count on its corner in cognac, like a mail app's
 // unread badge. Nothing is drawn while the count is 0.
 class CountButton : public Fl_Button {
 public:
@@ -56,7 +64,10 @@ public:
     void count(size_t n){
         if (n == count_) return;
         count_ = n;
-        redraw();
+        // The badge sticks out of the button, so what's around it is
+        // redrawn too, to clear one that got smaller or went
+        if (parent()) parent()->redraw();
+        else redraw();
     }
 
 protected:
@@ -65,17 +76,67 @@ protected:
         if (count_ == 0) return;
         const std::string text = count_ > 99 ? "99+" : std::to_string(count_);
         fl_font(FL_HELVETICA_BOLD, 10);
-        // Inside the button, so it's redrawn with it
-        const int badge_h = 14;
-        const int badge_w = std::max(badge_h, static_cast<int>(fl_width(text.c_str())) + 6);
-        const int bx = x() + w() - badge_w, by = y();
-        fl_draw_box(FL_RFLAT_BOX, bx, by, badge_w, badge_h, ACCENT);
+        // On the corner, sticking out of it, so it doesn't cover the icon.
+        // FLTK doesn't clip a widget to its bounds, and the window draws
+        // its children after its background, so it stays on top.
+        const int badge_h = 16, overhang = 5;
+        const int badge_w = std::max(badge_h, static_cast<int>(fl_width(text.c_str())) + 8);
+        const int bx = x() + w() - badge_w + overhang, by = y() - overhang;
+        fl_color(COGNAC);
+        fl_rounded_rectf(bx, by, badge_w, badge_h, badge_h / 2);
         fl_color(FL_WHITE);
         fl_draw(text.c_str(), bx, by, badge_w, badge_h, FL_ALIGN_CENTER);
     }
 
 private:
     size_t count_ = 0;
+};
+
+// The line along the bottom of the window: on the left a dot, denim with a
+// pale ring while the app is listening and grey while it isn't, and what
+// that means; on the right, small, the dictionary's state
+class StatusLine : public Fl_Widget {
+public:
+    StatusLine(int x, int y, int w, int h) : Fl_Widget(x, y, w, h){
+        box(FL_NO_BOX);
+        labelsize(12);
+    }
+
+    void listening(bool on, std::string text){
+        if (on == on_ && text == left_) return;
+        on_ = on;
+        left_ = std::move(text);
+        redraw();
+    }
+    void dictionary(std::string text){
+        if (text == right_) return;
+        right_ = std::move(text);
+        redraw();
+    }
+
+protected:
+    void draw() override {
+        fl_color(parent() ? parent()->color() : FL_BACKGROUND_COLOR);
+        fl_rectf(x(), y(), w(), h());
+        const int middle = y() + h() / 2;
+        static constexpr int DOT = 8, RING = 3;
+        if (on_){
+            fl_color(fl_color_average(DENIM, SURFACE, 0.18f));
+            fl_pie(x(), middle - DOT / 2 - RING, DOT + 2 * RING, DOT + 2 * RING, 0, 360);
+        }
+        fl_color(on_ ? DENIM : LINE);
+        fl_pie(x() + RING, middle - DOT / 2, DOT, DOT, 0, 360);
+
+        fl_font(FL_HELVETICA, labelsize());
+        fl_color(DIM);
+        const int text_x = x() + DOT + 2 * RING + 6;
+        fl_draw(left_.c_str(), text_x, y(), w() - (text_x - x()), h(), FL_ALIGN_LEFT | FL_ALIGN_CLIP);
+        fl_draw(right_.c_str(), x(), y(), w(), h(), FL_ALIGN_RIGHT | FL_ALIGN_CLIP);
+    }
+
+private:
+    bool on_ = false;
+    std::string left_, right_;
 };
 
 static Fl_Button* icon_button(int x, const char* svg, const char* tooltip, bool counted = false){
@@ -88,7 +149,7 @@ static Fl_Button* icon_button(int x, const char* svg, const char* tooltip, bool 
     // The button only borrows the image and never deletes it. It's needed
     // for as long as the window exists, so it's simply never freed.
     auto* icon = new Fl_SVG_Image(nullptr, svg);
-    icon->scale(18, 18);
+    icon->scale(16, 16);
     btn->image(icon);
     btn->tooltip(tooltip);
     btn->clear_visible_focus();    // No dotted focus ring after a click
@@ -107,12 +168,26 @@ MainWindow::MainWindow(SettingsStore& settings, HistoryStore& history, ModelDown
     // Centered, a bit above the middle
     const int bar_w = 600;
     const int bar_x = (win.w() - bar_w) / 2, bar_y = win.h() * 2 / 5;
+
+    // Above the bar until the first search: a hello, half in Japanese
+    greeting = new Fl_Box(0, bar_y - GREETING_GAP - GREETING_H, win.w(), GREETING_H, "おかえり. What did you hear?");
+    greeting->labelfont(FL_HELVETICA_BOLD);
+    greeting->labelsize(GREETING_SIZE);
+    greeting->align(FL_ALIGN_CENTER | FL_ALIGN_INSIDE);
+
     search_bar = new SearchBar(bar_x, bar_y, bar_w);
     search_bar->callback(on_search, this);
 
-    // Fills the space under the bar, same width
+    // Under the bar until the first search: the shortcuts, so they're
+    // learnt without opening the settings. Placed by refresh_hints().
+    key_hints = new KeyHints(bar_x, bar_y + search_bar->h() + HINTS_GAP, bar_w, HINTS_H, {});
+
+    // Along the bottom, always
+    status_line = new StatusLine(MARGIN + 4, win.h() - MARGIN - STATUS_H, win.w() - 2 * MARGIN - 8, STATUS_H);
+
+    // Fills the space under the bar, same width, down to the status line
     const int results_y = bar_y + search_bar->h() + MARGIN;
-    results = new SmoothScroll(bar_x, results_y, bar_w, win.h() - results_y - MARGIN);
+    results = new SmoothScroll(bar_x, results_y, bar_w, results_bottom() - results_y);
     // Blends into the window: no border, window's color. Still a flat box,
     // not FL_NO_BOX, since it has to repaint what scrolling uncovers.
     results->box(FL_FLAT_BOX);
@@ -137,13 +212,24 @@ MainWindow::MainWindow(SettingsStore& settings, HistoryStore& history, ModelDown
 
     // Settings button in the top-right corner, History left of it, then
     // the stash
-    const int settings_x = win.w() - MARGIN - 25;
+    // In from the edge as far as the status line
+    const int settings_x = win.w() - MARGIN - 4 - PILL_H;
     icon_button(settings_x, ICON_SETTINGS, "Settings")->callback(on_settings, this);
     icon_button(settings_x - ICON_BTN_GAP - PILL_H, ICON_HISTORY, "History")->callback(on_history, this);
     stash_btn = icon_button(settings_x - 2 * (ICON_BTN_GAP + PILL_H), ICON_STASH, "Stash", true);
     stash_btn->callback(on_stash, this);
     stash_listener = stash.add_listener([this]{ refresh_stash_button(); });
     refresh_stash_button();
+
+    // The shortcuts and whether it's listening follow the settings, and
+    // the dictionary's age its updates
+    settings_listener = settings.add_listener([this]{
+        refresh_hints();
+        refresh_status();
+    });
+    dictionary_listener = dictionary.add_listener([this]{ refresh_status(); });
+    refresh_hints();
+    refresh_status();
 
     // No resizable() on purpose: FLTK then keeps the window at a fixed size.
     win.end();
@@ -153,6 +239,8 @@ MainWindow::MainWindow(SettingsStore& settings, HistoryStore& history, ModelDown
 MainWindow::~MainWindow(){
     Fl::remove_timeout(on_record_tick, this);
     stash.remove_listener(stash_listener);
+    settings.remove_listener(settings_listener);
+    dictionary.remove_listener(dictionary_listener);
     // The members then go in reverse order: transcription_thread is
     // stopped and joined, and recorder stops a recording still running
 }
@@ -299,6 +387,53 @@ void MainWindow::refresh_stash_button(){
     stash_btn->tooltip(stash_tooltip.c_str());
 }
 
+void MainWindow::refresh_hints(){
+    std::vector<std::pair<std::string, std::string>> hints;
+#ifdef _WIN32
+    // On Linux the desktop owns the keys, and the app doesn't know them
+    const Settings& s = settings.get();
+    const auto add = [&](const std::string& shortcut, const char* what){
+        if (!shortcut.empty()) hints.emplace_back(shortcut, what);
+    };
+    // Catching a line needs the buffer
+    if (s.buffer.enabled) add(s.buffer.shortcut, "catch a line");
+    add(s.screen_text.shortcut, "read the screen");
+    if (s.buffer.enabled) add(s.buffer.stash_shortcut, "save it for later");
+#endif
+    key_hints->hints(std::move(hints));
+    // Centered under the bar
+    const int hints_w = std::min(key_hints->natural_w(), win.w() - 2 * MARGIN);
+    key_hints->resize((win.w() - hints_w) / 2, key_hints->y(), hints_w, key_hints->h());
+    win.redraw();
+}
+
+void MainWindow::refresh_status(){
+    const BufferSettings& buffer = settings.get().buffer;
+    if (capturer.recording())
+        status_line->listening(true, std::format("Listening. The last {} s are kept, in memory only.", buffer.seconds));
+    else if (buffer.enabled)
+        status_line->listening(false, "Not listening: the computer's audio couldn't be recorded.");
+    else
+        status_line->listening(false, "Not listening. Settings > Recording turns it on.");
+
+    using Status = DictionaryUpdater::Status;
+    const DictionaryUpdater::State& state = dictionary.state();
+    const std::optional<DictionaryInfo>& info = dictionary.installed();
+    if (state.status == Status::Downloading || state.status == Status::Converting){
+        status_line->dictionary("Updating the dictionary...");
+    } else if (!info){
+        // Before the first look too, which is quick
+        status_line->dictionary("");
+    } else {
+        // Its title without the date, e.g. "Jitendex.org [2026-11-23]"
+        std::string name = info->title;
+        if (const size_t bracket = name.find(" ["); bracket != std::string::npos) name.erase(bracket);
+        const int age = dictionary_age_days(*info);
+        status_line->dictionary(std::format("Dictionary: {}, {}", name,
+                                            age == 0 ? "new today" : age == 1 ? "1 day old" : std::format("{} days old", age)));
+    }
+}
+
 void MainWindow::show(int argc, char** argv){
     win.show(argc, argv);
     clipboard_init();    // Needs the display, which show() opens
@@ -428,14 +563,24 @@ void MainWindow::move_bar_to_top(){
 
     // Moving a group moves its children (input, buttons) along with it
     search_bar->position(search_bar->x(), top);
+    // What was around it in the middle goes: the results take the room
+    greeting->hide();
+    key_hints->hide();
     place_results();
     results->show();
     win.redraw();
 }
 
+int MainWindow::results_bottom() const {
+    return status_line->y() - MARGIN;
+}
+
 void MainWindow::place_results(){
     const int results_y = search_bar->y() + search_bar->h() + MARGIN;
-    results->resize(results->x(), results_y, results->w(), win.h() - results_y - MARGIN);
+    results->resize(results->x(), results_y, results->w(), results_bottom() - results_y);
+    // Still under the bar, before the first search
+    key_hints->position(key_hints->x(), search_bar->y() + search_bar->h() + HINTS_GAP);
+    win.redraw();
 }
 
 void MainWindow::show_result(const SearchResult& result){

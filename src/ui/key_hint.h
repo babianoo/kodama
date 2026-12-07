@@ -38,9 +38,13 @@ public:
     // Each hint is a key and what it does
     KeyHints(int x, int y, int w, int h, std::vector<std::pair<std::string, std::string>> hints);
 
+    void hints(std::vector<std::pair<std::string, std::string>> new_hints);
+    // How wide they all are, side by side, e.g. to center them
+    int natural_w() const;
+
 protected:
     void draw() override;
 
 private:
-    std::vector<std::pair<std::string, std::string>> hints;
+    std::vector<std::pair<std::string, std::string>> hints_;
 };

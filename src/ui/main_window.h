@@ -20,6 +20,7 @@
 class Capturer;
 class HistoryStore;
 class HistoryWindow;
+class KeyHints;
 class ModelDownloader;
 class Recorder;
 class SearchBar;
@@ -30,7 +31,9 @@ class SharedTranscriber;
 class SmoothScroll;
 class StashStore;
 class StashWindow;
+class StatusLine;
 class WrappedText;
+class Fl_Box;
 class Fl_Button;
 class Fl_Widget;
 struct TextSpan;
@@ -79,6 +82,12 @@ private:
     // Created with new in the constructor and added to win, which
     // deletes them when it dies. MainWindow only keeps a handle to them.
     SearchBar* search_bar = nullptr;
+    // Above and under the search bar while it's in the middle, before the
+    // first search: a hello, and the shortcuts as keys
+    Fl_Box* greeting = nullptr;
+    KeyHints* key_hints = nullptr;
+    // Along the bottom: whether it's listening, and the dictionary's age
+    StatusLine* status_line = nullptr;
     // Placeholder until the results UI is designed: one block of text in
     // a scroll. results_text is results' only child.
     SmoothScroll* results = nullptr;
@@ -103,6 +112,9 @@ private:
     StashStore& stash;
     // From stash.add_listener
     int stash_listener = -1;
+    // From settings.add_listener and dictionary.add_listener
+    int settings_listener = -1;
+    int dictionary_listener = -1;
     // Its child of win, and its tooltip, which it only borrows
     Fl_Button* stash_btn = nullptr;
     std::string stash_tooltip;
@@ -165,7 +177,13 @@ private:
     StashWindow& stash_window();
     // Shows how many lines are stashed on the stash button
     void refresh_stash_button();
+    // Shows the shortcuts the settings have under the search bar
+    void refresh_hints();
+    // Shows whether it's listening, and the dictionary's age
+    void refresh_status();
     void move_bar_to_top();
+    // Where the results end: above the status line
+    int results_bottom() const;
     // Fills the space under the search bar, which grows with long text
     void place_results();
     // Replaces what the results area shows, scrolled back to the top.
