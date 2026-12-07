@@ -8,6 +8,9 @@
 
 // Width of the bar along the selected one's right edge
 static constexpr int BAR_W = 3;
+// How much cognac is in the selected one's tint. A little more than the
+// dictionary's 0.08, which is on white: the sidebar is darker.
+static constexpr float SELECTED_TINT = 0.12f;
 
 CategoryButton::CategoryButton(int x, int y, int w, int h, const char* label, int indent)
     : Fl_Button(x, y, w, h, label), indent(indent){
@@ -16,8 +19,10 @@ CategoryButton::CategoryButton(int x, int y, int w, int h, const char* label, in
 }
 
 void CategoryButton::draw(){
-    // The sidebar's color, so it looks like part of it
-    draw_box(FL_FLAT_BOX, parent()->color());
+    // The sidebar's color, so it looks like part of it. The selected one is
+    // tinted cognac, like the picked entry in the dictionary's results.
+    const Fl_Color sidebar = parent()->color();
+    draw_box(FL_FLAT_BOX, value() ? fl_color_average(COGNAC, sidebar, SELECTED_TINT) : sidebar);
     fl_font(value() ? FL_HELVETICA_BOLD : FL_HELVETICA, labelsize());
     fl_color(value() ? FL_FOREGROUND_COLOR : DIM);
     fl_draw(label(), x() + indent, y(), w() - indent, h(), FL_ALIGN_LEFT);

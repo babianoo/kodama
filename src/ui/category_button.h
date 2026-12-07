@@ -4,7 +4,7 @@
 #include <FL/Fl_Button.H>
 
 // An entry in a window's sidebar: plain text, no button look. The selected
-// one is bold, with an accent bar along its right edge.
+// one is bold, on a cognac tint, with an accent bar along its right edge.
 //
 // A radio button, so selecting one deselects the others in its group. Its
 // callback only runs when the selection changes: clicking the one that's
