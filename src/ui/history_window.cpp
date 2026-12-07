@@ -28,7 +28,7 @@
 static constexpr int MARGIN = 10;
 static constexpr int SIDEBAR_W = 170;
 static constexpr int CATEGORY_H = 32;
-// Left of the sidebar's text, and the ranges indented under "History"
+// Left of the sidebar's text, and the ranges indented under "All Months"
 static constexpr int ALL_INDENT = 20, RANGE_INDENT = 36;
 // The filter box is no wider than this, on the left over the table
 static constexpr int FILTER_W = 420;
@@ -76,7 +76,7 @@ HistoryWindow::HistoryWindow(HistoryStore& history, std::function<void(const std
     sidebar = new Fl_Group(0, 0, SIDEBAR_W, win.h());
     sidebar->box(FL_FLAT_BOX);
     sidebar->color(sidebar_color());
-    all_btn = new CategoryButton(0, 0, SIDEBAR_W, CATEGORY_H, "History", ALL_INDENT);
+    all_btn = new CategoryButton(0, 0, SIDEBAR_W, CATEGORY_H, "All Months", ALL_INDENT);
     all_btn->callback(on_range, this);
     for (CategoryButton*& btn : range_btns){
         btn = new CategoryButton(0, 0, SIDEBAR_W, CATEGORY_H, nullptr, RANGE_INDENT);
@@ -138,8 +138,8 @@ void HistoryWindow::layout(){
     const int width = win.w() - left - MARGIN;
 
     // The filter box on the left, the APIs dropdown on the right, and
-    // at least a margin between them. Centered on the sidebar's "History"
-    // row, which refresh_sidebar() puts 2 * MARGIN down.
+    // at least a margin between them. Centered on the sidebar's "All
+    // Months" row, which refresh_sidebar() puts 2 * MARGIN down.
     const int top = 2 * MARGIN + (CATEGORY_H - PILL_H) / 2;
     api_choice->resize(left + width - API_W, top, API_W, PILL_H);
     const int filter_w = std::min(FILTER_W, width - API_W - MARGIN);
