@@ -12,6 +12,7 @@
 #include <FL/fl_utf8.h>
 
 #include "ui/clipboard.h"
+#include "ui/theme.h"
 
 // Space between the text and the widget's edges
 static constexpr int PAD = 6;
@@ -366,12 +367,10 @@ void WrappedText::draw_line(const Line& line, int x, int baseline, bool on_selec
             const int left = static_cast<int>(piece_x + (piece_w - d) / 2 + 0.5);
             const int top = baseline - line.baseline + (line.h - d) / 2;
             const auto shade = [this](Fl_Color color){ return active_r() ? color : fl_inactive(color); };
-            fl_color(shade(runs[r].link == pressed_link ? LINK_PRESSED : FL_WHITE));
-            fl_pie(left, top, d, d, 0, 360);
+            fill_pill(left, top, d, d, shade(runs[r].link == pressed_link ? LINK_PRESSED : FL_WHITE));
             if (background){
                 const int dot = d / 2;
-                fl_color(shade(*background));
-                fl_pie(left + (d - dot) / 2, top + (d - dot) / 2, dot, dot, 0, 360);
+                fill_pill(left + (d - dot) / 2, top + (d - dot) / 2, dot, dot, shade(*background));
             }
             fl_color(shade(runs[r].style.color));
             fl_arc(left, top, d, d, 0, 360);

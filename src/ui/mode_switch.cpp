@@ -63,8 +63,7 @@ void ModeSwitch::draw(){
         fl_color(color);
         fl_draw(names[index].c_str(), text_x, y(), text_w + 1, h(), FL_ALIGN_LEFT);
         if (dots[index]){
-            fl_color(is_chosen ? FL_WHITE : COGNAC);
-            fl_pie(text_x + text_w + DOT_GAP, y() + (h() - DOT_D) / 2, DOT_D, DOT_D, 0, 360);
+            fill_pill(text_x + text_w + DOT_GAP, y() + (h() - DOT_D) / 2, DOT_D, DOT_D, is_chosen ? FL_WHITE : COGNAC);
         }
     }
 }

@@ -1,13 +1,18 @@
 #include "ui/theme.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <filesystem>
 #include <iostream>
+#include <map>
+#include <memory>
 #include <string>
+#include <tuple>
 
 // FLTK
 #include <FL/Fl.H>
 #include <FL/Fl_Button.H>
+#include <FL/Fl_SVG_Image.H>
 #include <FL/fl_config.h>
 #include <FL/fl_draw.H>
 #include <FL/Fl_Tooltip.H>
@@ -174,6 +179,27 @@ void main_button(Fl_Button* button){
     button->color(DENIM);
     button->selection_color(fl_color_average(DENIM, FL_BLACK, 0.8f));
     button->labelcolor(FL_WHITE);
+}
+
+void fill_pill(int x, int y, int w, int h, Fl_Color color){
+    if (w <= 0 || h <= 0) return;
+    // FLTK's own fills aren't anti-aliased on Windows, but its SVG images
+    // are, so the pill is an SVG. One per size and color, made on first use
+    // and kept: there are only a handful.
+    static std::map<std::tuple<int, int, Fl_Color>, std::unique_ptr<Fl_SVG_Image>> pills;
+    auto& pill = pills[{w, h, color}];
+    if (!pill){
+        unsigned char r, g, b;
+        Fl::get_color(color, r, g, b);
+        char svg[256];
+        std::snprintf(svg, sizeof svg,
+            "<svg xmlns='http://www.w3.org/2000/svg' width='%d' height='%d' viewBox='0 0 %d %d'>"
+            "<rect width='%d' height='%d' rx='%g' fill='#%02x%02x%02x'/></svg>",
+            w, h, w, h, w, h, std::min(w, h) / 2.0, r, g, b);
+        pill = std::make_unique<Fl_SVG_Image>(nullptr, svg);
+        pill->scale(w, h);
+    }
+    pill->draw(x, y);
 }
 
 Fl_Color sidebar_color(){

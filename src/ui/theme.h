@@ -46,6 +46,11 @@ class Fl_Button;
 // Add to Anki
 void main_button(Fl_Button* button);
 
+// Fills a pill in color: a circle when w == h, a rounded bar when it's
+// wider. Smooth-edged, unlike fl_pie() and fl_rounded_rectf(), which on
+// Windows draw with stair-stepped edges that look cut off at this size.
+void fill_pill(int x, int y, int w, int h, Fl_Color color);
+
 // A window's sidebar: a bit darker than the window, so it stands apart
 // from what's beside it. A function, not a constant: the background color
 // can still change (e.g. with -bg) before the first window is created.

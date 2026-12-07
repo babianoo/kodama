@@ -62,10 +62,10 @@ static std::string short_time(std::int64_t time, const std::tm& now){
     return format_time(t, "%Y-%m-%d");
 }
 
-// A rounded square in the API's color, with its first letter
+// A circle in the API's color, with its first letter
 static void draw_badge(Api api, int x, int y){
     const auto i = static_cast<size_t>(api);
-    fl_draw_box(FL_RFLAT_BOX, x, y, BADGE, BADGE, BADGE_COLORS[i]);
+    fill_pill(x, y, BADGE, BADGE, BADGE_COLORS[i]);
     fl_font(FL_HELVETICA_BOLD, 11);
     fl_color(FL_WHITE);
     fl_draw(BADGE_LETTERS[i], x, y, BADGE, BADGE, FL_ALIGN_CENTER);

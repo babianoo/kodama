@@ -82,8 +82,7 @@ protected:
         const int badge_h = 16, overhang = 5;
         const int badge_w = std::max(badge_h, static_cast<int>(fl_width(text.c_str())) + 8);
         const int bx = x() + w() - badge_w + overhang, by = y() - overhang;
-        fl_color(COGNAC);
-        fl_rounded_rectf(bx, by, badge_w, badge_h, badge_h / 2);
+        fill_pill(bx, by, badge_w, badge_h, COGNAC);
         fl_color(FL_WHITE);
         fl_draw(text.c_str(), bx, by, badge_w, badge_h, FL_ALIGN_CENTER);
     }
@@ -120,12 +119,9 @@ protected:
         fl_rectf(x(), y(), w(), h());
         const int middle = y() + h() / 2;
         static constexpr int DOT = 8, RING = 3;
-        if (on_){
-            fl_color(fl_color_average(DENIM, SURFACE, 0.18f));
-            fl_pie(x(), middle - DOT / 2 - RING, DOT + 2 * RING, DOT + 2 * RING, 0, 360);
-        }
-        fl_color(on_ ? DENIM : LINE);
-        fl_pie(x() + RING, middle - DOT / 2, DOT, DOT, 0, 360);
+        if (on_)
+            fill_pill(x(), middle - DOT / 2 - RING, DOT + 2 * RING, DOT + 2 * RING, fl_color_average(DENIM, SURFACE, 0.18f));
+        fill_pill(x() + RING, middle - DOT / 2, DOT, DOT, on_ ? DENIM : LINE);
 
         fl_font(FL_HELVETICA, labelsize());
         fl_color(DIM);
