@@ -52,8 +52,6 @@ void FramedWindow::show(){
 static constexpr int BUTTON_W = 36;
 // The glyphs on them
 static constexpr int GLYPH = 10;
-// Where the title starts
-static constexpr int TITLE_X = 12;
 static constexpr int TITLE_SIZE = 14;
 
 // The window properties, on its HWND, that hold its FramedWindow and the
@@ -115,8 +113,11 @@ protected:
         if (const char* title = window()->label()){
             fl_font(FL_HELVETICA_BOLD, TITLE_SIZE);
             fl_color(active ? INK : DIM);
-            const int title_w = buttons_x() - TITLE_X - x() - 8;
-            fl_draw(title, x() + TITLE_X, y(), title_w, h(), FL_ALIGN_LEFT | FL_ALIGN_CLIP);
+            // In the middle of the window, and kept as far from the left
+            // edge as the buttons take on the right, so a long title stays
+            // centered and clear of them
+            const int side = x() + w() - buttons_x();
+            fl_draw(title, x() + side, y(), w() - 2 * side, h(), FL_ALIGN_CENTER | FL_ALIGN_CLIP);
         }
 
         draw_button(Part::Minimize, Glyph::Minimize, active, bg);
