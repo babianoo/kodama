@@ -47,13 +47,14 @@ void FramedWindow::show(){
 
 #include "ui/theme.h"
 
-// Each button's width: the system's own caption buttons are as wide
-static constexpr int BUTTON_W = 46;
+// Each button's width: narrower than the system's 46, so the two glyphs
+// sit closer together
+static constexpr int BUTTON_W = 36;
 // The glyphs on them
 static constexpr int GLYPH = 10;
 // Where the title starts
 static constexpr int TITLE_X = 12;
-static constexpr int TITLE_SIZE = 13;
+static constexpr int TITLE_SIZE = 14;
 
 // The window properties, on its HWND, that hold its FramedWindow and the
 // window procedure FLTK gave it
@@ -112,7 +113,7 @@ protected:
 
         const bool active = static_cast<const FramedWindow*>(window())->is_active();
         if (const char* title = window()->label()){
-            fl_font(FL_HELVETICA, TITLE_SIZE);
+            fl_font(FL_HELVETICA_BOLD, TITLE_SIZE);
             fl_color(active ? INK : DIM);
             const int title_w = buttons_x() - TITLE_X - x() - 8;
             fl_draw(title, x() + TITLE_X, y(), title_w, h(), FL_ALIGN_LEFT | FL_ALIGN_CLIP);
