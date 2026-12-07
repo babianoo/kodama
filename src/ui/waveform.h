@@ -12,9 +12,10 @@
 // Draws audio as a waveform, with a selection on it and a time axis under
 // it in seconds, ending at "now" on the right.
 //
-// For each pixel column it draws a vertical line from the lowest sample
-// in that slice of the audio to the highest. Those are worked out when the
-// audio or the width changes, not on every redraw.
+// It's drawn as thin bars, centred, each as tall as the loudest sample in
+// its slice of the audio, like the card window's clip (ClipWave). The
+// lowest and highest sample under each pixel column are worked out when
+// the audio or the width changes, not on every redraw.
 //
 // Dragging on it makes a new selection. Dragging near an edge of the
 // selection moves that edge instead. A playhead can be shown on it, e.g.

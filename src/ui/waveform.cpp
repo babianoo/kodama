@@ -22,6 +22,12 @@ static constexpr double MIN_SELECTION = 0.05;
 // Quieter audio than this is drawn at this size, so silence with a little
 // noise doesn't fill the height
 static constexpr float MIN_PEAK = 0.05f;
+// The bars the audio is drawn as: their width, and from one bar's left
+// edge to the next one's. The card window's clip has wider ones
+// (clip_wave.cpp); these are thinner, to show more.
+static constexpr size_t BAR_W = 2, BAR_PITCH = 3;
+// Silence's bar
+static constexpr int MIN_BAR_H = 2;
 // Fewest pixels between the time axis's labels
 static constexpr int MIN_TICK_GAP = 60;
 
@@ -178,19 +184,22 @@ void Waveform::draw(){
         fl_rectf(begin_x, y(), end_x - begin_x, wh);
     }
 
-    // The center line, so silence still shows as something
-    fl_color(fl_color_average(WASHED_DENIM, color(), 0.5f));
-    fl_xyline(x(), mid, x() + w() - 1);
-
-    // Washed denim, and the selected line in denim
+    // Bars as loud as each bit of it, like the card window's clip
+    // (ClipWave) but thinner, for more detail: washed denim, and the
+    // selected line in denim. Silence is a short bar, so it still shows.
     const Fl_Color unselected = fl_color_average(WASHED_DENIM, color(), 0.6f);
-    for (size_t c = 0; c < columns.size(); ++c){
-        const int cx = x() + static_cast<int>(c);
-        const bool in = selected && cx >= begin_x && cx < end_x;
+    for (size_t first = 0; first < columns.size(); first += BAR_PITCH){
+        // Loud as the loudest column it stands for, the gap's included
+        float loudest = 0;
+        for (size_t c = first; c < std::min(first + BAR_PITCH, columns.size()); ++c)
+            loudest = std::max({loudest, std::fabs(columns[c].first), std::fabs(columns[c].second)});
+        const size_t last = std::min(first + BAR_W, columns.size());
+        const int bx = x() + static_cast<int>(first);
+        const int bar_h = std::max(MIN_BAR_H, static_cast<int>(std::lround(loudest * 2 * half)));
+        const int bar_mid = bx + static_cast<int>(last - first) / 2;
+        const bool in = selected && bar_mid >= begin_x && bar_mid < end_x;
         fl_color(in ? DENIM : unselected);
-        const auto [lo, hi] = columns[c];
-        // Higher samples are drawn higher up, so hi gives the top
-        fl_yxline(cx, mid - static_cast<int>(hi * half), mid - static_cast<int>(lo * half));
+        fl_rectf(bx, mid - bar_h / 2, static_cast<int>(last - first), bar_h);
     }
 
     // The selection's edges, dashed in gold like jeans' stitching
