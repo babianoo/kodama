@@ -11,6 +11,7 @@
 
 // Only pointers and references to these are stored here, so the full
 // headers are included in card_window.cpp instead.
+class Backdrop;
 class ClipPlayer;
 class ClipWave;
 class ClipboardInput;
@@ -97,6 +98,9 @@ private:
 
     // Created with new in the constructor and added to win, which deletes
     // them when it dies
+    // Behind the rest: has the keyboard focus when no field has it, and
+    // Space there plays the audio
+    Backdrop* backdrop = nullptr;
     ClipboardInput* word_input = nullptr;
     ClipboardInput* reading_input = nullptr;
     ClipboardInput* meaning_input = nullptr;

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <exception>
 #include <format>
+#include <functional>
 #include <initializer_list>
 #include <utility>
 
@@ -99,6 +100,42 @@ static std::string duplicate_question(const AnkiNote& note, const AnkiSettings& 
                        ADD_TOO);
 }
 
+// Behind all the rest, the size of the window, drawing nothing: it has the
+// keyboard focus when no field has it, as when the window opens, and Space
+// then plays the audio. In a field Space types a space, since the field
+// takes the key first. A click on nothing else takes the focus out of a
+// field, so Space plays again.
+class Backdrop : public Fl_Widget {
+public:
+    Backdrop(int x, int y, int w, int h, std::function<void()> space)
+        : Fl_Widget(x, y, w, h), space(std::move(space)){}
+
+    void draw() override {}
+
+    int handle(int event) override {
+        switch (event){
+        case FL_FOCUS:
+        case FL_UNFOCUS:
+            return 1;
+        case FL_PUSH:
+            take_focus();
+            return 1;
+        case FL_KEYBOARD:
+            if (Fl::event_key() == ' ' && !Fl::event_state(FL_SHIFT | FL_CTRL | FL_ALT | FL_META)){
+                space();
+                return 1;
+            }
+            // Tab to the fields, Escape and the shortcuts go to the window
+            return 0;
+        default:
+            return 0;
+        }
+    }
+
+private:
+    std::function<void()> space;
+};
+
 // A label on the left, in grey, at the field's first line
 static void label(int y, int h, const char* text){
     Fl_Box* box = new Fl_Box(MARGIN, y, LABEL_W, h, text);
@@ -112,6 +149,10 @@ CardWindow::CardWindow(SettingsStore& settings) : settings(settings){
     const int field_x = MARGIN + LABEL_W, field_w = win.w() - field_x - MARGIN;
     const int field_right = field_x + field_w;
     int y = MARGIN;
+
+    // First, so it's behind the rest and only gets the clicks they don't
+    // take. Its height is set once the rest is placed.
+    backdrop = new Backdrop(0, 0, win.w(), win.h(), [this]{ on_play(play_btn, this); });
 
     const auto add_field = [&](const char* name, int lines){
         label(y, PILL_H, name);
@@ -149,7 +190,7 @@ CardWindow::CardWindow(SettingsStore& settings) : settings(settings){
     play_btn->labelcolor(DENIM);
     play_btn->labelsize(12);
     play_btn->clear_visible_focus();
-    play_btn->tooltip("Hear the audio the card gets");
+    play_btn->tooltip("Hear the audio the card gets (Space)");
     play_btn->callback(on_play, this);
     const int check_x = field_right - CHECK_W, length_x = check_x - LENGTH_W;
     const int wave_x = field_x + PLAY_W + ROW_GAP + 4;
@@ -167,6 +208,8 @@ CardWindow::CardWindow(SettingsStore& settings) : settings(settings){
 
     label(y, PILL_H, "Picture");
     crop_view = new CropView(field_x, y, field_w, CROP_H);
+    // Out of a field once the crop is moved, like a click on nothing
+    crop_view->on_change([this]{ backdrop->take_focus(); });
     y += CROP_H + ROW_GAP;
 
     // Hidden until there's more than one to pick from. What's under it is
@@ -177,6 +220,7 @@ CardWindow::CardWindow(SettingsStore& settings) : settings(settings){
         // The next one is cropped the same
         save_crop();
         show_frame(index);
+        backdrop->take_focus();
     });
     frame_strip->hide();
     y += MARGIN - ROW_GAP;
@@ -207,6 +251,7 @@ CardWindow::CardWindow(SettingsStore& settings) : settings(settings){
     add_btn->shortcut(FL_CTRL | FL_Enter);
     add_btn->callback(on_add, this);
     y += FOOTER_H;
+    backdrop->size(win.w(), y);
 
     // No resizable() on purpose: FLTK then keeps the window at a fixed
     // size, which also makes tiling window managers float it
@@ -261,7 +306,8 @@ void CardWindow::open(CardDraft new_draft, std::function<void(const AddedCard&)>
     // a window that's shown anew comes up in front, with the focus
     if (win.shown()) win.hide();
     win.show();
-    word_input->take_focus();
+    // Not a field, so Space plays the audio
+    backdrop->take_focus();
 }
 
 void CardWindow::refresh_destination(){
@@ -313,6 +359,7 @@ void CardWindow::show_strip(bool show){
     const int new_h = win.h() + dy;
     win.size_range(win.w(), new_h, win.w(), new_h);
     win.size(win.w(), new_h);
+    backdrop->size(backdrop->w(), backdrop->h() + dy);
     win.redraw();
 }
 
@@ -413,6 +460,8 @@ void CardWindow::on_close(Fl_Widget*, void* data){
 
 void CardWindow::on_play(Fl_Widget*, void* data){
     CardWindow* self = static_cast<CardWindow*>(data);
+    // Out of a field, so Space plays it again
+    self->backdrop->take_focus();
     if (self->player && self->player->playing()){
         self->stop_playing();
         return;
@@ -444,7 +493,7 @@ void CardWindow::stop_playing(){
     Fl::remove_timeout(on_play_tick, this);
     if (player) player->stop();
     play_btn->label(PLAY_SYMBOL);
-    play_btn->tooltip("Hear the audio the card gets");
+    play_btn->tooltip("Hear the audio the card gets (Space)");
     clip_wave->played(0);
 }
 
