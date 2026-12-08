@@ -220,7 +220,7 @@ private:
         if (i == selected)
             fl_draw_box(FL_FLAT_BOX, x(), top, w(), ROW_H, PICKED_TINT);
         // A line between rows
-        fl_color(fl_color_average(FL_BLACK, FL_BACKGROUND2_COLOR, 0.1f));
+        fl_color(fl_color_average(FL_FOREGROUND_COLOR, FL_BACKGROUND2_COLOR, 0.1f));
         fl_xyline(x(), top + ROW_H - 1, x() + w() - 1);
 
         // The thumbnail, or a grey box where it would be
@@ -231,7 +231,7 @@ private:
             thumb.fl->draw(thumb_x + (THUMB_W - image_w) / 2, thumb_y, image_w, thumb.image.height);
         } else {
             fl_draw_box(FL_FLAT_BOX, thumb_x, thumb_y, THUMB_W, STASH_THUMBNAIL_HEIGHT,
-                        fl_color_average(FL_BLACK, FL_BACKGROUND2_COLOR, 0.08f));
+                        fl_color_average(FL_FOREGROUND_COLOR, FL_BACKGROUND2_COLOR, 0.08f));
             fl_font(FL_HELVETICA, 12);
             fl_color(DIM);
             fl_draw("No screenshot", thumb_x, thumb_y, THUMB_W, STASH_THUMBNAIL_HEIGHT, FL_ALIGN_CENTER);

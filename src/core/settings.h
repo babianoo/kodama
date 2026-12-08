@@ -16,7 +16,7 @@
 //    "api": {"auto_translate": true, "deepl_key": "...", "last_api": "jisho"},
 //    "buffer": {"seconds": 30, "capture_half": "screen"},
 //    "controller": {"capture": "Back+A"},
-//    "general": {"scroll_speed": 50},
+//    "general": {"scroll_speed": 50, "dark_mode": false},
 //    "history": {"capacity": 100},
 //    "screen_text": {"areas": {"fate.exe": {"x": 0.1, ...}}},
 //    "speech": {"whisper_model": "small", "use_gpu": true}, "version": 2}
@@ -29,6 +29,8 @@ struct GeneralSettings {
     // Pixels a scrolling area moves per notch of the mouse wheel. Between
     // MIN_SCROLL_SPEED and MAX_SCROLL_SPEED.
     int scroll_speed = 50;
+    // Whether the app has the dark theme rather than the light one
+    bool dark_mode = false;
 
     static constexpr int MIN_SCROLL_SPEED = 4;
     static constexpr int MAX_SCROLL_SPEED = 100;

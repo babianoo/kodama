@@ -7,7 +7,6 @@
 #include <FL/Fl.H>
 #include <FL/Fl_Box.H>
 #include <FL/fl_draw.H>
-#include <FL/Fl_SVG_Image.H>
 
 #include "ui/clipboard_input.h"
 #include "ui/icons.h"
@@ -71,10 +70,8 @@ FilterBar::FilterBar(int x, int y, int w, const char* placeholder) : Fl_Group(x,
     color(FL_BACKGROUND2_COLOR);    // Same white as the text box's fill
 
     icon = new Fl_Box(0, 0, ICON_SIZE, ICON_SIZE);
-    // Borrowed by the box, never freed, like the round buttons' icons
-    auto* glass = new Fl_SVG_Image(nullptr, ICON_SEARCH);
-    glass->scale(ICON_SIZE, ICON_SIZE);
-    icon->image(glass);
+    // Borrowed by the box, like the round buttons' icons
+    icon->image(icon_image(ICON_SEARCH, ICON_SIZE));
 
     input = new FilterInput(0, 0, 1, 1, placeholder);
     input->box(FL_FLAT_BOX);

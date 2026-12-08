@@ -1,8 +1,9 @@
 #pragma once
 
 // SVG icons, stored as text so there are no image files to ship or find at
-// runtime. Load one with Fl_SVG_Image(nullptr, ICON_...), then scale() it.
-// All are drawn on a 16x16 grid in denim (theme.h's DENIM).
+// runtime. Load one with icon_image(ICON_..., size) (theme.h), which draws
+// it in the theme's colors. All are drawn on a 16x16 grid in denim
+// (#2E4A6B), which icon_image() replaces.
 
 // Microphone: capsule, holder arc, stand and base
 inline constexpr const char* ICON_MIC =

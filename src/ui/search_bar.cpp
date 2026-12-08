@@ -17,7 +17,6 @@
 #include <FL/fl_draw.H>
 #include <FL/Fl_Menu_Item.H>
 #include <FL/Fl_Multi_Label.H>
-#include <FL/Fl_SVG_Image.H>
 #include <FL/Fl_Text_Buffer.H>
 #include <FL/Fl_Text_Editor.H>
 
@@ -39,27 +38,12 @@ static std::string with_commas(int n){
 
 // The "+" button's fill while recording
 static const Fl_Color RECORDING_RED = fl_rgb_color(220, 53, 53);
-// And while transcribing
-static const Fl_Color TRANSCRIBING_GREY = fl_rgb_color(222, 222, 222);
 
-// The mic icon, 16 pixels: dark grey like the other icons, for the menu,
-// or white for the "+" button on RECORDING_RED. Made once and kept for the
-// whole program; buttons and menus only borrow them.
-static Fl_SVG_Image* mic_icon(bool white){
-    static Fl_SVG_Image* dark = []{
-        auto* icon = new Fl_SVG_Image(nullptr, ICON_MIC);
-        icon->scale(16, 16);
-        return icon;
-    }();
-    static Fl_SVG_Image* light = []{
-        // Static too, in case the image keeps pointing into it
-        static std::string svg = ICON_MIC;
-        for (size_t at; (at = svg.find("#444")) != std::string::npos;) svg.replace(at, 4, "#fff");
-        auto* icon = new Fl_SVG_Image(nullptr, svg.c_str());
-        icon->scale(16, 16);
-        return icon;
-    }();
-    return white ? light : dark;
+// The mic icon, 16 pixels: in the icons' color like the others, for the
+// menu, or white for the "+" button on RECORDING_RED. Kept for the whole
+// program; buttons and menus only borrow them.
+static Fl_Image* mic_icon(bool white){
+    return icon_image(ICON_MIC, 16, white ? FL_WHITE : ICON);
 }
 
 // Space Fl_Text_Display leaves between its edges and the text: 3 pixels
@@ -332,9 +316,7 @@ SearchBar::SearchBar(int x, int y, int w) : Fl_Group(x, y, w, PILL_H){
 
     // 1px line, 85% of the way from the text color to the input's white,
     // so it's barely visible.
-    divider = new Fl_Box(x, y, w, PILL_H);
-    divider->box(FL_FLAT_BOX);
-    divider->color(fl_color_average(FL_BACKGROUND2_COLOR, FL_FOREGROUND_COLOR, 0.85f));
+    divider = new BlendBox(x, y, w, PILL_H, FL_BACKGROUND2_COLOR, FL_FOREGROUND_COLOR, 0.85f);
 
     counter = new Fl_Box(x, y, w, COUNTER_H);
     counter->align(FL_ALIGN_RIGHT | FL_ALIGN_INSIDE);
@@ -389,7 +371,7 @@ void SearchBar::show_record_state(){
         // Greyed out until the text is in, on a light grey circle: a greyed
         // "+" alone looks much like the one at rest
         api_btn->box(FL_OVAL_BOX);
-        api_btn->color(TRANSCRIBING_GREY);
+        api_btn->color(fl_color_average(FL_FOREGROUND_COLOR, FL_BACKGROUND2_COLOR, 0.13f));
         api_btn->deactivate();
         api_btn->tooltip("Transcribing...");
     }

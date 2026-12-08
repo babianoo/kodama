@@ -15,7 +15,6 @@
 #include <FL/Fl_Choice.H>
 #include <FL/Fl_Group.H>
 #include <FL/Fl_Progress.H>
-#include <FL/Fl_SVG_Image.H>
 
 #include "core/anki_connect.h"
 #include "core/controller_combo.h"
@@ -161,9 +160,7 @@ SettingsWindow::SettingsWindow(SettingsStore& settings, HistoryStore& history, M
             // At the bottom, as far from the edge as the first is from the
             // top, with a line over it as wide as the names
             y = win.h() - MARGIN - CATEGORY_H;
-            Fl_Box* divider = new Fl_Box(MARGIN, y - SOURCES_GAP, SIDEBAR_W - 2 * MARGIN, 1);
-            divider->box(FL_FLAT_BOX);
-            divider->color(fl_color_average(FL_FOREGROUND_COLOR, sidebar_color(), 0.2f));
+            new BlendBox(MARGIN, y - SOURCES_GAP, SIDEBAR_W - 2 * MARGIN, 1, FL_FOREGROUND_COLOR, sidebar_color(), 0.2f);
         }
         Fl_Button* category = new CategoryButton(0, y, SIDEBAR_W, CATEGORY_H, CATEGORY_NAMES[i], MARGIN);
         category->callback(on_category, this);
@@ -225,7 +222,7 @@ SettingsWindow::~SettingsWindow(){
 // The DeepL key with an eye button on its right, and whether captures are
 // translated by themselves. Then how many searches to keep, with the
 // button that clears them and how many there are. Then the mouse wheel's
-// scroll speed.
+// scroll speed, and whether the theme is dark.
 void SettingsWindow::add_general_settings(int x, int w){
     const int left = x + MARGIN, right = x + w - MARGIN;
     const int box_x = left + LABEL_W;
@@ -284,6 +281,21 @@ void SettingsWindow::add_general_settings(int x, int w){
     set_tip({speed_label, scroll_speed_input},
             std::format("Pixels per mouse wheel notch, from {} to {}.",
                         GeneralSettings::MIN_SCROLL_SPEED, GeneralSettings::MAX_SCROLL_SPEED));
+    y += ROW_H + GROUP_GAP;
+
+    Fl_Box* look_label = row_label(left, y, "Appearance");
+    dark_mode_check = new Fl_Check_Button(box_x, y, right - box_x, PILL_H, "Dark mode");
+    dark_mode_check->value(settings.get().general.dark_mode);
+    dark_mode_check->clear_visible_focus();
+    dark_mode_check->callback(on_dark_mode, this);
+    set_tip({look_label, dark_mode_check}, "Dark windows with light text, e.g. for playing at night.");
+}
+
+void SettingsWindow::on_dark_mode(Fl_Widget*, void* data){
+    SettingsWindow* self = static_cast<SettingsWindow*>(data);
+    const bool on = self->dark_mode_check->value();
+    // The listener main() adds switches the theme, in every window
+    self->settings.update([on](Settings& s){ s.general.dark_mode = on; });
 }
 
 void SettingsWindow::on_scroll_speed(Fl_Widget*, void* data){
@@ -486,18 +498,9 @@ void SettingsWindow::on_key_visibility(Fl_Widget*, void* data){
 }
 
 void SettingsWindow::set_key_hidden(bool hidden){
-    // Made once and kept for the whole program; the button only borrows
-    // them.
-    static Fl_SVG_Image* show_icon = []{
-        auto* icon = new Fl_SVG_Image(nullptr, ICON_SHOW);
-        icon->scale(18, 18);
-        return icon;
-    }();
-    static Fl_SVG_Image* hide_icon = []{
-        auto* icon = new Fl_SVG_Image(nullptr, ICON_HIDE);
-        icon->scale(18, 18);
-        return icon;
-    }();
+    // Kept for the whole program; the button only borrows them
+    Fl_Image* show_icon = icon_image(ICON_SHOW, 18);
+    Fl_Image* hide_icon = icon_image(ICON_HIDE, 18);
 
     key_input->type(hidden ? FL_SECRET_INPUT : FL_NORMAL_INPUT);
     key_input->redraw();

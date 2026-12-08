@@ -249,7 +249,7 @@ private:
         if (i == selected)
             fl_draw_box(FL_FLAT_BOX, x(), top, w(), ROW_H, PICKED_TINT);
         else if (i == hovered)
-            fl_draw_box(FL_FLAT_BOX, x(), top, w(), ROW_H, fl_color_average(FL_BLACK, FL_BACKGROUND2_COLOR, 0.06f));
+            fl_draw_box(FL_FLAT_BOX, x(), top, w(), ROW_H, fl_color_average(FL_FOREGROUND_COLOR, FL_BACKGROUND2_COLOR, 0.06f));
 
         const Columns col = text_columns();
         draw_badge(entry.api, col.search + PAD, top + (ROW_H - BADGE) / 2);
@@ -365,7 +365,7 @@ void HistoryTable::draw(){
     const int width = w() - Fl::box_dw(box());
     fl_draw_box(FL_FLAT_BOX, left, top, width, HEADER_H,
                 fl_color_average(FL_BACKGROUND_COLOR, FL_BACKGROUND2_COLOR, 0.5f));
-    fl_color(fl_color_average(FL_BLACK, FL_BACKGROUND2_COLOR, 0.15f));
+    fl_color(fl_color_average(FL_FOREGROUND_COLOR, FL_BACKGROUND2_COLOR, 0.15f));
     fl_xyline(left, top + HEADER_H - 1, left + width - 1);
 
     // Lined up with the rows' text

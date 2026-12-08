@@ -67,10 +67,16 @@ int main(int argc, char** argv){
     // That's once Fl::run() returns, and it then saves a change still
     // waiting to be saved.
     SettingsStore settings(config_dir() / "settings.json");
-    // Every scrolling area's wheel speed, now and after each change. The
-    // listener only calls into settings, so it never has to be removed.
-    SmoothScroll::set_wheel_step(settings.get().general.scroll_speed);
-    settings.add_listener([&settings]{ SmoothScroll::set_wheel_step(settings.get().general.scroll_speed); });
+    // Every scrolling area's wheel speed and the theme, now and after each
+    // change: before any window is made, so none is drawn in the wrong
+    // one. The listener only calls into settings, so it never has to be
+    // removed.
+    auto apply_general = [&settings]{
+        SmoothScroll::set_wheel_step(settings.get().general.scroll_speed);
+        set_dark_theme(settings.get().general.dark_mode);
+    };
+    apply_general();
+    settings.add_listener(apply_general);
     // The same goes for it. Owned here rather than by a window, so a
     // download keeps going while the settings window is closed. Quitting
     // cancels the downloads still running.

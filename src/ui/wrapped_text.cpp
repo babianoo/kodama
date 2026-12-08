@@ -372,9 +372,9 @@ void WrappedText::draw_line(const Line& line, int x, int baseline, bool on_selec
             const int left = static_cast<int>(piece_x + (piece_w - d) / 2 + 0.5);
             const int top = baseline - line.baseline + (line.h - d) / 2;
             const auto shade = [this](Fl_Color color){ return active_r() ? color : fl_inactive(color); };
-            draw_radio_circle(left, top, d, shade(runs[r].link == pressed_link ? RADIO_PRESSED : FL_WHITE),
+            draw_radio_circle(left, top, d, shade(runs[r].link == pressed_link ? radio_pressed_color() : SURFACE),
                               shade(runs[r].style.color), background.has_value(),
-                              shade(background.value_or(FL_WHITE)));
+                              shade(background.value_or(SURFACE)));
 
             piece_x += piece_w;
             from = piece_end;

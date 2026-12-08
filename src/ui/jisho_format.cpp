@@ -10,7 +10,7 @@
 static const TextStyle WORD{FL_HELVETICA_BOLD, 24};
 static const TextStyle READING{FL_HELVETICA, 16, DIM};
 // A small denim tag on a light denim tint
-static const TextStyle COMMON{FL_HELVETICA_BOLD, 11, DENIM, fl_rgb_color(220, 228, 238)};
+static const TextStyle COMMON{FL_HELVETICA_BOLD, 11, DENIM, DENIM_TINT};
 static const TextStyle NUMBER{FL_HELVETICA, 14, DIM};
 static const TextStyle DEFINITION{};
 static const TextStyle PART_OF_SPEECH{FL_HELVETICA_ITALIC, 12, DIM};

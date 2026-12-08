@@ -185,9 +185,7 @@ CardWindow::CardWindow(SettingsStore& settings) : settings(settings){
     auto* footer = new Fl_Box(0, y, win.w(), FOOTER_H);
     footer->box(FL_FLAT_BOX);
     footer->color(SURFACE);
-    auto* footer_edge = new Fl_Box(0, y, win.w(), 1);
-    footer_edge->box(FL_FLAT_BOX);
-    footer_edge->color(fl_color_average(LINE, SURFACE, 0.5f));
+    new BlendBox(0, y, win.w(), 1, LINE, SURFACE, 0.5f);
 
     const int buttons_y = y + (FOOTER_H - BTN_H) / 2;
     const int add_x = win.w() - MARGIN - ADD_W, cancel_x = add_x - ROW_GAP - BTN_W;

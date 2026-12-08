@@ -21,7 +21,7 @@ void RadioButton::draw(){
     const auto shade = [this](Fl_Color color){ return active_r() ? color : fl_inactive(color); };
     const bool picked = value();
     const int left = x() + CIRCLE_PAD, top = y() + (h() - CIRCLE_D) / 2;
-    draw_radio_circle(left, top, CIRCLE_D, shade(Fl::pushed() == this ? RADIO_PRESSED : FL_WHITE),
+    draw_radio_circle(left, top, CIRCLE_D, shade(Fl::pushed() == this ? radio_pressed_color() : SURFACE),
                       shade(picked ? COGNAC : DIM), picked, shade(COGNAC));
 
     const int label_x = CIRCLE_PAD + CIRCLE_D + LABEL_GAP;

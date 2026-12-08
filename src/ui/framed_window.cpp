@@ -82,13 +82,14 @@ enum class Part { None, Minimize, Close };
 enum class Glyph { Minimize, Close };
 
 // glyph in color, made the first time it's asked for and kept for the
-// program's life: there are only a few
+// program's life: there are only a few. By the color's RGB, as a palette
+// slot's changes with the theme.
 Fl_SVG_Image* glyph_image(Glyph glyph, Fl_Color color){
+    unsigned char r, g, b;
+    Fl::get_color(color, r, g, b);
     static std::map<std::pair<Glyph, Fl_Color>, std::unique_ptr<Fl_SVG_Image>> made;
-    std::unique_ptr<Fl_SVG_Image>& image = made[{glyph, color}];
+    std::unique_ptr<Fl_SVG_Image>& image = made[{glyph, fl_rgb_color(r, g, b)}];
     if (!image){
-        unsigned char r, g, b;
-        Fl::get_color(color, r, g, b);
         // Half-pixel coordinates, so a 1-pixel line covers whole pixels
         const char* path = glyph == Glyph::Minimize ? "M0.5 5.5H9.5" : "M0.5 0.5L9.5 9.5M9.5 0.5L0.5 9.5";
         const std::string svg = std::format(

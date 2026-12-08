@@ -18,7 +18,6 @@
 #include <FL/Fl_Box.H>
 #include <FL/Fl_Button.H>
 #include <FL/fl_draw.H>
-#include <FL/Fl_SVG_Image.H>
 
 #include "core/deepl.h"
 #include "core/dictionary_files.h"
@@ -164,11 +163,9 @@ static Fl_Button* icon_button(int x, const char* svg, const char* tooltip, bool 
     // (FL_ROUNDED_BOX's pressed look is a square, whose corners stay
     // behind on release.)
     btn->box(FL_ROUND_UP_BOX);
-    // The button only borrows the image and never deletes it. It's needed
-    // for as long as the window exists, so it's simply never freed.
-    auto* icon = new Fl_SVG_Image(nullptr, svg);
-    icon->scale(16, 16);
-    btn->image(icon);
+    // The button only borrows the image, which is kept for the whole
+    // program
+    btn->image(icon_image(svg, 16));
     btn->tooltip(tooltip);
     btn->clear_visible_focus();    // No dotted focus ring after a click
     return btn;

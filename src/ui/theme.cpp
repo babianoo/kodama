@@ -2,17 +2,20 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <iostream>
 #include <map>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <tuple>
 
 // FLTK
 #include <FL/Fl.H>
 #include <FL/Fl_Button.H>
 #include <FL/Fl_SVG_Image.H>
+#include <FL/Fl_Window.H>
 #include <FL/fl_config.h>
 #include <FL/fl_draw.H>
 #include <FL/Fl_Tooltip.H>
@@ -118,11 +121,22 @@ static void draw_rounded(int x, int y, int w, int h, Fl_Color fill, Fl_Color edg
     fl_rounded_rectf(x + 1, y + 1, w - 2, h - 2, std::max(r - 1, 0));
 }
 
-// Dark fills (a main button) are their own edge
+// How bright color looks, from 0 to 255
+static int brightness(Fl_Color color){
+    uchar r, g, b;
+    Fl::get_color(color, r, g, b);
+    return (r * 299 + g * 587 + b * 114) / 1000;
+}
+
+// Colored fills (a main button, the red recording one) are their own
+// edge, and so are ones far darker or lighter than the fields. Greys
+// near them, like the fields themselves, get LINE.
 static Fl_Color edge_for(Fl_Color fill){
     uchar r, g, b;
     Fl::get_color(fill, r, g, b);
-    return (r * 299 + g * 587 + b * 114) / 1000 < 128 ? fill : LINE;
+    const int chroma = std::max({r, g, b}) - std::min({r, g, b});
+    const bool own_edge = chroma >= 48 || std::abs(brightness(fill) - brightness(SURFACE)) >= 128;
+    return own_edge ? fill : LINE;
 }
 
 // A button at rest. One in the window's color is drawn white, so it
@@ -157,13 +171,105 @@ static void use_boxes(){
     Fl::set_boxtype(FL_ROUND_DOWN_BOX, round_down_box, 2, 2, 4, 4);
 }
 
+// ---- The palette ----
+
+namespace {
+
+struct Rgb {
+    uchar r, g, b;
+};
+
+// The colors of a theme, in the order of the slots in theme.h
+struct Palette {
+    Rgb shirt, surface, ink, line, denim, washed_denim, cognac, stitch_gold, unsure_tint, error_red, dim, denim_tint,
+        icon;
+    // How much of the cognac is in PICKED_TINT: more on a dark surface,
+    // where a little doesn't show
+    float picked_weight;
+};
+
+constexpr Palette LIGHT{
+    .shirt = {247, 244, 238},
+    .surface = {255, 255, 255},
+    .ink = {30, 38, 51},
+    .line = {201, 193, 178},
+    .denim = {46, 74, 107},
+    .washed_denim = {124, 153, 190},
+    .cognac = {154, 90, 46},
+    .stitch_gold = {217, 164, 65},
+    .unsure_tint = {245, 227, 179},
+    .error_red = {166, 58, 44},
+    .dim = {91, 100, 114},
+    .denim_tint = {220, 228, 238},
+    .icon = {46, 74, 107},
+    .picked_weight = 0.08f,
+};
+
+// The same clothes at night: a dark blue-grey room, the shirt's white for
+// the text, and the denim, cognac and red a little lighter, so they still
+// stand out from it. The waveform's quiet denim is darker instead, so the
+// selected part stays the brighter one.
+constexpr Palette DARK{
+    .shirt = {31, 35, 42},
+    .surface = {42, 47, 56},
+    .ink = {232, 228, 220},
+    .line = {74, 80, 91},
+    .denim = {79, 121, 168},
+    .washed_denim = {88, 110, 138},
+    .cognac = {184, 116, 68},
+    .stitch_gold = {217, 164, 65},
+    .unsure_tint = {88, 72, 38},
+    .error_red = {214, 96, 80},
+    .dim = {150, 157, 168},
+    .denim_tint = {48, 64, 86},
+    .icon = {143, 174, 212},
+    .picked_weight = 0.16f,
+};
+
+bool dark = false;
+
+void set_slot(Fl_Color slot, Rgb rgb){
+    Fl::set_color(slot, rgb.r, rgb.g, rgb.b);
+}
+
+// Puts color's red, green and blue in slot, color being a slot itself or
+// RGB
+void set_slot(Fl_Color slot, Fl_Color color){
+    uchar r, g, b;
+    Fl::get_color(color, r, g, b);
+    Fl::set_color(slot, r, g, b);
+}
+
+// Fills the palette's slots and FLTK's own colors with palette's
+void use_palette(const Palette& palette){
+    set_slot(SHIRT, palette.shirt);
+    set_slot(SURFACE, palette.surface);
+    set_slot(INK, palette.ink);
+    set_slot(LINE, palette.line);
+    set_slot(DENIM, palette.denim);
+    set_slot(WASHED_DENIM, palette.washed_denim);
+    set_slot(COGNAC, palette.cognac);
+    set_slot(STITCH_GOLD, palette.stitch_gold);
+    set_slot(UNSURE_TINT, palette.unsure_tint);
+    set_slot(ERROR_RED, palette.error_red);
+    set_slot(DIM, palette.dim);
+    set_slot(DENIM_TINT, palette.denim_tint);
+    set_slot(ICON, palette.icon);
+    set_slot(PICKED_TINT, fl_color_average(COGNAC, SURFACE, palette.picked_weight));
+    set_slot(DENIM_PRESSED, fl_color_average(DENIM, FL_BLACK, 0.8f));
+
+    Fl::background(palette.shirt.r, palette.shirt.g, palette.shirt.b);
+    Fl::background2(palette.surface.r, palette.surface.g, palette.surface.b);
+    Fl::foreground(palette.ink.r, palette.ink.g, palette.ink.b);
+}
+
+} // namespace
+
 void init_theme(){
     Fl::scheme("gtk+");
-    Fl::background(247, 244, 238);      // SHIRT
-    Fl::background2(255, 255, 255);     // SURFACE
-    Fl::foreground(30, 38, 51);         // INK
-    // White tooltips rather than FLTK's default yellow
-    Fl_Tooltip::color(FL_WHITE);
+    use_palette(LIGHT);
+    // The fields' color rather than FLTK's default yellow
+    Fl_Tooltip::color(SURFACE);
     Fl_Tooltip::textcolor(INK);
     if (load_fonts()) use_fonts();
     else std::cerr << "Couldn't load the app's fonts: using FLTK's\n";
@@ -172,12 +278,27 @@ void init_theme(){
 
 void reapply_theme(){
     use_boxes();
-    Fl::set_color(FL_SELECTION_COLOR, DENIM);
+    set_slot(FL_SELECTION_COLOR, DENIM);
+    // Darker than the window in both themes: in the dark one by more, as
+    // a little doesn't show there
+    set_slot(SIDEBAR, fl_color_average(FL_BACKGROUND_COLOR, FL_BLACK, dark ? 0.8f : 0.92f));
+}
+
+bool dark_theme(){
+    return dark;
+}
+
+void set_dark_theme(bool on){
+    if (on == dark) return;
+    dark = on;
+    use_palette(dark ? DARK : LIGHT);
+    reapply_theme();
+    for (Fl_Window* window = Fl::first_window(); window; window = Fl::next_window(window)) window->redraw();
 }
 
 void main_button(Fl_Button* button){
     button->color(DENIM);
-    button->selection_color(fl_color_average(DENIM, FL_BLACK, 0.8f));
+    button->selection_color(DENIM_PRESSED);
     button->labelcolor(FL_WHITE);
 }
 
@@ -185,12 +306,13 @@ void fill_pill(int x, int y, int w, int h, Fl_Color color){
     if (w <= 0 || h <= 0) return;
     // FLTK's own fills aren't anti-aliased on Windows, but its SVG images
     // are, so the pill is an SVG. One per size and color, made on first use
-    // and kept: there are only a handful.
+    // and kept: there are only a handful. By the color's RGB, as a palette
+    // slot's changes with the theme.
+    unsigned char r, g, b;
+    Fl::get_color(color, r, g, b);
     static std::map<std::tuple<int, int, Fl_Color>, std::unique_ptr<Fl_SVG_Image>> pills;
-    auto& pill = pills[{w, h, color}];
+    auto& pill = pills[{w, h, fl_rgb_color(r, g, b)}];
     if (!pill){
-        unsigned char r, g, b;
-        Fl::get_color(color, r, g, b);
         char svg[256];
         std::snprintf(svg, sizeof svg,
             "<svg xmlns='http://www.w3.org/2000/svg' width='%d' height='%d' viewBox='0 0 %d %d'>"
@@ -212,6 +334,75 @@ void draw_radio_circle(int x, int y, int d, Fl_Color fill, Fl_Color edge, bool p
     fl_arc(x, y, d, d, 0, 360);
 }
 
+Fl_Color radio_pressed_color(){
+    return fl_color_average(INK, SURFACE, 0.25f);
+}
+
 Fl_Color sidebar_color(){
-    return fl_color_average(FL_BACKGROUND_COLOR, FL_BLACK, 0.92f);
+    return SIDEBAR;
+}
+
+BlendBox::BlendBox(int x, int y, int w, int h, Fl_Color a, Fl_Color b, float weight)
+    : Fl_Box(x, y, w, h), a(a), b(b), weight(weight){
+    box(FL_FLAT_BOX);
+}
+
+void BlendBox::draw(){
+    draw_box(box(), fl_color_average(a, b, weight));
+}
+
+// ---- Icons ----
+
+namespace {
+
+// The color icons.h draws its lines in, which icon_image() replaces
+constexpr std::string_view ICON_STROKE = "#2E4A6B";
+
+// An icon drawn in its color's RGB at the time, from an SVG made for
+// each RGB the first time it's needed
+class ThemedIcon : public Fl_Image {
+public:
+    ThemedIcon(const char* svg, int size, Fl_Color color) : Fl_Image(size, size, 4), svg(svg), color(color){}
+
+    Fl_Image* copy(int w, int h) const override {
+        return new ThemedIcon(svg, std::max(w, h), color);
+    }
+
+    void draw(int x, int y, int w, int h, int cx, int cy) override {
+        current().draw(x, y, w, h, cx, cy);
+    }
+
+    // Drawn as they are, inactive too: there's no copy of the pixels to
+    // change
+    void color_average(Fl_Color, float) override {}
+    void desaturate() override {}
+
+private:
+    const char* const svg;
+    const Fl_Color color;
+    std::map<Fl_Color, std::unique_ptr<Fl_SVG_Image>> made;
+
+    Fl_SVG_Image& current(){
+        uchar r, g, b;
+        Fl::get_color(color, r, g, b);
+        std::unique_ptr<Fl_SVG_Image>& image = made[fl_rgb_color(r, g, b)];
+        if (!image){
+            std::string text = svg;
+            char hex[8];
+            std::snprintf(hex, sizeof hex, "#%02X%02X%02X", r, g, b);
+            for (size_t at; (at = text.find(ICON_STROKE)) != std::string::npos;) text.replace(at, ICON_STROKE.size(), hex);
+            image = std::make_unique<Fl_SVG_Image>(nullptr, text.c_str());
+            image->scale(w(), h());
+        }
+        return *image;
+    }
+};
+
+} // namespace
+
+Fl_Image* icon_image(const char* svg, int size, Fl_Color color){
+    static std::map<std::tuple<const char*, int, Fl_Color>, std::unique_ptr<ThemedIcon>> icons;
+    std::unique_ptr<ThemedIcon>& icon = icons[{svg, size, color}];
+    if (!icon) icon = std::make_unique<ThemedIcon>(svg, size, color);
+    return icon.get();
 }
