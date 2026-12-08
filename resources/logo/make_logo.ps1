@@ -4,8 +4,9 @@
 #                                  tall eyes, a brush spiral for a mouth, and
 #                                  two veined leaves draped over the crown,
 #                                  with a small one standing at the top
-#   resources/logo/logo_small.svg  the cut for 24 px and smaller: bigger
-#                                  eyes, an even-line mouth, two plain leaves
+#   resources/logo/logo_small.svg  the cut for 24 px and smaller: the same
+#                                  outline, bigger eyes, an even-line mouth,
+#                                  plain leaves
 #   resources/app_icon.ico         both, as the Windows app icon
 #   src/ui/logo.h                  the small cut, for the title bar
 # Windows only (System.Drawing draws the icon's pictures):
@@ -199,15 +200,18 @@ function Get-FullMark {
         @(Get-Leaf 51 22 41 3 8 -3 $LEAF $HEAD 1.2)
 }
 
-# The small cut, to read at 16 px: bigger eyes, a mouth of one even turn,
-# and two broad plain leaves, no veins and no top leaf
+# The small cut, to read at 16 px: the same outline, so the same egg-shaped
+# head, the notch between the leaves, their drooping tips and the top leaf,
+# but the face a touch bigger, bigger eyes, a mouth of one even turn, and
+# no veins
 function Get-SmallMark {
-    $face = @(Get-Head 45 49.5 0.08 $HEAD) +
-            @(Get-Eye 32 36.5 10 13.2 -7 $FACE) + @(Get-Eye 68 39 8.8 11.6 6 $FACE) +
-            @(Get-SpiralLine 50 69 14 1.05 200 8.5 $FACE)
-    @(Move-Shapes $face 50 56 0.88) +
-        @(Get-Leaf 40 25 97 50 19 -9 $LEAF) +
-        @(Get-Leaf 60 24 3 51 20 9 $LEAF)
+    $face = @(Get-Head 43 48 0.1 $HEAD) +
+            @(Get-Eye 32.5 39 9.6 12.6 -7 $FACE) + @(Get-Eye 67.5 41.5 8.4 11 6 $FACE) +
+            @(Get-SpiralLine 50 70 13 1.05 200 8.5 $FACE)
+    @(Move-Shapes $face 50 57 0.9) +
+        @(Get-Leaf 42 20 97 46 15 -8 $LEAF) +
+        @(Get-Leaf 58 19 3 47 16 8 $LEAF) +
+        @(Get-Leaf 51 21 41 1 12 -3 $LEAF)
 }
 
 # --- SVG ---------------------------------------------------------------
