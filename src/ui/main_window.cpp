@@ -61,6 +61,16 @@ static constexpr const char* GREETINGS[] = {
     "日本語上手ですね！",
     "やれやれだぜ",
     "木霊",
+    "どうぞ。",
+    "もう一回？",
+    "Say that again?",
+    "Caught a word?",
+    "何て言った？",
+    "Read anything good?",
+    "こだま、こだま…",
+    "ちょっと待って…",
+    "Which one was it?",
+    "一歩ずつ。",
 };
 // The shortcuts' row under the search bar, and the gap between them
 static constexpr int HINTS_H = 22, HINTS_GAP = 14;
