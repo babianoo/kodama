@@ -112,6 +112,18 @@ function Get-Head([double]$a, [double]$b, [double]$k, $col) {
     New-Polygon $pts $col
 }
 
+# The top of that head, above y = ycut: a cap, drawn in the leaves' colour
+# so no head shows in the notch between the leaves, where they part
+function Get-Crown([double]$a, [double]$b, [double]$k, [double]$ycut, $col) {
+    $pts = New-Object System.Collections.ArrayList
+    for ($i = 0; $i -lt 400; $i++) {
+        $th = 2 * [math]::PI * $i / 400; $sn = [math]::Sin($th)
+        $y = 50 + $b * $sn
+        if ($y -lt $ycut) { [void]$pts.Add(@((50 + $a * [math]::Cos($th) * (1 - $k * $sn)), $y)) }
+    }
+    New-Polygon $pts $col
+}
+
 # A leaf from its base (bx, by) towards its tip (tx, ty), wid wide at most,
 # its midline bowed sideways by bend, and its tip curling further the same
 # way. With a vein colour, a midrib and side veins branching off it.
@@ -191,10 +203,11 @@ function Move-Shapes($shapes, [double]$x0, [double]$y0, [double]$k) {
 # its crown, then the leaves over it: one sweeping left and one right,
 # drooping past the head's sides, and a small one standing at the top
 function Get-FullMark {
-    $face = @(Get-Head 43 48 0.09 $HEAD) +
-            @(Get-Eye 33.5 37.5 7.6 10.4 -7 $FACE) + @(Get-Eye 66.5 40 6.6 9 6 $FACE) +
-            @(Get-Brush 50 67 16 1.9 200 1.8 6 $FACE)
-    @(Move-Shapes $face 50 58 0.84) +
+    # Not $face: names ignore case, so that would be $FACE, the colour
+    $parts = @(Get-Head 43 48 0.09 $HEAD) + @(Get-Crown 43 48 0.09 18 $LEAF) +
+             @(Get-Eye 33.5 37.5 7.6 10.4 -7 $FACE) + @(Get-Eye 66.5 40 6.6 9 6 $FACE) +
+             @(Get-Brush 50 67 16 1.9 200 1.8 6 $FACE)
+    @(Move-Shapes $parts 50 58 0.84) +
         @(Get-Leaf 41 23 95 50 16 -9 $LEAF $HEAD) +
         @(Get-Leaf 59 22 5 51 17 9 $LEAF $HEAD) +
         @(Get-Leaf 51 22 41 3 8 -3 $LEAF $HEAD 1.2)
@@ -205,10 +218,10 @@ function Get-FullMark {
 # but the face a touch bigger, bigger eyes, a mouth of one even turn, and
 # no veins
 function Get-SmallMark {
-    $face = @(Get-Head 43 48 0.1 $HEAD) +
-            @(Get-Eye 32.5 39 9.6 12.6 -7 $FACE) + @(Get-Eye 67.5 41.5 8.4 11 6 $FACE) +
-            @(Get-SpiralLine 50 70 13 1.05 200 8.5 $FACE)
-    @(Move-Shapes $face 50 57 0.9) +
+    $parts = @(Get-Head 43 48 0.1 $HEAD) + @(Get-Crown 43 48 0.1 18 $LEAF) +
+             @(Get-Eye 32.5 39 9.6 12.6 -7 $FACE) + @(Get-Eye 67.5 41.5 8.4 11 6 $FACE) +
+             @(Get-SpiralLine 50 70 13 1.05 200 8.5 $FACE)
+    @(Move-Shapes $parts 50 57 0.9) +
         @(Get-Leaf 42 20 97 46 15 -8 $LEAF) +
         @(Get-Leaf 58 19 3 47 16 8 $LEAF) +
         @(Get-Leaf 51 21 41 1 12 -3 $LEAF)

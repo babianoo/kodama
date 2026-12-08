@@ -49,8 +49,9 @@ void FramedWindow::show(){
 #include "ui/theme.h"
 
 // The logo on the bar's left, as the system's bar has the app icon: its
-// size, and how far in from the window's edge
-static constexpr int LOGO = 16;
+// size, and how far in from the window's edge. Bigger than the system's
+// 16, so the face and its leaves read.
+static constexpr int LOGO = 22;
 static constexpr int LOGO_X = 10;
 // Each button's width: narrower than the system's 46, so the two glyphs
 // sit closer together
