@@ -51,6 +51,11 @@ public:
     // bar, even for a moment
     void show() override;
 
+    // Also position() and size(), which call this one. With a bar on
+    // Windows, keeps FLTK from adding the system's frame, which the window
+    // hasn't got, to its size and place.
+    void resize(int x, int y, int w, int h) override;
+
     // Whether the window has the keyboard focus. Its bar is dimmed while
     // it hasn't, like the system's.
     bool is_active() const { return active; }
@@ -58,6 +63,8 @@ public:
 private:
     TitleBar* bar = nullptr;
     bool active = true;
+    // While Windows says the window moved or resized
+    bool reporting = false;
 
     // Called by the window's message handling on Windows
     friend struct FramedWindowAccess;

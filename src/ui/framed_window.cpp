@@ -19,6 +19,10 @@ void FramedWindow::show(){
     Fl_Double_Window::show();
 }
 
+void FramedWindow::resize(int x, int y, int w, int h){
+    Fl_Double_Window::resize(x, y, w, h);
+}
+
 #else
 
 #include <algorithm>
@@ -241,6 +245,12 @@ struct FramedWindowAccess {
     static bool drags_at(FramedWindow& win, int x, int y){
         return win.bar && win.bar->drags_at(x, y);
     }
+    static bool reporting(const FramedWindow& win){
+        return win.reporting;
+    }
+    static void set_reporting(FramedWindow& win, bool reporting){
+        win.reporting = reporting;
+    }
     static void set_active(FramedWindow& win, bool active){
         if (win.active == active) return;
         win.active = active;
@@ -269,6 +279,36 @@ static LRESULT CALLBACK framed_proc(HWND hwnd, UINT message, WPARAM wparam, LPAR
         const float scale = Fl::screen_scale(win->screen_num());
         const int x = static_cast<int>(point.x / scale), y = static_cast<int>(point.y / scale);
         return FramedWindowAccess::drags_at(*win, x, y) ? HTCAPTION : HTCLIENT;
+    }
+
+    // FLTK works out the system's frame from the window's style, which has
+    // the caption the shadow needs, and adds it to the window's size range,
+    // as it does to where and how big it asks for the window to be (put
+    // right by resize()). There's no frame, so Windows would hold the
+    // window that much bigger than its widgets.
+    case WM_GETMINMAXINFO: {
+        int min_w, min_h, max_w = 0, max_h = 0;
+        if (!win || !win->get_size_range(&min_w, &min_h, &max_w, &max_h)) break;
+        const float scale = Fl::screen_scale(win->screen_num());
+        auto* minmax = reinterpret_cast<MINMAXINFO*>(lparam);
+        minmax->ptMinTrackSize = {static_cast<LONG>(min_w * scale), static_cast<LONG>(min_h * scale)};
+        if (max_w) minmax->ptMaxTrackSize.x = minmax->ptMaxSize.x = static_cast<LONG>(max_w * scale);
+        if (max_h) minmax->ptMaxTrackSize.y = minmax->ptMaxSize.y = static_cast<LONG>(max_h * scale);
+        return 0;
+    }
+
+    // Windows saying the window moved or resized, which FLTK passes on to
+    // resize(): nothing to put right there
+    case WM_WINDOWPOSCHANGED:
+    case WM_MOVE:
+    case WM_SIZE: {
+        if (!win) break;
+        const bool was_reporting = FramedWindowAccess::reporting(*win);
+        FramedWindowAccess::set_reporting(*win, true);
+        const LRESULT result = fltk_proc ? CallWindowProcW(fltk_proc, hwnd, message, wparam, lparam)
+                                         : DefWindowProcW(hwnd, message, wparam, lparam);
+        FramedWindowAccess::set_reporting(*win, was_reporting);
+        return result;
     }
 
     case WM_NCACTIVATE:
@@ -348,6 +388,19 @@ int FramedWindow::title_bar_h() const {
 void FramedWindow::label(const char* text){
     Fl_Double_Window::label(text);
     if (bar) bar->redraw();
+}
+
+void FramedWindow::resize(int x, int y, int w, int h){
+    Fl_Double_Window::resize(x, y, w, h);
+    // Asked for by the app, not Windows saying where the window is now:
+    // FLTK placed it with the frame added, so it's placed again without.
+    // Windows then says so, which comes back here.
+    if (!bar || reporting || !shown()) return;
+    const HWND hwnd = fl_xid(this);
+    if (!hwnd) return;
+    const float scale = Fl::screen_scale(screen_num());
+    SetWindowPos(hwnd, nullptr, static_cast<int>(x * scale), static_cast<int>(y * scale), static_cast<int>(w * scale),
+                 static_cast<int>(h * scale), SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
 }
 
 void FramedWindow::show(){
