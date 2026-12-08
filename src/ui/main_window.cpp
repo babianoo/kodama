@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <exception>
 #include <format>
+#include <iterator>
 #include <mutex>
+#include <random>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -50,6 +52,16 @@ static constexpr int ICON_BTN_GAP = 6;
 static constexpr double RECORD_TICK = 0.1;
 // The greeting above the search bar, and the gap between them
 static constexpr int GREETING_SIZE = 28, GREETING_H = 40, GREETING_GAP = 14;
+// What the greeting says: one of these, picked at random on startup
+static constexpr const char* GREETINGS[] = {
+    "おかえり。",
+    "What did you hear?",
+    "A new Kanji?",
+    "What did you see?",
+    "日本語上手ですね！",
+    "やれやれだぜ",
+    "木霊",
+};
 // The shortcuts' row under the search bar, and the gap between them
 static constexpr int HINTS_H = 22, HINTS_GAP = 14;
 // The line along the bottom
@@ -165,8 +177,11 @@ MainWindow::MainWindow(SettingsStore& settings, HistoryStore& history, ModelDown
     const int bar_w = 600;
     const int bar_x = (win.w() - bar_w) / 2, bar_y = win.h() * 2 / 5;
 
-    // Above the bar until the first search: a hello, half in Japanese
-    greeting = new Fl_Box(0, bar_y - GREETING_GAP - GREETING_H, win.w(), GREETING_H, "おかえり. What did you hear?");
+    // Above the bar until the first search: a hello, a different one each
+    // time. The strings are static, so the box can keep the pointer.
+    std::uniform_int_distribution<size_t> pick(0, std::size(GREETINGS) - 1);
+    std::random_device seed;
+    greeting = new Fl_Box(0, bar_y - GREETING_GAP - GREETING_H, win.w(), GREETING_H, GREETINGS[pick(seed)]);
     greeting->labelfont(FL_HELVETICA_BOLD);
     greeting->labelsize(GREETING_SIZE);
     greeting->align(FL_ALIGN_CENTER | FL_ALIGN_INSIDE);
