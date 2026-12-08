@@ -5,7 +5,7 @@ FramedWindow::FramedWindow(int w, int h, const char* label) : Fl_Double_Window(w
 #ifndef _WIN32
 
 // On Linux the desktop's title bar stays, and nothing moves
-void FramedWindow::add_title_bar(){}
+void FramedWindow::add_title_bar(bool){}
 
 int FramedWindow::title_bar_h() const {
     return 0;
@@ -48,7 +48,7 @@ void FramedWindow::show(){
 #include "ui/logo.h"
 #include "ui/theme.h"
 
-// The logo on the bar's left, as the system's bar has the app icon: its
+// The logo on the main window's bar's left, as the system's bar has the app icon: its
 // size, and how far in from the window's edge. Bigger than the system's
 // 16, so the face and its leaves read.
 static constexpr int LOGO = 22;
@@ -110,12 +110,14 @@ Fl_SVG_Image* logo_image(){
 
 } // namespace
 
-// The app's title bar: the logo on the left, the window's title in the
-// middle, minimize and close on the right, and a thin line under it. Windows is told the rest
-// of it is the title bar, so it gets no mouse events there.
+// The app's title bar: the logo on the left if it has one, the window's
+// title in the middle, minimize and close on the right, and a thin line
+// under it. Windows is told the rest of it is the title bar, so it gets no
+// mouse events there.
 class TitleBar : public Fl_Widget {
 public:
-    explicit TitleBar(FramedWindow& win) : Fl_Widget(0, 0, win.w(), FramedWindow::TITLE_BAR_H){}
+    TitleBar(FramedWindow& win, bool with_logo)
+        : Fl_Widget(0, 0, win.w(), FramedWindow::TITLE_BAR_H), with_logo(with_logo){}
 
     // Whether (x, y), in the window, is part of the bar that drags the
     // window: the bar but its buttons
@@ -132,7 +134,7 @@ protected:
 
         // Not dimmed while the window is inactive, like the system's icon.
         // Inside the room the title leaves on the left.
-        logo_image()->draw(x() + LOGO_X, y() + (h() - LOGO) / 2);
+        if (with_logo) logo_image()->draw(x() + LOGO_X, y() + (h() - LOGO) / 2);
 
         const bool active = static_cast<const FramedWindow*>(window())->is_active();
         if (const char* title = window()->label()){
@@ -184,6 +186,7 @@ protected:
     }
 
 private:
+    const bool with_logo;
     Part hovered = Part::None, pressed = Part::None;
 
     int buttons_x() const {
@@ -316,7 +319,7 @@ static LRESULT CALLBACK on_cbt(int code, WPARAM wparam, LPARAM lparam){
     return CallNextHookEx(nullptr, code, wparam, lparam);
 }
 
-void FramedWindow::add_title_bar(){
+void FramedWindow::add_title_bar(bool with_logo){
     if (bar) return;
     for (int i = 0; i < children(); ++i){
         Fl_Widget* child = this->child(i);
@@ -329,7 +332,7 @@ void FramedWindow::add_title_bar(){
     // Not into whatever group is being built now
     Fl_Group* current = Fl_Group::current();
     Fl_Group::current(nullptr);
-    bar = new TitleBar(*this);
+    bar = new TitleBar(*this, with_logo);
     Fl_Group::current(current);
     // First, so it's drawn first: nothing is over it anyway
     insert(*bar, 0);

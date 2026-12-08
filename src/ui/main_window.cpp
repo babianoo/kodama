@@ -254,7 +254,9 @@ MainWindow::MainWindow(SettingsStore& settings, HistoryStore& history, ModelDown
 
     // No resizable() on purpose: FLTK then keeps the window at a fixed size.
     win.end();
-    win.add_title_bar();
+    // The only window with the logo: the others are the app's too, and
+    // say what they are in their titles
+    win.add_title_bar(true);
     win.callback(on_close, this);
 }
 

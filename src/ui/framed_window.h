@@ -6,8 +6,8 @@
 class TitleBar;
 
 // A top-level window that, on Windows, can have the app's own title bar
-// instead of the system's: the logo, the title, and minimize and close
-// buttons drawn in the app's look.
+// instead of the system's: the title, and minimize and close buttons drawn
+// in the app's look, and on the main window the logo.
 //
 // Windows still treats the bar as the window's title bar, so dragging it,
 // snapping, Alt+Space and right-clicking it for the window menu, the
@@ -31,10 +31,11 @@ public:
     // title_bar_h() to its top.
     //
     // The bar is the window's color all the way across, over a sidebar
-    // too, with a thin line under it.
+    // too, with a thin line under it. with_logo puts the logo on its left:
+    // the main window's alone has it.
     //
     // Does nothing on Linux.
-    void add_title_bar();
+    void add_title_bar(bool with_logo = false);
 
     // How far down add_title_bar() moved the widgets: 0 without a bar
     int title_bar_h() const;
