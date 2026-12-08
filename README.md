@@ -1,6 +1,10 @@
-# Kodama
+<p align="center">
+  <img src="resources/logo/logo.svg" width="160" alt="Kodama's logo: a little blue face with leaves for hair">
+</p>
 
-Turn words you hear into flashcards.
+<h1 align="center">Kodama</h1>
+
+<p align="center">Turn words you hear into flashcards.</p>
 
 ![A line from a video is captured with Win+Alt+C, selected on the waveform, transcribed, looked up in the dictionary and added to Anki](docs/capture.gif)
 
