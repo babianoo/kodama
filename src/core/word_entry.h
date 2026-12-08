@@ -39,4 +39,8 @@ struct WordEntry {
     // Both empty if there's no list or it doesn't have the word.
     std::string frequency_source;
     std::vector<std::string> frequencies;
+    // Not a match for what was looked up, but another word read the same
+    // way as the best match, e.g. 溜める after 貯める. Listed after the
+    // matches, under their own heading.
+    bool same_reading = false;
 };

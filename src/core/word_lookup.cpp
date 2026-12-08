@@ -161,6 +161,9 @@ struct Hit {
 // The most entries one lookup gives. A reading like こう has hundreds of
 // words; the best-known ones are what's wanted.
 static constexpr size_t MAX_ENTRIES = 20;
+// The most other words read the same way as the best match that a lookup
+// adds after the matches
+static constexpr size_t MAX_SAME_READING = 5;
 // The most characters of a text tried as a word. Longer than any inflected
 // word, and it keeps a whole paragraph from being looked up piece by piece.
 static constexpr size_t MAX_WORD_CHARS = 24;
@@ -191,8 +194,9 @@ static std::vector<Hit> hits_for(const Dictionary& dictionary, std::string_view 
     return hits;
 }
 
-// The hits as entries: the rows of one word together, best first
-static std::vector<WordEntry> entries_of(const Dictionary& dictionary, std::vector<Hit> hits){
+// The hits as entries: the rows of one word together, best first, at most
+// max of them
+static std::vector<WordEntry> entries_of(const Dictionary& dictionary, std::vector<Hit> hits, size_t max){
     std::ranges::sort(hits, {}, &Hit::rank);
 
     // Rows with the same sequence number are spellings of one word. One
@@ -205,7 +209,7 @@ static std::vector<WordEntry> entries_of(const Dictionary& dictionary, std::vect
             words[found->second].push_back(hit);
             continue;
         }
-        if (words.size() == MAX_ENTRIES) continue;
+        if (words.size() == max) continue;
         if (hit.row.sequence > 0) word_of[hit.row.sequence] = words.size();
         words.push_back({hit});
     }
@@ -237,6 +241,36 @@ static std::vector<WordEntry> entries_of(const Dictionary& dictionary, std::vect
     return entries;
 }
 
+// The other words read the same way as the best of hits (sorted, best
+// first), e.g. 溜める and 矯める for 貯める: JMdict has them as words of
+// their own, so they're not among a kanji spelling's hits. None when the
+// best was found by its reading, or is written in kana: those hits
+// already have every word read that way.
+static std::vector<Hit> same_reading_hits(const Dictionary& dictionary, const std::vector<Hit>& hits){
+    std::vector<Hit> others;
+    if (hits.empty()) return others;
+    const Hit& best = hits.front();
+    if (best.by_reading || best.row.reading.empty()) return others;
+    const std::string_view reading = best.row.reading;
+
+    std::unordered_set<int> sequences;
+    std::unordered_set<std::uint32_t> indexes;
+    for (const Hit& hit : hits){
+        if (hit.row.sequence > 0) sequences.insert(hit.row.sequence);
+        indexes.insert(hit.row.index);
+    }
+    for (const DictionaryRow& row : dictionary.find(reading)){
+        if (!row.redirect.empty()) continue;
+        // Read that way, or written in kana that way
+        if (row.reading != reading && !(row.reading.empty() && row.term == reading)) continue;
+        // Another spelling of a word that matched, or the row itself
+        if (row.sequence > 0 && sequences.contains(row.sequence)) continue;
+        if (indexes.contains(row.index)) continue;
+        others.push_back({row, false, false, true});
+    }
+    return others;
+}
+
 // Where each character of text ends, up to MAX_WORD_CHARS of them
 static std::vector<size_t> character_ends(std::string_view text){
     std::vector<size_t> ends;
@@ -255,7 +289,14 @@ WordLookup look_up_in(const Dictionary& dictionary, std::string_view text, bool 
     for (size_t end : ends){
         std::vector<Hit> hits = hits_for(dictionary, text.substr(0, end));
         if (hits.empty()) continue;
-        return {.entries = entries_of(dictionary, std::move(hits)), .matched = std::string(text.substr(0, end))};
+        std::ranges::sort(hits, {}, &Hit::rank);
+        std::vector<Hit> others = same_reading_hits(dictionary, hits);
+        std::vector<WordEntry> entries = entries_of(dictionary, std::move(hits), MAX_ENTRIES);
+        for (WordEntry& entry : entries_of(dictionary, std::move(others), MAX_SAME_READING)){
+            entry.same_reading = true;
+            entries.push_back(std::move(entry));
+        }
+        return {.entries = std::move(entries), .matched = std::string(text.substr(0, end))};
     }
     return {};
 }

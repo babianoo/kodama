@@ -165,6 +165,20 @@ static fs::path make_dictionary_zip(const fs::path& folder){
         row("する", "", "★", "vs", 200, entry({"suru"}, {{"to do"}}), 9),
         // A word that's also an adjective's stem: たか, of たかい
         row("鷹", "たか", "", "", 50, entry({"noun"}, {{"hawk"}}), 10),
+        // Words of their own read the same way; the second also has a
+        // rarer spelling
+        row("貯める", "ためる", "", "v1", 10, entry({"1-dan", "transitive"}, {{"to save up (money)"}}), 1001),
+        row("溜める", "ためる", "★", "v1", 30, entry({"1-dan", "transitive"}, {{"to amass", "to accumulate"}, {"to store"}}), 1002),
+        row("瀦める", "ためる", "", "v1", 1, entry({"1-dan", "transitive"}, {{"to amass", "to accumulate"}, {"to store"}}), 1002),
+        row("矯める", "ためる", "", "v1", 5, entry({"1-dan", "transitive"}, {{"to straighten"}}), 1003),
+        // More words read one way than a lookup lists
+        row("工", "こう", "", "", 10, entry({"noun"}, {{"craft"}}), 2001),
+        row("甲", "こう", "", "", 70, entry({"noun"}, {{"shell"}}), 2002),
+        row("功", "こう", "", "", 60, entry({"noun"}, {{"merit"}}), 2003),
+        row("効", "こう", "", "", 50, entry({"noun"}, {{"effect"}}), 2004),
+        row("孝", "こう", "", "", 40, entry({"noun"}, {{"filial piety"}}), 2005),
+        row("幸", "こう", "", "", 30, entry({"noun"}, {{"happiness"}}), 2006),
+        row("港", "こう", "", "", 20, entry({"noun"}, {{"harbour"}}), 2007),
     });
     // Enough rows, each with definitions of its own, to fill several
     // blocks, and a last one after them
@@ -243,7 +257,7 @@ static void test_import(const fs::path& folder){
     CHECK(dictionary.info().download_url == "https://example.com/dictionary.zip");
     CHECK(dictionary.info().styles == "li { color: red; }");
     CHECK(dictionary.info().converted > 1700000000);
-    CHECK(dictionary.row_count() == 12 + 401);
+    CHECK(dictionary.row_count() == 23 + 401);
 
     // By how it's written, and by how it's read; in the dictionary's
     // order, bank 2 before bank 10
@@ -283,7 +297,7 @@ static void test_import(const fs::path& folder){
                                              {"term_bank_1.json", R"([["紙", "かみ"]])", false}}));
     CHECK(THROWS(import_dictionary(folder / "bad.zip", file)));
     CHECK(!fs::exists(folder / "made" / "test.kdict.part"));
-    CHECK(Dictionary(file).row_count() == 413);
+    CHECK(Dictionary(file).row_count() == 424);
 
     // Stopped before it starts
     std::stop_source stop;
@@ -299,12 +313,52 @@ static void test_import(const fs::path& folder){
     CHECK(THROWS(Dictionary(folder / "none.kdict")));
 }
 
+// The words of entries, and which are listed as read the same way, e.g.
+// "貯める 溜める* 矯める*"
+static std::string described(const WordLookup& found){
+    std::string text;
+    for (const WordEntry& entry : found.entries){
+        if (!text.empty()) text += ' ';
+        text += entry.forms.empty() ? "?" : entry.forms[0].word.empty() ? entry.forms[0].reading : entry.forms[0].word;
+        if (entry.same_reading) text += '*';
+    }
+    return text;
+}
+
+// Other words read the same way as the best match, after the matches
+static void test_same_reading(const Dictionary& dictionary){
+    // 貯める is mostly written 溜める, a word of its own
+    WordLookup found = look_up_in(dictionary, "貯める", false);
+    CHECK(described(found) == "貯める 溜める* 矯める*");
+    CHECK(found.matched == "貯める");
+    // From an inflection, and at the start of a selection
+    CHECK(described(look_up_in(dictionary, "貯めてる", false)) == "貯める 溜める* 矯める*");
+    found = look_up_in(dictionary, "貯める派", true);
+    CHECK(found.matched == "貯める" && described(found) == "貯める 溜める* 矯める*");
+    // A lookup by reading already lists them all
+    CHECK(described(look_up_in(dictionary, "ためる", false)) == "溜める 貯める 矯める");
+    // Nothing else is read ふで or たべる
+    CHECK(described(look_up_in(dictionary, "筆", false)) == "筆");
+    CHECK(described(look_up_in(dictionary, "食べる", false)) == "食べる");
+    // 瀦める is another spelling of 溜める, not another word
+    CHECK(described(look_up_in(dictionary, "溜める", false)) == "溜める 貯める* 矯める*");
+    found = look_up_in(dictionary, "貯める", false);
+    if (found.entries.size() == 3){
+        const std::vector<WordForm>& forms = found.entries[1].forms;
+        CHECK(forms.size() == 2 && forms[0].word == "溜める" && forms[1].word == "瀦める");
+    }
+    // At most 5, the best-known: not 港
+    CHECK(described(look_up_in(dictionary, "工", false)) == "工 甲* 功* 効* 孝* 幸*");
+}
+
 static void test_lookup(const fs::path& folder){
     const Dictionary dictionary(folder / "made" / "test.kdict");
 
-    // As written
+    // As written; then 髪 and 神, read the same way
     WordLookup found = look_up_in(dictionary, "紙", false);
-    CHECK(found.matched == "紙" && found.entries.size() == 1);
+    CHECK(found.matched == "紙" && found.entries.size() == 3 && !found.entries[0].same_reading);
+    CHECK(found.entries.size() == 3 && found.entries[1].forms[0].word == "髪" && found.entries[1].same_reading);
+    CHECK(found.entries.size() == 3 && found.entries[2].forms[0].word == "神" && found.entries[2].same_reading);
     if (!found.entries.empty()){
         const WordEntry& kami = found.entries[0];
         CHECK(kami.forms.size() == 1 && kami.forms[0].word == "紙" && kami.forms[0].reading == "かみ");
@@ -352,7 +406,7 @@ static void test_lookup(const fs::path& folder){
 
     // A selection that starts with a word, and one that doesn't
     found = look_up_in(dictionary, "紙と筆を", true);
-    CHECK(found.matched == "紙" && found.entries.size() == 1);
+    CHECK(found.matched == "紙" && found.entries.size() == 3 && found.entries[0].forms[0].word == "紙");
     found = look_up_in(dictionary, "悩んでたかも", true);
     CHECK(found.matched == "悩んでた" && found.entries.size() == 1 && found.entries[0].forms[0].word == "悩む");
     CHECK(look_up_in(dictionary, "紙と筆を", false).entries.empty());
@@ -377,6 +431,8 @@ static void test_lookup(const fs::path& folder){
     CHECK(found.entries.size() == 1 && found.entries[0].senses.size() == 1);
     CHECK(found.entries.size() == 1 && found.entries[0].senses[0].definitions == std::vector<std::string>({"brush", "pen"}));
     CHECK(found.entries.size() == 1 && found.entries[0].glossary_html.find("<ul><li>brush</li><li>pen</li></ul>") != std::string::npos);
+
+    test_same_reading(dictionary);
 
     // Structured content that isn't laid out like Jitendex's: its text
     const auto senses = plain_senses(json::parse(R"([{"type": "structured-content", "content":

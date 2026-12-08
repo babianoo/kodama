@@ -17,6 +17,8 @@ static const TextStyle PART_OF_SPEECH{FL_HELVETICA_ITALIC, 12, DIM};
 static const TextStyle OTHER_FORMS{FL_HELVETICA, 13, DIM};
 static const TextStyle FREQUENCY_SOURCE{FL_HELVETICA_BOLD, 12, DENIM};
 static const TextStyle FREQUENCY{FL_HELVETICA, 12, DIM};
+// The heading over words read the same way as the match
+static const TextStyle SECTION{FL_HELVETICA_BOLD, 13, DIM};
 // The circles that pick an entry: 12 pixels wide, outlined in grey, and
 // the picked entry's in cognac with a cognac dot: the word picked for the
 // card
@@ -42,11 +44,20 @@ static std::string join(const std::vector<std::string>& parts, std::string_view 
 //   兄弟  きょうだい  [common]  JPDBv2㋕ <rank>   (big bold word, grey reading)
 //       1. brothers and sisters; siblings  Noun
 //       Other forms: 兄弟 (けいてい)
+//
+// and after them, under "Same reading: きょうだい", other words read the
+// same way, each with only its first sense.
 std::vector<TextSpan> format_entries(const std::vector<WordEntry>& entries, std::optional<size_t> picked){
     std::vector<TextSpan> spans;
+    bool headed = false;
     for (size_t i = 0; i < entries.size(); ++i){
         const WordEntry& entry = entries[i];
         const bool is_picked = picked == i;
+        const bool compact = entry.same_reading;
+        if (compact && !headed && !entry.forms.empty()){
+            spans.push_back({"Same reading: " + entry.forms.front().reading + '\n', SECTION});
+            headed = true;
+        }
         // Each part of the entry, tinted if it's the picked one
         auto add = [&](std::string text, TextStyle style = {}, int link = -1){
             if (is_picked) style.band = PICKED_TINT;
@@ -82,12 +93,17 @@ std::vector<TextSpan> format_entries(const std::vector<WordEntry>& entries, std:
         for (const WordSense& sense : entry.senses){
             add(std::format("    {}. ", n++), NUMBER);
             add(join(sense.definitions, "; "), DEFINITION);
+            // Compact: the first sense alone, and that there are more
+            if (compact){
+                add(entry.senses.size() > 1 ? " …\n" : "\n", DEFINITION);
+                break;
+            }
             if (!sense.parts_of_speech.empty())
                 add("  " + join(sense.parts_of_speech, ", "), PART_OF_SPEECH);
             add("\n");
         }
 
-        if (entry.forms.size() > 1){
+        if (!compact && entry.forms.size() > 1){
             std::vector<std::string> others;
             for (size_t f = 1; f < entry.forms.size(); ++f){
                 const WordForm& form = entry.forms[f];
