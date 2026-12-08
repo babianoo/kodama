@@ -390,7 +390,11 @@ private:
             std::string text = svg;
             char hex[8];
             std::snprintf(hex, sizeof hex, "#%02X%02X%02X", r, g, b);
-            for (size_t at; (at = text.find(ICON_STROKE)) != std::string::npos;) text.replace(at, ICON_STROKE.size(), hex);
+            // Searching on after each replacement: the light theme's color
+            // is ICON_STROKE itself, so from the start it would never end
+            const std::string_view with = hex;
+            for (size_t at = 0; (at = text.find(ICON_STROKE, at)) != std::string::npos; at += with.size())
+                text.replace(at, ICON_STROKE.size(), with);
             image = std::make_unique<Fl_SVG_Image>(nullptr, text.c_str());
             image->scale(w(), h());
         }
