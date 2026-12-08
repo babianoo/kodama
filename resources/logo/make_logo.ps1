@@ -1,8 +1,11 @@
-# Makes Kodama's logo files from its geometry: one spiral in a round head,
-# "the echo". Run it after changing anything here; it overwrites
-#   resources/logo/logo.svg        the full mark, a brush-like spiral
-#   resources/logo/logo_small.svg  the cut for 24 px and smaller: fewer
-#                                  turns, a heavy even line
+# Makes Kodama's logo files from its geometry: a little face with leaves for
+# hair. Run it after changing anything here; it overwrites
+#   resources/logo/logo.svg        the full mark: an egg-shaped head, two
+#                                  tall eyes, a brush spiral for a mouth, and
+#                                  two veined leaves draped over the crown,
+#                                  with a small one standing at the top
+#   resources/logo/logo_small.svg  the cut for 24 px and smaller: bigger
+#                                  eyes, an even-line mouth, two plain leaves
 #   resources/app_icon.ico         both, as the Windows app icon
 #   src/ui/logo.h                  the small cut, for the title bar
 # Windows only (System.Drawing draws the icon's pictures):
@@ -10,9 +13,10 @@
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 
-# The brand's denim and shirt-white
+# The brand's denim, shirt-white and gold
 $HEAD = '#2E4A6B'
-$SPIRAL = '#F7F4EE'
+$FACE = '#F7F4EE'
+$LEAF = '#D9A441'
 # Up to this size, in pixels, the icon uses the small cut
 $SMALL_MAX = 24
 $ICON_SIZES = 16, 20, 24, 32, 40, 48, 64, 96, 128, 256
@@ -46,15 +50,18 @@ function Get-Spiral($cx, $cy, $R, $turns, $endDeg, $step) {
     , $pts
 }
 
-# A shape is a circle, a filled polygon, or a line with round ends
-function New-Circle($cx, $cy, $r, $fill) { @{ Kind = 'circle'; Cx = $cx; Cy = $cy; R = $r; Fill = $fill } }
+# A shape is a circle, a filled polygon, or a line with round ends. Points
+# are (x, y) pairs, kept in ArrayLists: a loop that outputs a pair would
+# have PowerShell flatten it.
+function New-Circle([double]$cx, [double]$cy, [double]$r, $fill) { @{ Kind = 'circle'; Cx = $cx; Cy = $cy; R = $r; Fill = $fill } }
+function New-Polygon($points, $fill) { @{ Kind = 'polygon'; Points = @($points); Fill = $fill } }
+function New-Line($points, [double]$width, $color) { @{ Kind = 'line'; Points = @($points); Width = $width; Color = $color } }
 
-# The full mark: the spiral as a stroke that's thin at the centre and
-# swells towards the tail, drawn as its outline, with round ends
-function Get-FullMark {
-    $p = Get-Spiral 50 49 33 2.1 70 0.05
+# The spiral as a stroke that's w0 wide at the centre and swells to w1 at
+# the tail, drawn as its outline, with round ends
+function Get-Brush([double]$cx, [double]$cy, [double]$R, [double]$turns, [double]$endDeg, [double]$w0, [double]$w1, $col) {
+    $p = Get-Spiral $cx $cy $R $turns $endDeg 0.05
     $tmax = $p[$p.Count - 1][0]
-    $w0 = 2.2; $w1 = 9
     $left = New-Object System.Collections.ArrayList; $right = New-Object System.Collections.ArrayList
     for ($i = 0; $i -lt $p.Count; $i++) {
         $a = $p[[math]::Max(0, $i - 1)]; $b = $p[[math]::Min($p.Count - 1, $i + 1)]
@@ -67,22 +74,140 @@ function Get-FullMark {
     }
     $right.Reverse()
     $first = $p[0]; $last = $p[$p.Count - 1]
-    @(
-        (New-Circle 50 50 46 $HEAD),
-        @{ Kind = 'polygon'; Points = (@($left) + @($right)); Fill = $SPIRAL },
-        (New-Circle $first[1] $first[2] ($w0 / 2) $SPIRAL),
-        (New-Circle $last[1] $last[2] ($w1 / 2) $SPIRAL)
-    )
+    New-Polygon (@($left) + @($right)) $col
+    New-Circle $first[1] $first[2] ($w0 / 2) $col
+    New-Circle $last[1] $last[2] ($w1 / 2) $col
 }
 
-# The small cut: one and a bit turns, a heavy even line, a slightly bigger
-# head, so it still reads as a spiral at 16 px
+# The spiral as an even line, for the small cut
+function Get-SpiralLine([double]$cx, [double]$cy, [double]$R, [double]$turns, [double]$endDeg, [double]$width, $col) {
+    $p = Get-Spiral $cx $cy $R $turns $endDeg 0.08
+    $pts = New-Object System.Collections.ArrayList
+    foreach ($q in $p) { [void]$pts.Add(@($q[1], $q[2])) }
+    New-Line $pts $width $col
+}
+
+# An eye: an oval rx by ry around (cx, cy), tipped rot degrees clockwise
+function Get-Eye([double]$cx, [double]$cy, [double]$rx, [double]$ry, [double]$rot, $col) {
+    $c = [math]::Cos($rot * [math]::PI / 180); $s = [math]::Sin($rot * [math]::PI / 180)
+    $pts = New-Object System.Collections.ArrayList
+    for ($i = 0; $i -lt 64; $i++) {
+        $th = 2 * [math]::PI * $i / 64
+        $x = $rx * [math]::Cos($th); $y = $ry * [math]::Sin($th)
+        [void]$pts.Add(@(($cx + $x * $c - $y * $s), ($cy + $x * $s + $y * $c)))
+    }
+    New-Polygon $pts $col
+}
+
+# The head: an oval a little taller than wide, and a little narrower at the
+# chin than at the brow, like an egg. a = half width, b = half height,
+# k = how much the chin narrows.
+function Get-Head([double]$a, [double]$b, [double]$k, $col) {
+    $pts = New-Object System.Collections.ArrayList
+    for ($i = 0; $i -lt 96; $i++) {
+        $th = 2 * [math]::PI * $i / 96; $sn = [math]::Sin($th)
+        [void]$pts.Add(@((50 + $a * [math]::Cos($th) * (1 - $k * $sn)), (50 + $b * $sn)))
+    }
+    New-Polygon $pts $col
+}
+
+# A leaf from its base (bx, by) towards its tip (tx, ty), wid wide at most,
+# its midline bowed sideways by bend, and its tip curling further the same
+# way. With a vein colour, a midrib and side veins branching off it.
+function Get-Leaf([double]$bx, [double]$by, [double]$tx, [double]$ty, [double]$wid, [double]$bend, $col, $vein = $null, [double]$vw = 1.6) {
+    # A touch smaller than the numbers say: the tip pulled 8% towards the
+    # base, the width 10% narrower
+    $tx = $bx + 0.92 * ($tx - $bx); $ty = $by + 0.92 * ($ty - $by)
+    $dx = $tx - $bx; $dy = $ty - $by; $len = [math]::Sqrt($dx * $dx + $dy * $dy)
+    $ux = $dx / $len; $uy = $dy / $len
+    # The midline: a quadratic from base to tip, bowed sideways by bend
+    $cx = $bx + 0.5 * $dx - $uy * $bend; $cy = $by + 0.5 * $dy + $ux * $bend
+    $hmax = 0.62 * 0.9 * $wid
+    # Over the last 40% the midline curls a few units further, so the tip flicks
+    $hook = [math]::Sign($bend) * [math]::Min(0.11 * $len, 5.5)
+    # Not $mid or $p: scriptblocks see the caller's names, so keep these apart
+    $spine = {
+        param([double]$t)
+        $px = (1 - $t) * (1 - $t) * $bx + 2 * $t * (1 - $t) * $cx + $t * $t * $tx
+        $py = (1 - $t) * (1 - $t) * $by + 2 * $t * (1 - $t) * $cy + $t * $t * $ty
+        # 0.0, not 0: with an int first, Max picks its int overload
+        $h = [math]::Max(0.0, ($t - 0.6) / 0.4); $h = $h * $h * $hook
+        , @(($px - $uy * $h), ($py + $ux * $h))
+    }
+    # A point on the midline, the unit normal there, and the half width there
+    $at = {
+        param([double]$t)
+        $s0 = & $spine $t
+        $sa = & $spine ([math]::Max(0.0, $t - 0.004)); $sb = & $spine ([math]::Min(1.0, $t + 0.004))
+        $gx = $sb[0] - $sa[0]; $gy = $sb[1] - $sa[1]
+        $gl = [math]::Sqrt($gx * $gx + $gy * $gy)
+        # Rounded at both ends, widest a little before the middle
+        $hw = $hmax * [math]::Pow([math]::Max(0.0, [math]::Sin([math]::PI * [math]::Pow($t, 0.85))), 0.9)
+        , @($s0[0], $s0[1], (-$gy / $gl), ($gx / $gl), $hw)
+    }
+    $steps = 56
+    $outline = New-Object System.Collections.ArrayList
+    for ($i = 0; $i -le $steps; $i++) { $v = & $at ($i / $steps); [void]$outline.Add(@(($v[0] + $v[2] * $v[4]), ($v[1] + $v[3] * $v[4]))) }
+    for ($i = $steps; $i -ge 0; $i--) { $v = & $at ($i / $steps); [void]$outline.Add(@(($v[0] - $v[2] * $v[4]), ($v[1] - $v[3] * $v[4]))) }
+    New-Polygon $outline $col
+    if ($vein) {
+        $rib = New-Object System.Collections.ArrayList
+        for ($i = 2; $i -le 46; $i++) { $v = & $at ($i / $steps); [void]$rib.Add(@($v[0], $v[1])) }
+        New-Line $rib $vw $vein
+        $branches = if ($len -gt 30) { 0.2, 0.36, 0.52, 0.68 } elseif ($len -gt 14) { 0.3, 0.55 } else { @() }
+        foreach ($t0 in $branches) {
+            foreach ($side in 1, -1) {
+                # A quadratic from the midrib out towards the edge, curving tipwards
+                $v0 = & $at $t0; $vq = & $at ($t0 + 0.06); $ve = & $at ($t0 + 0.15)
+                $qx = $vq[0] + $side * $vq[2] * 0.4 * $vq[4]; $qy = $vq[1] + $side * $vq[3] * 0.4 * $vq[4]
+                $ex = $ve[0] + $side * $ve[2] * 0.72 * $ve[4]; $ey = $ve[1] + $side * $ve[3] * 0.72 * $ve[4]
+                $branch = New-Object System.Collections.ArrayList
+                for ($j = 0; $j -le 10; $j++) {
+                    $u = $j / 10
+                    [void]$branch.Add(@(((1 - $u) * (1 - $u) * $v0[0] + 2 * $u * (1 - $u) * $qx + $u * $u * $ex),
+                                        ((1 - $u) * (1 - $u) * $v0[1] + 2 * $u * (1 - $u) * $qy + $u * $u * $ey)))
+                }
+                New-Line $branch ($vw * 0.65) $vein
+            }
+        }
+    }
+}
+
+# The shapes scaled by k about (50, 50), then moved so that point lands on (x0, y0)
+function Move-Shapes($shapes, [double]$x0, [double]$y0, [double]$k) {
+    foreach ($sh in $shapes) {
+        $pts = New-Object System.Collections.ArrayList
+        foreach ($q in @($sh.Points)) { if ($q) { [void]$pts.Add(@(($x0 + $k * ($q[0] - 50)), ($y0 + $k * ($q[1] - 50)))) } }
+        switch ($sh.Kind) {
+            'circle' { New-Circle ($x0 + $k * ($sh.Cx - 50)) ($y0 + $k * ($sh.Cy - 50)) ($sh.R * $k) $sh.Fill }
+            'polygon' { New-Polygon $pts $sh.Fill }
+            'line' { New-Line $pts ($sh.Width * $k) $sh.Color }
+        }
+    }
+}
+
+# The full mark: the face, a little smaller and lower so the leaves sit on
+# its crown, then the leaves over it: one sweeping left and one right,
+# drooping past the head's sides, and a small one standing at the top
+function Get-FullMark {
+    $face = @(Get-Head 43 48 0.09 $HEAD) +
+            @(Get-Eye 33.5 37.5 7.6 10.4 -7 $FACE) + @(Get-Eye 66.5 40 6.6 9 6 $FACE) +
+            @(Get-Brush 50 67 16 1.9 200 1.8 6 $FACE)
+    @(Move-Shapes $face 50 58 0.84) +
+        @(Get-Leaf 41 23 95 50 16 -9 $LEAF $HEAD) +
+        @(Get-Leaf 59 22 5 51 17 9 $LEAF $HEAD) +
+        @(Get-Leaf 51 22 41 3 8 -3 $LEAF $HEAD 1.2)
+}
+
+# The small cut, to read at 16 px: bigger eyes, a mouth of one even turn,
+# and two broad plain leaves, no veins and no top leaf
 function Get-SmallMark {
-    $p = Get-Spiral 50 50 30 1.3 60 0.12
-    @(
-        (New-Circle 50 50 48 $HEAD),
-        @{ Kind = 'line'; Points = @($p | ForEach-Object { , @($_[1], $_[2]) }); Width = 13; Color = $SPIRAL }
-    )
+    $face = @(Get-Head 45 49.5 0.08 $HEAD) +
+            @(Get-Eye 32 36.5 10 13.2 -7 $FACE) + @(Get-Eye 68 39 8.8 11.6 6 $FACE) +
+            @(Get-SpiralLine 50 69 14 1.05 200 8.5 $FACE)
+    @(Move-Shapes $face 50 56 0.88) +
+        @(Get-Leaf 40 25 97 50 19 -9 $LEAF) +
+        @(Get-Leaf 60 24 3 51 20 9 $LEAF)
 }
 
 # --- SVG ---------------------------------------------------------------
@@ -95,7 +220,7 @@ function ConvertTo-Svg($shapes) {
         switch ($s.Kind) {
             'circle' { "<circle cx='$(Format-Num $s.Cx)' cy='$(Format-Num $s.Cy)' r='$(Format-Num $s.R)' fill='$($s.Fill)'/>" }
             'polygon' { "<path d='$(Get-PathData $s.Points)Z' fill='$($s.Fill)'/>" }
-            'line' { "<path d='$(Get-PathData $s.Points)' fill='none' stroke='$($s.Color)' stroke-width='$($s.Width)' stroke-linecap='round' stroke-linejoin='round'/>" }
+            'line' { "<path d='$(Get-PathData $s.Points)' fill='none' stroke='$($s.Color)' stroke-width='$(Format-Num $s.Width)' stroke-linecap='round' stroke-linejoin='round'/>" }
         }
     }
     "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'>" + ($body -join '') + '</svg>'
@@ -182,8 +307,9 @@ Write-Ico "$resources\app_icon.ico" $pictures
 $header = @"
 #pragma once
 
-// Kodama's logo, the small cut: one spiral in a round head, denim and
-// shirt-white, drawn to read at 16 to 24 px. Made by
+// Kodama's logo, the small cut: a denim face with shirt-white eyes and
+// spiral mouth, and two gold leaves for hair, drawn to read at 16 to 24 px.
+// Made by
 // resources/logo/make_logo.ps1 from the same shapes as the app icon: change
 // it there and run it again, rather than editing this file.
 // Load it with Fl_SVG_Image(nullptr, LOGO_SMALL), then scale() it.
