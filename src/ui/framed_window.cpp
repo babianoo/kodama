@@ -45,8 +45,13 @@ void FramedWindow::show(){
 // fl_xid(), the window's HWND
 #include <FL/platform.H>
 
+#include "ui/logo.h"
 #include "ui/theme.h"
 
+// The logo on the bar's left, as the system's bar has the app icon: its
+// size, and how far in from the window's edge
+static constexpr int LOGO = 16;
+static constexpr int LOGO_X = 10;
 // Each button's width: narrower than the system's 46, so the two glyphs
 // sit closer together
 static constexpr int BUTTON_W = 36;
@@ -91,10 +96,21 @@ Fl_SVG_Image* glyph_image(Glyph glyph, Fl_Color color){
     return image.get();
 }
 
+// The logo, made the first time it's asked for and kept for the program's
+// life. SVG, so it's sharp at any display scale.
+Fl_SVG_Image* logo_image(){
+    static Fl_SVG_Image* image = []{
+        auto* made = new Fl_SVG_Image(nullptr, LOGO_SMALL);
+        made->scale(LOGO, LOGO);
+        return made;
+    }();
+    return image;
+}
+
 } // namespace
 
-// The app's title bar: the window's title in the middle, minimize and close
-// on the right, and a thin line under it. Windows is told the rest
+// The app's title bar: the logo on the left, the window's title in the
+// middle, minimize and close on the right, and a thin line under it. Windows is told the rest
 // of it is the title bar, so it gets no mouse events there.
 class TitleBar : public Fl_Widget {
 public:
@@ -112,6 +128,10 @@ protected:
         // starts under it
         const Fl_Color bg = window()->color();
         fl_rectf(x(), y(), w(), h(), bg);
+
+        // Not dimmed while the window is inactive, like the system's icon.
+        // Inside the room the title leaves on the left.
+        logo_image()->draw(x() + LOGO_X, y() + (h() - LOGO) / 2);
 
         const bool active = static_cast<const FramedWindow*>(window())->is_active();
         if (const char* title = window()->label()){

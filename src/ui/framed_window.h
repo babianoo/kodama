@@ -6,8 +6,8 @@
 class TitleBar;
 
 // A top-level window that, on Windows, can have the app's own title bar
-// instead of the system's: the title, and minimize and close buttons drawn
-// in the app's look.
+// instead of the system's: the logo, the title, and minimize and close
+// buttons drawn in the app's look.
 //
 // Windows still treats the bar as the window's title bar, so dragging it,
 // snapping, Alt+Space and right-clicking it for the window menu, the

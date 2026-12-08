@@ -1,6 +1,7 @@
 // Windows only. Builds the app icon into kodama.exe, so Explorer, the
 // Start menu and a pinned taskbar button show it. src/main.cpp also loads
 // it by this name for the windows' title bars and taskbar buttons.
+// Made by logo/make_logo.ps1.
 APP_ICON ICON "app_icon.ico"
 
 // The app's fonts (fonts/OFL.txt), so the .exe is still one file.
