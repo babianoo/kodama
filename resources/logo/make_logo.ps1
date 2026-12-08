@@ -1,12 +1,15 @@
 # Makes Kodama's logo files from its geometry: a little face with leaves for
-# hair. Run it after changing anything here; it overwrites
+# hair, drawn like a cartoon, in ink outlines. Run it after changing anything
+# here; it overwrites
 #   resources/logo/logo.svg        the full mark: an egg-shaped head, two
 #                                  tall eyes, a brush spiral for a mouth, and
 #                                  two veined leaves draped over the crown,
-#                                  with a small one standing at the top
+#                                  with a small one standing at the top; a
+#                                  thick ink outline round it all, thin ones
+#                                  inside
 #   resources/logo/logo_small.svg  the cut for 24 px and smaller: the same
 #                                  outline, bigger eyes, an even-line mouth,
-#                                  plain leaves
+#                                  plain leaves, no inner lines
 #   resources/app_icon.ico         both, as the Windows app icon
 #   src/ui/logo.h                  the small cut, for the title bar
 # Windows only (System.Drawing draws the icon's pictures):
@@ -14,10 +17,11 @@
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 
-# The brand's denim, shirt-white and gold
+# The brand's denim, shirt-white, gold and ink
 $HEAD = '#2E4A6B'
 $FACE = '#F7F4EE'
 $LEAF = '#D9A441'
+$INK = '#1E2633'
 # Up to this size, in pixels, the icon uses the small cut
 $SMALL_MAX = 24
 $ICON_SIZES = 16, 20, 24, 32, 40, 48, 64, 96, 128, 256
@@ -57,6 +61,19 @@ function Get-Spiral($cx, $cy, $R, $turns, $endDeg, $step) {
 function New-Circle([double]$cx, [double]$cy, [double]$r, $fill) { @{ Kind = 'circle'; Cx = $cx; Cy = $cy; R = $r; Fill = $fill } }
 function New-Polygon($points, $fill) { @{ Kind = 'polygon'; Points = @($points); Fill = $fill } }
 function New-Line($points, [double]$width, $color) { @{ Kind = 'line'; Points = @($points); Width = $width; Color = $color } }
+
+# Copies of circles and polygons, outlined: a line `width` wide along their
+# edge, in `color`, with round corners. Optionally filled in another colour.
+function Add-Outline($shapes, $color, [double]$width, $fill = $null) {
+    foreach ($s in $shapes) {
+        $copy = $s.Clone()
+        if ($s.Kind -ne 'line') {
+            $copy.Stroke = $color; $copy.StrokeWidth = $width
+            if ($fill) { $copy.Fill = $fill }
+        }
+        $copy
+    }
+}
 
 # The spiral as a stroke that's w0 wide at the centre and swells to w1 at
 # the tail, drawn as its outline, with round ends
@@ -112,8 +129,8 @@ function Get-Head([double]$a, [double]$b, [double]$k, $col) {
     New-Polygon $pts $col
 }
 
-# The top of that head, above y = ycut: a cap, drawn in the leaves' colour
-# so no head shows in the notch between the leaves, where they part
+# The top of that head, above y = ycut: a cap, drawn in ink, so no head
+# shows in the notch between the leaves, where they part
 function Get-Crown([double]$a, [double]$b, [double]$k, [double]$ycut, $col) {
     $pts = New-Object System.Collections.ArrayList
     for ($i = 0; $i -lt 400; $i++) {
@@ -167,13 +184,18 @@ function Get-Leaf([double]$bx, [double]$by, [double]$tx, [double]$ty, [double]$w
         $rib = New-Object System.Collections.ArrayList
         for ($i = 2; $i -le 46; $i++) { $v = & $at ($i / $steps); [void]$rib.Add(@($v[0], $v[1])) }
         New-Line $rib $vw $vein
-        $branches = if ($len -gt 30) { 0.2, 0.36, 0.52, 0.68 } elseif ($len -gt 14) { 0.3, 0.55 } else { @() }
-        foreach ($t0 in $branches) {
+        $branches = @(if ($len -gt 30) { 0.2, 0.36, 0.52, 0.68 } elseif ($len -gt 14) { 0.28, 0.5 })
+        for ($b = 0; $b -lt $branches.Count; $b++) {
+            # Shorter towards the tip, as on a real leaf: the first pair
+            # reaches 75% of the way to the edge, the last 40%, and each
+            # runs less far along the leaf
+            $k = if ($branches.Count -gt 1) { $b / ($branches.Count - 1) } else { 0.0 }
+            $t0 = $branches[$b]; $reach = 0.75 - 0.35 * $k; $span = 0.15 - 0.065 * $k
             foreach ($side in 1, -1) {
                 # A quadratic from the midrib out towards the edge, curving tipwards
-                $v0 = & $at $t0; $vq = & $at ($t0 + 0.06); $ve = & $at ($t0 + 0.15)
-                $qx = $vq[0] + $side * $vq[2] * 0.4 * $vq[4]; $qy = $vq[1] + $side * $vq[3] * 0.4 * $vq[4]
-                $ex = $ve[0] + $side * $ve[2] * 0.72 * $ve[4]; $ey = $ve[1] + $side * $ve[3] * 0.72 * $ve[4]
+                $v0 = & $at $t0; $vq = & $at ($t0 + 0.4 * $span); $ve = & $at ($t0 + $span)
+                $qx = $vq[0] + $side * $vq[2] * 0.55 * $reach * $vq[4]; $qy = $vq[1] + $side * $vq[3] * 0.55 * $reach * $vq[4]
+                $ex = $ve[0] + $side * $ve[2] * $reach * $ve[4]; $ey = $ve[1] + $side * $ve[3] * $reach * $ve[4]
                 $branch = New-Object System.Collections.ArrayList
                 for ($j = 0; $j -le 10; $j++) {
                     $u = $j / 10
@@ -191,40 +213,56 @@ function Move-Shapes($shapes, [double]$x0, [double]$y0, [double]$k) {
     foreach ($sh in $shapes) {
         $pts = New-Object System.Collections.ArrayList
         foreach ($q in @($sh.Points)) { if ($q) { [void]$pts.Add(@(($x0 + $k * ($q[0] - 50)), ($y0 + $k * ($q[1] - 50)))) } }
-        switch ($sh.Kind) {
+        $moved = switch ($sh.Kind) {
             'circle' { New-Circle ($x0 + $k * ($sh.Cx - 50)) ($y0 + $k * ($sh.Cy - 50)) ($sh.R * $k) $sh.Fill }
             'polygon' { New-Polygon $pts $sh.Fill }
             'line' { New-Line $pts ($sh.Width * $k) $sh.Color }
         }
+        if ($sh.Stroke) { $moved.Stroke = $sh.Stroke; $moved.StrokeWidth = $sh.StrokeWidth * $k }
+        $moved
     }
 }
 
 # The full mark: the face, a little smaller and lower so the leaves sit on
 # its crown, then the leaves over it: one sweeping left and one right,
-# drooping past the head's sides, and a small one standing at the top
+# drooping past the head's sides, and a small one standing at the top.
+# All of it in ink outlines, like a cartoon: first the whole silhouette in
+# ink, a thick line round it, then each part with a thin line along its
+# edge. Each leaf goes on whole, veins and all, so one on top hides the
+# lines of the one under it. Then all of it a touch smaller, so the thick
+# line stays inside the square.
 function Get-FullMark {
+    $head = @(Get-Head 43 48 0.09 $HEAD)
+    # A mouth of one and a half turns with a fuller start, so its centre
+    # stays open with a line round it
+    $mouth = @(Get-Brush 50 67 16 1.5 200 3.2 6.6 $FACE)
+    $leaves = @(Get-Leaf 41 23 95 50 16 -9 $LEAF $INK), @(Get-Leaf 59 22 5 51 17 9 $LEAF $INK), @(Get-Leaf 51 22 41 3 8 -3 $LEAF $INK 1.2)
+    $leafPolys = @($leaves | ForEach-Object { $_ } | Where-Object { $_.Kind -eq 'polygon' })
     # Not $face: names ignore case, so that would be $FACE, the colour
-    $parts = @(Get-Head 43 48 0.09 $HEAD) + @(Get-Crown 43 48 0.09 18 $LEAF) +
-             @(Get-Eye 33.5 37.5 7.6 10.4 -7 $FACE) + @(Get-Eye 66.5 40 6.6 9 6 $FACE) +
-             @(Get-Brush 50 67 16 1.9 200 1.8 6 $FACE)
-    @(Move-Shapes $parts 50 58 0.84) +
-        @(Get-Leaf 41 23 95 50 16 -9 $LEAF $HEAD) +
-        @(Get-Leaf 59 22 5 51 17 9 $LEAF $HEAD) +
-        @(Get-Leaf 51 22 41 3 8 -3 $LEAF $HEAD 1.2)
+    $parts = @(Add-Outline $head $INK 1.6) +
+             # The crown, where the leaves part, is ink: part of the thick line
+             @(Get-Crown 43 48 0.09 18 $INK) +
+             @(Add-Outline (@(Get-Eye 33.5 37.5 7.6 10.4 -7 $FACE) + @(Get-Eye 66.5 40 6.6 9 6 $FACE)) $INK 1.4) +
+             # The mouth's line is drawn behind it, as one, so its end caps
+             # leave no seams
+             @(Add-Outline $mouth $INK 2.4 $INK) + $mouth
+    $all = @(Add-Outline (@(Move-Shapes $head 50 58 0.84) + $leafPolys) $INK 7 $INK) + @(Move-Shapes $parts 50 58 0.84)
+    foreach ($leaf in $leaves) { $all += @(Add-Outline $leaf $INK 1.8) }
+    Move-Shapes $all 50 49 0.95
 }
 
 # The small cut, to read at 16 px: the same outline, so the same egg-shaped
 # head, the notch between the leaves, their drooping tips and the top leaf,
-# but the face a touch bigger, bigger eyes, a mouth of one even turn, and
-# no veins
+# and the thick ink line round it all, but the face a touch bigger, bigger
+# eyes, a mouth of one even turn, and no veins or inner lines
 function Get-SmallMark {
-    $parts = @(Get-Head 43 48 0.1 $HEAD) + @(Get-Crown 43 48 0.1 18 $LEAF) +
+    $head = @(Get-Head 43 48 0.1 $HEAD)
+    $leaves = @(Get-Leaf 42 20 97 46 15 -8 $LEAF) + @(Get-Leaf 58 19 3 47 16 8 $LEAF) + @(Get-Leaf 51 21 41 1 12 -3 $LEAF)
+    $parts = $head + @(Get-Crown 43 48 0.1 18 $INK) +
              @(Get-Eye 32.5 39 9.6 12.6 -7 $FACE) + @(Get-Eye 67.5 41.5 8.4 11 6 $FACE) +
              @(Get-SpiralLine 50 70 13 1.05 200 8.5 $FACE)
-    @(Move-Shapes $parts 50 57 0.9) +
-        @(Get-Leaf 42 20 97 46 15 -8 $LEAF) +
-        @(Get-Leaf 58 19 3 47 16 8 $LEAF) +
-        @(Get-Leaf 51 21 41 1 12 -3 $LEAF)
+    $all = @(Add-Outline (@(Move-Shapes $head 50 57 0.9) + $leaves) $INK 8 $INK) + @(Move-Shapes $parts 50 57 0.9) + $leaves
+    Move-Shapes $all 50 48.5 0.92
 }
 
 # --- SVG ---------------------------------------------------------------
@@ -234,9 +272,10 @@ function Get-PathData($points) { 'M' + (($points | ForEach-Object { (Format-Num 
 # Single quotes throughout, so it can sit in a C++ string as it is
 function ConvertTo-Svg($shapes) {
     $body = foreach ($s in $shapes) {
+        $line = if ($s.Stroke) { " stroke='$($s.Stroke)' stroke-width='$(Format-Num $s.StrokeWidth)' stroke-linejoin='round'" } else { '' }
         switch ($s.Kind) {
-            'circle' { "<circle cx='$(Format-Num $s.Cx)' cy='$(Format-Num $s.Cy)' r='$(Format-Num $s.R)' fill='$($s.Fill)'/>" }
-            'polygon' { "<path d='$(Get-PathData $s.Points)Z' fill='$($s.Fill)'/>" }
+            'circle' { "<circle cx='$(Format-Num $s.Cx)' cy='$(Format-Num $s.Cy)' r='$(Format-Num $s.R)' fill='$($s.Fill)'$line/>" }
+            'polygon' { "<path d='$(Get-PathData $s.Points)Z' fill='$($s.Fill)'$line/>" }
             'line' { "<path d='$(Get-PathData $s.Points)' fill='none' stroke='$($s.Color)' stroke-width='$(Format-Num $s.Width)' stroke-linecap='round' stroke-linejoin='round'/>" }
         }
     }
@@ -256,15 +295,24 @@ function Get-Png($shapes, $size) {
     $g = [Drawing.Graphics]::FromImage($hi)
     $g.SmoothingMode = 'AntiAlias'; $g.Clear([Drawing.Color]::Transparent)
     foreach ($s in $shapes) {
+        $pen = $null
+        if ($s.Stroke) {
+            $pen = New-Object Drawing.Pen (ConvertTo-Color $s.Stroke), ([float]($s.StrokeWidth * $k))
+            $pen.LineJoin = 'Round'
+        }
         switch ($s.Kind) {
             'circle' {
                 $brush = New-Object Drawing.SolidBrush (ConvertTo-Color $s.Fill)
-                $g.FillEllipse($brush, [float](($s.Cx - $s.R) * $k), [float](($s.Cy - $s.R) * $k), [float](2 * $s.R * $k), [float](2 * $s.R * $k))
+                $box = @([float](($s.Cx - $s.R) * $k), [float](($s.Cy - $s.R) * $k), [float](2 * $s.R * $k), [float](2 * $s.R * $k))
+                $g.FillEllipse($brush, $box[0], $box[1], $box[2], $box[3])
+                if ($pen) { $g.DrawEllipse($pen, $box[0], $box[1], $box[2], $box[3]); $pen.Dispose() }
                 $brush.Dispose()
             }
             'polygon' {
                 $brush = New-Object Drawing.SolidBrush (ConvertTo-Color $s.Fill)
-                $g.FillPolygon($brush, (ConvertTo-PointArray $s.Points $k))
+                $points = ConvertTo-PointArray $s.Points $k
+                $g.FillPolygon($brush, $points)
+                if ($pen) { $g.DrawPolygon($pen, $points); $pen.Dispose() }
                 $brush.Dispose()
             }
             'line' {
@@ -325,8 +373,8 @@ $header = @"
 #pragma once
 
 // Kodama's logo, the small cut: a denim face with shirt-white eyes and
-// spiral mouth, and two gold leaves for hair, drawn to read at 16 to 24 px.
-// Made by
+// spiral mouth, gold leaves for hair, and a thick ink line round it all,
+// drawn to read at 16 to 24 px. Made by
 // resources/logo/make_logo.ps1 from the same shapes as the app icon: change
 // it there and run it again, rather than editing this file.
 // Load it with Fl_SVG_Image(nullptr, LOGO_SMALL), then scale() it.
