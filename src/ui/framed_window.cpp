@@ -418,6 +418,10 @@ void FramedWindow::show(){
         Fl::get_mouse(mouse_x, mouse_y);
         Fl::screen_work_area(sx, sy, sw, sh, mouse_x, mouse_y);
         position(sx + std::max(0, (sw - w()) / 2), sy + std::max(0, (sh - h()) / 2));
+        // With more than one screen, FLTK would put the app's first window
+        // with its corner at the mouse, kept on the screen but not off the
+        // taskbar. Told the screen, it keeps the place above.
+        screen_num(Fl::screen_num(mouse_x, mouse_y));
     }
 
     // Only for the HWND show() makes
