@@ -32,6 +32,11 @@ struct AnkiCardTemplate {
 void anki_create_model(const std::string& name, const std::vector<std::string>& fields, const std::string& css,
                        const std::vector<AnkiCardTemplate>& templates);
 
+// Adds an empty field to note type model, at index (0 is first). Anki
+// counts it as a change to the collection's structure, so its next sync
+// is a one-way one.
+void anki_add_model_field(const std::string& model, const std::string& field, int index);
+
 // A note type's styling, and the kinds of card it makes
 std::string anki_model_css(const std::string& model);
 std::vector<AnkiCardTemplate> anki_model_templates(const std::string& model);

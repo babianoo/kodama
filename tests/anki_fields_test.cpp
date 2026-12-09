@@ -35,7 +35,18 @@ int main(){
     CHECK(guess(mining, CardPart::Meaning) == "MainDefinition");
     CHECK(guess(mining, CardPart::Sentence) == "Sentence");
     CHECK(guess(mining, CardPart::Audio) == "SentenceAudio");
+    CHECK(guess(mining, CardPart::WordAudio) == "ExpressionAudio");
     CHECK(guess(mining, CardPart::Picture) == "Picture");
+    CHECK(guess(basic, CardPart::WordAudio).empty());
+
+    // One audio field is the sentence's, whatever comes first
+    const std::vector<std::string> one_audio{"Word", "Audio", "Sentence"};
+    CHECK(guess(one_audio, CardPart::Audio) == "Audio");
+    CHECK(guess(one_audio, CardPart::WordAudio).empty());
+    const std::vector<std::string> word_audio_only{"Word", "Word Audio", "Meaning"};
+    CHECK(guess(word_audio_only, CardPart::WordAudio) == "Word Audio");
+    CHECK(guess(word_audio_only, CardPart::Audio).empty());
+    CHECK(guess(word_audio_only, CardPart::Word) == "Word");
 
     // Spaces and case don't matter
     const std::vector<std::string> spaced{"vocab kanji", "Vocab Reading", "Vocab English", "sentence audio", "Image"};
@@ -60,6 +71,7 @@ int main(){
     }
     // The word first, so it's what Anki checks for duplicates
     CHECK(kodama.front() == "Word");
+    CHECK(kodama[static_cast<size_t>(CardPart::WordAudio)] == KODAMA_WORD_AUDIO_FIELD);
 
     // The search for the note a duplicate is like
     CHECK(anki_field_search("Kodama", "Word", "予備") == "\"note:Kodama\" \"Word:予備\"");

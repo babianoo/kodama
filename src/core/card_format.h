@@ -28,6 +28,8 @@ struct CardContent {
     // As stored in Anki's media folder. Empty for none.
     std::string audio_file;
     std::string picture_file;
+    // The word said on its own (word_audio.h), also in the media folder
+    std::string word_audio_file;
 };
 
 // The card's fields as HTML, each in the field Settings > Anki says, made
@@ -37,7 +39,9 @@ struct CardContent {
 // {glossary-brief}<br>{conjugation}<br>{url}" on the back):
 //
 // - the sentence, with the highlight in a bigger teal span
-// - the word and its reading as 悩む【なやむ】 when they share a field
+// - the word and its reading as 悩む【なやむ】 when they share a field,
+//   followed by the word's audio as [sound:...] when it's there too, like
+//   the template's {audio}
 // - the meanings as Yomitan's glossary, laid out like Jitendex's: in a
 //   left-aligned "yomitan-glossary" div, the senses numbered ①②③ under
 //   their parts of speech, each gloss on a line of its own, followed by

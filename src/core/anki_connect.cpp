@@ -87,6 +87,10 @@ void anki_create_model(const std::string& name, const std::vector<std::string>& 
     });
 }
 
+void anki_add_model_field(const std::string& model, const std::string& field, int index){
+    request("modelFieldAdd", {{"modelName", model}, {"fieldName", field}, {"index", index}});
+}
+
 std::string anki_model_css(const std::string& model){
     const json result = request("modelStyling", {{"modelName", model}});
     try {

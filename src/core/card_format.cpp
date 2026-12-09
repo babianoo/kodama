@@ -165,13 +165,15 @@ std::vector<std::pair<std::string, std::string>> format_card(const CardContent& 
         } else if (here(CardPart::Reading)){
             head = escape(card.reading);
         }
+        // Right after them, like the template's {audio}
+        if (here(CardPart::WordAudio) && !card.word_audio_file.empty()) head += "[sound:" + card.word_audio_file + "]";
         append(html, head, "<br>");
 
         const std::string gloss = !here(CardPart::Meaning) ? ""
                                 : card.glossary_html.empty() ? glossary(card.meaning) : card.glossary_html;
         if (!gloss.empty()){
-            // After the word, the template's "{audio} {pitch-accents}<br>",
-            // which has neither
+            // After the word and its audio, the rest of the template's
+            // "{audio} {pitch-accents}<br>", which has no pitch accents
             if (!head.empty()) html += " <br>";
             else if (!html.empty()) html += "<br>";
             html += gloss + AFTER_GLOSSARY;

@@ -1,12 +1,15 @@
 #pragma once
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
 
+#include "core/audio_decode.h"
 #include "core/image.h"
 #include "core/screen_frames.h"
+#include "core/word_audio.h"
 #include "ui/framed_window.h"
 
 // Only pointers and references to these are stored here, so the full
@@ -65,7 +68,10 @@ struct AddedCard {
 };
 
 // The window "Add to Anki" opens: the card's text in fields that can be
-// edited (the word big, with its reading beside it), formatted like the
+// edited (the word big, with its reading beside it, and when Settings >
+// Anki has a source for it, the word's audio to hear and whether the card
+// gets it, fetched as the window opens and when the word or reading is
+// edited), formatted like the
 // user's Yomitan cards when added (see format_card()), whether it gets the
 // audio (drawn small, and played to check it), and the screenshot with a
 // rectangle to crop it to, which starts where the last card's crop was.
@@ -103,6 +109,12 @@ private:
     Backdrop* backdrop = nullptr;
     ClipboardInput* word_input = nullptr;
     ClipboardInput* reading_input = nullptr;
+    // Right of the reading, hidden when there's no source for word audio:
+    // a button to hear it and whether the card gets it, or in their place
+    // that it's being looked for, or isn't there
+    Fl_Button* word_play_btn = nullptr;
+    Fl_Check_Button* word_audio_check = nullptr;
+    Fl_Box* word_audio_info = nullptr;
     ClipboardInput* meaning_input = nullptr;
     ClipboardInput* sentence_input = nullptr;
     ClipboardInput* highlight_input = nullptr;
@@ -131,6 +143,23 @@ private:
     // Created on the first play, so a machine without audio output only
     // finds out then
     std::unique_ptr<ClipPlayer> player;
+    // Whether what player plays is the word's audio rather than the line
+    bool playing_word = false;
+
+    // The word's audio: what it was last asked for, and what was found.
+    // word_audio is null while it's being fetched, and when there's no
+    // source to ask.
+    std::string word_audio_word, word_audio_reading;
+    WordAudioSources word_audio_sources;
+    std::shared_ptr<const WordAudioResult> word_audio;
+    // Decoded on its first play. Empty until then.
+    DecodedAudio word_samples;
+    // Counts the fetches, so only the latest one's result is shown
+    unsigned word_audio_fetch = 0;
+    // What each fetch found, by fetch_key(), for as long as the app runs, so
+    // a word that comes up again isn't asked for again. Not when a source
+    // couldn't be reached: that one is asked again.
+    std::map<std::string, std::shared_ptr<const WordAudioResult>> word_audio_found;
 
     // Static because FLTK callbacks are plain functions; the CardWindow
     // comes in through data.
@@ -139,6 +168,12 @@ private:
     static void on_play(Fl_Widget* w, void* data);
     // A few times a second while playing: notices the end
     static void on_play_tick(void* data);
+    static void on_word_play(Fl_Widget* w, void* data);
+    // The word or reading typed in: fetches its audio once typing stops
+    static void on_word_edited(Fl_Widget* w, void* data);
+    static void on_word_settled(void* data);
+    // Runs on the UI thread, called by Fl::awake() from a fetch
+    static void on_word_audio_fetched(void* data);
 
     void add();
     void stop_playing();
@@ -154,4 +189,12 @@ private:
     void save_crop();
     // Shows where the card will go, as the settings are now
     void refresh_destination();
+    // Fetches the audio of the word and reading as they're typed now, from
+    // the sources the settings have now, unless it's been fetched already
+    void fetch_word_audio();
+    // Shows word_audio: being looked for, found, or not
+    void show_word_audio();
+    // The word's audio if the card is to get it: found for the word and
+    // reading as they are, and ticked. Null if not.
+    const WordAudio* word_audio_for_card() const;
 };

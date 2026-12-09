@@ -207,6 +207,12 @@ Everything is in **Settings**:
   added to Anki with your first card. With another note type, fields are
   guessed from their names. Needs Anki running with the
   [AnkiConnect](https://ankiweb.net/shared/info/2055492159) add-on.
+  Cards can also get the **word's audio**, the word said on its own,
+  like Yomitan's. Kodama comes with none: it's fetched as the card window
+  opens, from a URL of your own with `{term}` and `{reading}` in it (e.g.
+  a Yomitan local audio server's), and from JapanesePod101 if you tick it.
+  Both are off until you set them. The card window then has a button to
+  hear it beside the reading, and a box to leave it off.
 
 Hover over a setting for more on what it does.
 
@@ -406,7 +412,9 @@ The app listens to everything your computer plays, so:
 - No tray icon or start-with-Windows yet.
 - Pictures in dictionary entries (a few hundred words have one) aren't
   shown or put on cards.
-- Cards have no word audio or pitch accent: the dictionary has neither.
+- Cards have no pitch accent: the dictionary has none.
+- Word audio comes only from where you point it (Settings > Anki). The
+  card window can play MP3, WAV and FLAC; other kinds still go on the card.
 
 See [PLAN.md](PLAN.md) for the rest.
 
@@ -446,6 +454,11 @@ demand.
 Without the dictionary file, or for a search it has nothing for (in
 English, say), words are looked up on [jisho.org](https://jisho.org)
 instead.
+
+Only if you turn it on in Settings > Anki, a card's word audio is
+fetched from [JapanesePod101](https://www.japanesepod101.com), the way
+Yomitan fetches it. The recordings are Innovative Language Learning's;
+Kodama comes with none of them and has no agreement with them.
 
 ### The font
 

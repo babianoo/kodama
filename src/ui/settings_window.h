@@ -44,11 +44,13 @@ struct WhisperModel;
 // commands to bind to keys); on Windows, then the same for a game
 // controller, with whether one is connected. The Anki page has the deck
 // and note type to add cards to, which field gets each part of a card,
-// both listed from Anki, and the picture's quality. The Sources page, set apart at the
-// bottom of the sidebar, says which dictionary words are looked up in, how
-// old it is, with a button to get the latest; then the frequency list
-// shown beside each word, with a button to download or delete it; and
-// credits where they're from as their licences ask.
+// both listed from Anki, the picture's quality, and where the word's audio
+// comes from (JapanesePod101, off by default, and a URL of the user's
+// own). The Sources page, set apart at the bottom of the sidebar, says
+// which dictionary words are looked up in, how old it is, with a button to
+// get the latest; then the frequency list shown beside each word, with a
+// button to download or delete it; and credits where they're from as
+// their licences ask.
 //
 // Each setting is one short line; what it does in more detail is in its
 // tooltip. Changes go into the SettingsStore it was given as they're made,
@@ -101,7 +103,7 @@ private:
 
     // Owned by SettingsWindow as a member, so no new/delete anywhere.
     // Closing the window only hides it, so its settings stay as they were.
-    FramedWindow win{600, 476, "Settings"};
+    FramedWindow win{600, 566, "Settings"};
 
     // Created with new in the constructor and added to win, which deletes
     // them when it dies. Both are in sidebar order: categories[i] shows
@@ -167,6 +169,9 @@ private:
     ClipboardInput* quality_input = nullptr;
     // Whether cards' audio is brought to one loudness
     Fl_Check_Button* even_loudness_check = nullptr;
+    // Where the word's audio comes from. The URL is saved as it's typed.
+    Fl_Check_Button* jpod101_check = nullptr;
+    ClipboardInput* word_audio_url_input = nullptr;
     // Whether Anki could be reached, or why not
     Fl_Box* anki_status = nullptr;
     // The lists have been asked from Anki since the window was opened
@@ -226,6 +231,8 @@ private:
     static void on_anki_reload(Fl_Widget* w, void* data);
     static void on_quality(Fl_Widget* w, void* data);
     static void on_even_loudness(Fl_Widget* w, void* data);
+    static void on_jpod101(Fl_Widget* w, void* data);
+    static void on_word_audio_url(Fl_Widget* w, void* data);
     static void on_dictionary_action(Fl_Widget* w, void* data);
     static void on_frequency_action(Fl_Widget* w, void* data);
 

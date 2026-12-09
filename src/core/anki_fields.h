@@ -7,11 +7,14 @@
 
 #include "core/settings.h"
 
-// The parts of a card the app fills in, in the order Settings lists them
-enum class CardPart { Word, Reading, Meaning, Sentence, Audio, Picture };
-inline constexpr size_t CARD_PART_COUNT = 6;
+// The parts of a card the app fills in, in the order Settings lists them.
+// WordAudio is the word said on its own (word_audio.h); Audio is the
+// sentence's.
+enum class CardPart { Word, Reading, WordAudio, Meaning, Sentence, Audio, Picture };
+inline constexpr size_t CARD_PART_COUNT = 7;
 // Indexed by CardPart, as they're shown to the user
-inline constexpr const char* CARD_PART_NAMES[] = {"Word", "Reading", "Meaning", "Sentence", "Audio", "Picture"};
+inline constexpr const char* CARD_PART_NAMES[] = {"Word", "Reading", "Word audio", "Meaning", "Sentence", "Audio",
+                                                  "Picture"};
 
 // The setting saying which field part goes in
 std::string& field_for(AnkiSettings& settings, CardPart part);

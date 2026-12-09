@@ -8,6 +8,7 @@ std::string& field_for(AnkiSettings& settings, CardPart part){
     switch (part){
     case CardPart::Word: return settings.word_field;
     case CardPart::Reading: return settings.reading_field;
+    case CardPart::WordAudio: return settings.word_audio_field;
     case CardPart::Meaning: return settings.meaning_field;
     case CardPart::Sentence: return settings.sentence_field;
     case CardPart::Audio: return settings.audio_field;
@@ -31,9 +32,11 @@ static std::string normalize(const std::string& name){
 
 std::array<std::string, CARD_PART_COUNT> guess_fields(const std::vector<std::string>& fields){
     using Keywords = std::span<const char* const>;
-    // Most telling first. The meaning comes after the reading, so
-    // "ExpressionReading" goes to the reading, and the word last, so
-    // "Expression" is left for it.
+    // Most telling first. The word's audio comes before the sentence's, so
+    // "ExpressionAudio" goes to it rather than to "audio"; the meaning
+    // after the reading, so "ExpressionReading" goes to the reading; and
+    // the word last, so "Expression" is left for it.
+    static constexpr const char* WORD_AUDIO[] = {"wordaudio", "expressionaudio", "vocabaudio", "termaudio"};
     static constexpr const char* AUDIO[] = {"sentenceaudio", "audio", "sound"};
     static constexpr const char* PICTURE[] = {"picture", "image", "screenshot", "snapshot"};
     static constexpr const char* SENTENCE[] = {"sentence", "example", "context"};
@@ -41,7 +44,7 @@ std::array<std::string, CARD_PART_COUNT> guess_fields(const std::vector<std::str
     static constexpr const char* MEANING[] = {"meaning", "definition", "glossary", "english", "back"};
     static constexpr const char* WORD[] = {"word", "expression", "vocab", "kanji", "target", "front"};
     const std::pair<CardPart, Keywords> order[] = {
-        {CardPart::Audio, AUDIO}, {CardPart::Picture, PICTURE}, {CardPart::Sentence, SENTENCE},
+        {CardPart::WordAudio, WORD_AUDIO}, {CardPart::Audio, AUDIO}, {CardPart::Picture, PICTURE}, {CardPart::Sentence, SENTENCE},
         {CardPart::Reading, READING}, {CardPart::Meaning, MEANING}, {CardPart::Word, WORD},
     };
 

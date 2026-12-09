@@ -43,6 +43,18 @@ static void convert(json& j){
                 (*controller)["capture"] = *read_screen;
         }
     }
+
+    // Saved before cards had word audio. The default field is the Kodama
+    // note type's, which another note type is unlikely to have, so with
+    // another one the word's audio goes nowhere until a field is chosen.
+    const auto anki = j.find("anki");
+    if (anki != j.end() && anki->is_object() && !anki->contains("word_audio_field")){
+        const auto note_type = anki->find("note_type");
+        const bool kodama = note_type == anki->end() || !note_type->is_string()
+                         || note_type->get<std::string>() == AnkiSettings{}.note_type
+                         || note_type->get<std::string>().empty();
+        if (!kodama) (*anki)["word_audio_field"] = "";
+    }
 }
 
 // Saved by its id, not its number, so reordering Api can't change what an
@@ -62,9 +74,9 @@ static void from_json(const json& j, Api& api){
 // _WITH_DEFAULT: a key the file doesn't have keeps the field's default
 // instead of throwing.
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(AnkiSettings, deck, note_type, word_field, reading_field,
-                                                meaning_field, sentence_field, audio_field, picture_field,
-                                                picture_quality, crop_x, crop_y, crop_w, crop_h,
-                                                screen_card_audio, even_loudness)
+                                                word_audio_field, meaning_field, sentence_field, audio_field,
+                                                picture_field, picture_quality, crop_x, crop_y, crop_w, crop_h,
+                                                screen_card_audio, even_loudness, word_audio_url, word_audio_jpod101)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ApiSettings, auto_translate, deepl_key, last_api)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(BufferSettings, enabled, seconds, selection_seconds, shortcut,
                                                 capture_half, stash_shortcut, stash_chime, stash_transcribe,
@@ -148,11 +160,17 @@ void sanitize(Settings& settings){
         anki.note_type = defaults.note_type;
         anki.word_field = defaults.word_field;
         anki.reading_field = defaults.reading_field;
+        anki.word_audio_field = defaults.word_audio_field;
         anki.meaning_field = defaults.meaning_field;
         anki.sentence_field = defaults.sentence_field;
         anki.audio_field = defaults.audio_field;
         anki.picture_field = defaults.picture_field;
     }
+
+    // E.g. pasted with a line break
+    std::string& url = anki.word_audio_url;
+    url.erase(url.find_last_not_of(" \t\r\n") + 1);
+    url.erase(0, url.find_first_not_of(" \t\r\n"));
 
     // A crop that doesn't fit in a screenshot is no crop
     anki.picture_quality = std::clamp(anki.picture_quality, AnkiSettings::MIN_QUALITY, AnkiSettings::MAX_QUALITY);

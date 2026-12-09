@@ -23,7 +23,7 @@ static const CardContent CARD{
     .word = "悩む", .reading = "なやむ", .meaning = "[Godan verb with 'mu' ending] [Intransitive verb]\n1. to be worried; to be troubled\n2. to suffer (from)",
     .glossary_html = {},
     .sentence = "私だってもうちょっと悩んでたかも", .highlight = "悩んでた",
-    .audio_file = "kodama_1.wav", .picture_file = "kodama_1.jpg",
+    .audio_file = "kodama_1.wav", .picture_file = "kodama_1.jpg", .word_audio_file = {},
 };
 
 // Like the Immersion Deck: the sentence on the front, everything about
@@ -159,6 +159,31 @@ static void test_dictionary_entry(){
     CHECK(card_glossary("D", "", "li {}").empty());
 }
 
+// The word's audio: right after the word and reading when it shares their
+// field, as Yomitan's {audio} is, and on its own in a field of its own
+static void test_word_audio(){
+    CardContent card = CARD;
+    card.glossary_html = "<div>g</div>";
+    card.word_audio_file = "kodama_word_ab.mp3";
+    AnkiSettings s;
+    s.word_field = s.reading_field = s.word_audio_field = s.meaning_field = "Back";
+    s.sentence_field = s.audio_field = s.picture_field = "";
+    CHECK(field(format_card(card, s), "Back")
+          == "悩む【なやむ】[sound:kodama_word_ab.mp3] <br><div>g</div><br><br><a href=\"\"></a>");
+
+    // The defaults: the Kodama note type, a field each
+    const AnkiSettings defaults;
+    CHECK(field(format_card(card, defaults), "Word audio") == "[sound:kodama_word_ab.mp3]");
+    CHECK(field(format_card(card, defaults), "Word") == "悩む");
+
+    // None, and no field for it
+    card.word_audio_file.clear();
+    CHECK(field(format_card(card, defaults), "Word audio") == "(missing)");
+    card.word_audio_file = "kodama_word_ab.mp3";
+    s.word_audio_field = "";
+    CHECK(field(format_card(card, s), "Back").find("[sound:") == std::string::npos);
+}
+
 static void test_html_to_text(){
     // A sentence as the card has it
     CHECK(html_to_text("私の<span style=\"font-size:1.3em; color: #00828a;\">予備</span>の鎧です") == "私の予備の鎧です");
@@ -183,6 +208,7 @@ int main(){
     test_a_field_each();
     test_details();
     test_sense_groups();
+    test_word_audio();
     if (failures == 0) std::puts("All card format tests passed");
     return failures;
 }

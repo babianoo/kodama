@@ -164,12 +164,12 @@ add_subdirectory(external/whisper.cpp EXCLUDE_FROM_ALL)
 # miniaudio, for recording from the microphone. It's one header, compiled
 # once by its miniaudio.c. Its own CMakeLists.txt also builds decoders,
 # effect nodes and install rules, so it's built here instead, with only
-# device I/O. The definitions are PUBLIC: code that includes miniaudio.h
+# device I/O and its built-in decoders (MP3, WAV, FLAC), which play a
+# word's audio. The definitions are PUBLIC: code that includes miniaudio.h
 # has to see it as it was compiled.
 add_library(miniaudio STATIC external/miniaudio/miniaudio.c)
 target_include_directories(miniaudio PUBLIC external/miniaudio)
 target_compile_definitions(miniaudio PUBLIC
-    MA_NO_DECODING
     MA_NO_ENCODING
     MA_NO_GENERATION
     MA_NO_RESOURCE_MANAGER
@@ -191,6 +191,7 @@ add_executable(kodama
     src/core/anki_fields.cpp
     src/core/atomic_write.cpp
     src/core/audio_buffer.cpp
+    src/core/audio_decode.cpp
     src/core/bad_file.cpp
     src/core/card_format.cpp
     src/core/clip_player.cpp
@@ -231,6 +232,7 @@ add_executable(kodama
     src/core/transcriber.cpp
     src/core/transcript.cpp
     src/core/whisper_models.cpp
+    src/core/word_audio.cpp
     src/core/word_lookup.cpp
     src/core/zip_archive.cpp
     src/ui/audio_pane.cpp
@@ -510,6 +512,14 @@ add_executable(card_format_test tests/card_format_test.cpp src/core/card_format.
 target_compile_options(card_format_test PRIVATE -Wall -Wextra)
 target_include_directories(card_format_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
 add_test(NAME card_format COMMAND card_format_test)
+
+# Without a connection: what it gets from the sources is made up here
+add_executable(word_audio_test tests/word_audio_test.cpp src/core/word_audio.cpp src/core/audio_decode.cpp
+               src/core/http.cpp src/core/sha1.cpp src/core/media_encoding.cpp)
+target_compile_options(word_audio_test PRIVATE -Wall -Wextra)
+target_include_directories(word_audio_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(word_audio_test PRIVATE CURL::libcurl nlohmann_json::nlohmann_json miniaudio)
+add_test(NAME word_audio COMMAND word_audio_test)
 
 add_executable(ocr_text_test tests/ocr_text_test.cpp src/core/ocr_text.cpp)
 target_compile_options(ocr_text_test PRIVATE -Wall -Wextra)

@@ -1078,6 +1078,27 @@ void SettingsWindow::add_anki_settings(int x, int w){
                                    "playing. Play in the card window lets you hear it as the card gets it.");
     y += ROW_H;
 
+    // Where the word's audio comes from: nowhere until one is set
+    jpod101_check = new Fl_Check_Button(left, y, right - left, PILL_H, "Word audio from JapanesePod101");
+    jpod101_check->value(settings.get().anki.word_audio_jpod101);
+    jpod101_check->clear_visible_focus();
+    jpod101_check->callback(on_jpod101, this);
+    set_tip({jpod101_check}, "Fetches the word said on its own from JapanesePod101.com when a card is made, as "
+                             "Yomitan does. The recordings are theirs: Kodama comes with none, and this stops "
+                             "working if they stop it. Many words written in kana only aren't there.");
+    y += ROW_H;
+    Fl_Box* url_label = row_label(left, y, "Word audio URL");
+    word_audio_url_input = new ClipboardInput(left + LABEL_W, y, right - left - LABEL_W, PILL_H);
+    word_audio_url_input->value(settings.get().anki.word_audio_url.c_str());
+    word_audio_url_input->when(FL_WHEN_CHANGED);
+    word_audio_url_input->callback(on_word_audio_url, this);
+    set_tip({url_label, word_audio_url_input},
+            "A source of word audio of your own, asked before JapanesePod101: a URL with {term} and {reading} in "
+            "it, as in Yomitan, e.g. a local audio server's:\nhttp://localhost:5050/?term={term}&reading={reading}\n"
+            "It can answer with the audio itself, or with a list of recordings as Yomitan's \"Custom URL (JSON)\" "
+            "takes. Empty for none.");
+    y += ROW_H;
+
     auto* reload = new Fl_Button(left, y, CLEAR_BTN_W, MODEL_BTN_H, "Ask Anki again");
     reload->box(FL_ROUND_UP_BOX);
     reload->clear_visible_focus();
@@ -1225,6 +1246,18 @@ void SettingsWindow::on_even_loudness(Fl_Widget*, void* data){
     SettingsWindow* self = static_cast<SettingsWindow*>(data);
     const bool even = self->even_loudness_check->value();
     self->settings.update([even](Settings& s){ s.anki.even_loudness = even; });
+}
+
+void SettingsWindow::on_jpod101(Fl_Widget*, void* data){
+    SettingsWindow* self = static_cast<SettingsWindow*>(data);
+    const bool on = self->jpod101_check->value();
+    self->settings.update([on](Settings& s){ s.anki.word_audio_jpod101 = on; });
+}
+
+void SettingsWindow::on_word_audio_url(Fl_Widget*, void* data){
+    SettingsWindow* self = static_cast<SettingsWindow*>(data);
+    // As typed: update() trims it
+    self->settings.update([self](Settings& s){ s.anki.word_audio_url = self->word_audio_url_input->value(); });
 }
 
 void SettingsWindow::apply_quality(){
@@ -1388,6 +1421,12 @@ static std::vector<TextSpan> credit_spans(const DictionaryInfo* info, const std:
     line("Without the dictionary file, or when it has nothing for a search, such as one in English, words are "
          "looked up on jisho.org instead.");
     spans.push_back({"\n", CREDIT});
+
+    heading("JapanesePod101");
+    line("Only when it's turned on in Settings > Anki, a card's word audio is fetched from JapanesePod101.com, "
+         "as Yomitan fetches it. The recordings are Innovative Language Learning's. Kodama comes with none, and "
+         "has no agreement with them.");
+    link("japanesepod101.com");
 
     heading("IBM Plex Sans JP");
     line("Kodama's text is set in IBM Plex Sans JP, © IBM Corp., used under the SIL Open Font License 1.1, "

@@ -127,6 +127,9 @@ struct AnkiSettings {
     // that goes nowhere. By default, the Kodama note type's.
     std::string word_field = "Word";
     std::string reading_field = "Reading";
+    // The word said on its own. A file saved before there was word audio
+    // has it empty unless its note type is the Kodama one (convert()).
+    std::string word_audio_field = "Word audio";
     std::string meaning_field = "Meaning";
     std::string sentence_field = "Sentence";
     std::string audio_field = "Audio";
@@ -146,6 +149,12 @@ struct AnkiSettings {
     // Whether a card's audio is brought to CARD_LOUDNESS (loudness.h), so
     // it doesn't depend on how loud the player was
     bool even_loudness = true;
+    // Where a card's word audio is fetched from (word_audio.h): a URL of
+    // the user's own, with {term} and {reading} in it, and JapanesePod101.
+    // Neither by default: JapanesePod101's recordings are theirs, with no
+    // licence, so it's only asked once the user turns it on.
+    std::string word_audio_url;
+    bool word_audio_jpod101 = false;
 
     static constexpr int MIN_QUALITY = 1;
     static constexpr int MAX_QUALITY = 100;

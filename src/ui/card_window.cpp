@@ -6,6 +6,8 @@
 #include <format>
 #include <functional>
 #include <initializer_list>
+#include <memory>
+#include <thread>
 #include <utility>
 
 // FLTK
@@ -17,6 +19,7 @@
 
 #include "core/anki_connect.h"
 #include "core/anki_fields.h"
+#include "core/audio_decode.h"
 #include "core/card_format.h"
 #include "core/clip_player.h"
 #include "core/kodama_note_type.h"
@@ -24,6 +27,7 @@
 #include "core/loudness.h"
 #include "core/media_encoding.h"
 #include "core/settings.h"
+#include "core/word_audio.h"
 #include "ui/clip_wave.h"
 #include "ui/clipboard_input.h"
 #include "ui/crop_view.h"
@@ -39,6 +43,11 @@ static constexpr int ROW_GAP = 8;
 static constexpr int WORD_H = 36, WORD_W = 200, WORD_SIZE = 20;
 static constexpr int READING_SIZE = 16;
 static constexpr int PLAY_W = 36;
+// Right of the reading: the word's audio, or "Looking..." in its place
+static constexpr int WORD_AUDIO_W = 80;
+// Seconds after the word or reading was last typed in before its audio is
+// fetched again, so it isn't for each letter
+static constexpr double WORD_SETTLE = 0.7;
 static constexpr int LENGTH_W = 56;
 static constexpr int CHECK_W = 110;
 static constexpr int BTN_W = 90, ADD_W = 110, BTN_H = 30;
@@ -169,9 +178,33 @@ CardWindow::CardWindow(SettingsStore& settings) : settings(settings){
     word_input->textfont(FL_HELVETICA_BOLD);
     word_input->textsize(WORD_SIZE);
     const int reading_x = field_x + WORD_W + ROW_GAP;
+    // Its width is set by open(), which leaves room for the word's audio
+    // when there's a source for it
     reading_input = new ClipboardInput(reading_x, y, field_right - reading_x, WORD_H);
     reading_input->textsize(READING_SIZE);
     reading_input->tooltip("The reading");
+    // The word's audio is fetched again for what's typed
+    for (ClipboardInput* input : {word_input, reading_input}){
+        input->when(FL_WHEN_CHANGED);
+        input->callback(on_word_edited, this);
+    }
+
+    // The word's audio, right of the reading
+    const int word_audio_x = field_right - WORD_AUDIO_W, pill_y = y + (WORD_H - PILL_H) / 2;
+    word_audio_info = new Fl_Box(word_audio_x, pill_y, WORD_AUDIO_W, PILL_H);
+    word_audio_info->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_CLIP);
+    word_audio_info->labelsize(13);
+    word_audio_info->labelcolor(DIM);
+    word_play_btn = new Fl_Button(word_audio_x, pill_y, PLAY_W, PILL_H, PLAY_SYMBOL);
+    word_play_btn->box(FL_ROUND_UP_BOX);
+    word_play_btn->labelcolor(DENIM);
+    word_play_btn->labelsize(12);
+    word_play_btn->clear_visible_focus();
+    word_play_btn->callback(on_word_play, this);
+    word_audio_check = new Fl_Check_Button(word_audio_x + PLAY_W + 8, pill_y, WORD_AUDIO_W - PLAY_W - 8, PILL_H);
+    word_audio_check->clear_visible_focus();
+    word_audio_check->tooltip("Whether the card gets the word's audio");
+    for (Fl_Widget* w : std::initializer_list<Fl_Widget*>{word_audio_info, word_play_btn, word_audio_check}) w->hide();
     y += WORD_H + ROW_GAP;
 
     meaning_input = add_field("Meaning", 4);
@@ -263,6 +296,7 @@ CardWindow::CardWindow(SettingsStore& settings) : settings(settings){
 
 CardWindow::~CardWindow(){
     Fl::remove_timeout(on_play_tick, this);
+    Fl::remove_timeout(on_word_settled, this);
 }
 
 void CardWindow::open(CardDraft new_draft, std::function<void(const AddedCard&)> new_on_added){
@@ -281,6 +315,7 @@ void CardWindow::open(CardDraft new_draft, std::function<void(const AddedCard&)>
           "Edit it and the card gets what's typed here instead.");
     sentence_input->value(draft.sentence.c_str());
     highlight_input->value(draft.highlight.c_str());
+    fetch_word_audio();
 
     const std::initializer_list<Fl_Widget*> clip_widgets{play_btn, clip_wave, audio_length, audio_check};
     if (draft.audio.empty()){
@@ -322,6 +357,127 @@ void CardWindow::refresh_destination(){
         add_btn->activate();
     }
     destination->redraw();
+}
+
+// What a fetch is found under in word_audio_found: where it looked, and
+// for what
+static std::string fetch_key(const WordAudioSources& sources, const std::string& word, const std::string& reading){
+    // Separated by a character none of them has
+    return std::format("{}\n{}\n{}\n{}", sources.url, sources.jpod101, word, reading);
+}
+
+// A fetch's result, handed from its thread to on_word_audio_fetched()
+struct WordAudioFetched {
+    CardWindow* window;
+    unsigned fetch;
+    std::string key;
+    WordAudioResult result;
+};
+
+void CardWindow::fetch_word_audio(){
+    Fl::remove_timeout(on_word_settled, this);
+    const AnkiSettings& anki = settings.get().anki;
+    const WordAudioSources sources{.url = anki.word_audio_url, .jpod101 = anki.word_audio_jpod101};
+    const std::string word = word_input->value(), reading = reading_input->value();
+    if (word_audio && sources == word_audio_sources && word == word_audio_word && reading == word_audio_reading) return;
+
+    if (playing_word) stop_playing();
+    word_audio_sources = sources;
+    word_audio_word = word;
+    word_audio_reading = reading;
+    word_audio = nullptr;
+    word_samples = {};
+    // A newer fetch, or none: what one still running finds isn't shown
+    const unsigned fetch = ++word_audio_fetch;
+
+    // With nowhere to look, or no field to put it in, the reading has the
+    // room
+    const bool wanted = sources.any() && !anki.word_audio_field.empty();
+    const int reading_right = wanted ? word_audio_info->x() - ROW_GAP : word_audio_info->x() + WORD_AUDIO_W;
+    if (reading_input->x() + reading_input->w() != reading_right){
+        reading_input->size(reading_right - reading_input->x(), reading_input->h());
+        win.redraw();
+    }
+    if (!wanted || (word.empty() && reading.empty())){
+        for (Fl_Widget* w : std::initializer_list<Fl_Widget*>{word_audio_info, word_play_btn, word_audio_check}) w->hide();
+        if (wanted){
+            word_audio_info->copy_label("No word");
+            word_audio_info->tooltip(nullptr);
+            word_audio_info->show();
+        }
+        return;
+    }
+
+    std::string key = fetch_key(sources, word, reading);
+    if (const auto found = word_audio_found.find(key); found != word_audio_found.end()){
+        word_audio = found->second;
+        show_word_audio();
+        return;
+    }
+    show_word_audio();
+    // Can take seconds, from a server far away, so it's done on a thread
+    // that only hands its result back. Nothing waits for it.
+    std::thread([this, fetch, key = std::move(key), sources, word, reading]{
+        auto* fetched = new WordAudioFetched{this, fetch, key, ::fetch_word_audio(sources, word, reading)};
+        Fl::awake(on_word_audio_fetched, fetched);
+    }).detach();
+}
+
+void CardWindow::on_word_audio_fetched(void* data){
+    // unique_ptr so it's deleted when this returns
+    std::unique_ptr<WordAudioFetched> fetched(static_cast<WordAudioFetched*>(data));
+    CardWindow* self = fetched->window;
+    auto result = std::make_shared<const WordAudioResult>(std::move(fetched->result));
+    // Kept even if it's no longer wanted, unless a source couldn't be
+    // reached, which may only be for now
+    if (result->audio || result->error.empty()) self->word_audio_found[fetched->key] = result;
+    if (fetched->fetch != self->word_audio_fetch) return;
+    self->word_audio = std::move(result);
+    self->show_word_audio();
+}
+
+void CardWindow::show_word_audio(){
+    const std::initializer_list<Fl_Widget*> found{word_play_btn, word_audio_check};
+    if (word_audio && word_audio->audio){
+        word_audio_info->hide();
+        word_play_btn->copy_tooltip(std::format("Hear the word, from {}", word_audio->audio->source).c_str());
+        word_audio_check->value(1);
+        for (Fl_Widget* w : found) w->show();
+    } else {
+        for (Fl_Widget* w : found) w->hide();
+        if (!word_audio){
+            word_audio_info->copy_label("Looking...");
+            word_audio_info->labelcolor(DIM);
+            word_audio_info->tooltip("Looking for the word's audio");
+        } else if (!word_audio->error.empty()){
+            word_audio_info->copy_label("Failed");
+            word_audio_info->labelcolor(ERROR_RED);
+            word_audio_info->copy_tooltip(std::format("Couldn't look for the word's audio:\n{}", word_audio->error).c_str());
+        } else {
+            word_audio_info->copy_label("No audio");
+            word_audio_info->labelcolor(DIM);
+            word_audio_info->tooltip("The sources in Settings > Anki have no audio of this word, as it's written "
+                                     "here. A word written in kana may be there in kanji.");
+        }
+        word_audio_info->show();
+    }
+    word_audio_info->redraw();
+}
+
+const WordAudio* CardWindow::word_audio_for_card() const {
+    if (!word_audio || !word_audio->audio || !word_audio_check->value()) return nullptr;
+    // Found for what was typed before: not this word
+    if (word_audio_word != word_input->value() || word_audio_reading != reading_input->value()) return nullptr;
+    return &*word_audio->audio;
+}
+
+void CardWindow::on_word_edited(Fl_Widget*, void* data){
+    Fl::remove_timeout(on_word_settled, data);
+    Fl::add_timeout(WORD_SETTLE, on_word_settled, data);
+}
+
+void CardWindow::on_word_settled(void* data){
+    static_cast<CardWindow*>(data)->fetch_word_audio();
 }
 
 void CardWindow::show_frame(int index){
@@ -391,7 +547,8 @@ void CardWindow::add(){
     const AnkiSettings& anki = settings.get().anki;
     CardContent card{.word = word_input->value(), .reading = reading_input->value(),
                      .meaning = meaning_input->value(), .glossary_html = {}, .sentence = sentence_input->value(),
-                     .highlight = highlight_input->value(), .audio_file = {}, .picture_file = {}};
+                     .highlight = highlight_input->value(), .audio_file = {}, .picture_file = {},
+                     .word_audio_file = {}};
     // Left as the dictionary gave it, the card gets the dictionary's whole
     // entry. Edited, it gets what's typed: the entry can't be edited as
     // text.
@@ -408,9 +565,39 @@ void CardWindow::add(){
         Fl::flush();
         // The first card of the app's own note type adds it to Anki
         if (anki.note_type == KODAMA_NOTE_TYPE) ensure_kodama_note_type();
+
+        // Held, since a fetch can replace word_audio while a question
+        // below waits
+        const std::shared_ptr<const WordAudioResult> held = word_audio;
+        const WordAudio* word_audio_file = anki.word_audio_field.empty() ? nullptr : word_audio_for_card();
+        // The app's own note type, added before there was word audio, has
+        // no field for it until the user says, since adding one means a
+        // one-way sync
+        if (word_audio_file && anki.note_type == KODAMA_NOTE_TYPE && anki.word_audio_field == KODAMA_WORD_AUDIO_FIELD
+            && !kodama_note_type_has_word_audio()){
+            win.cursor(FL_CURSOR_DEFAULT);
+            const int choice = fl_choice("%s", "Not now", "Add the Field", nullptr,
+                "The Kodama note type in Anki has no field for the word's audio yet: it was added before Kodama "
+                "had word audio.\n\n"
+                "Adding the field changes the note type, so Anki's next sync will be a one-way sync, which "
+                "replaces either this collection or the one on AnkiWeb. If another device has reviews this "
+                "computer hasn't, sync that one first.\n\n"
+                "Add the field now? If not, this card goes without the word's audio. Settings > Anki can turn "
+                "word audio off.");
+            win.cursor(FL_CURSOR_WAIT);
+            Fl::flush();
+            if (choice == 1) add_kodama_word_audio_field();
+            else word_audio_file = nullptr;
+        }
+
         // Stored first, so the note can show them. If the note is then
         // refused, they stay in the media folder unused until Anki's Check
         // Media removes them.
+        if (word_audio_file){
+            // Named by what it is, so a word's audio is stored once
+            card.word_audio_file = word_audio_filename(*word_audio_file);
+            anki_store_media(card.word_audio_file, word_audio_file->data);
+        }
         if (!anki.audio_field.empty() && !draft.audio.empty() && audio_check->value()){
             card.audio_file = std::format("{}_{}.wav", TAG, stamp);
             anki_store_media(card.audio_file, encode_wav(draft.audio, draft.rate));
@@ -462,11 +649,10 @@ void CardWindow::on_play(Fl_Widget*, void* data){
     CardWindow* self = static_cast<CardWindow*>(data);
     // Out of a field, so Space plays it again
     self->backdrop->take_focus();
-    if (self->player && self->player->playing()){
-        self->stop_playing();
-        return;
-    }
-    if (self->draft.audio.empty()) return;
+    // Stops the line, or the word to play the line instead
+    const bool was_line = self->player && self->player->playing() && !self->playing_word;
+    self->stop_playing();
+    if (was_line || self->draft.audio.empty()) return;
     try {
         if (!self->player) self->player = std::make_unique<ClipPlayer>();
         self->player->play(self->draft.audio, self->draft.rate);
@@ -479,26 +665,55 @@ void CardWindow::on_play(Fl_Widget*, void* data){
     Fl::add_timeout(PLAY_TICK, on_play_tick, self);
 }
 
+void CardWindow::on_word_play(Fl_Widget*, void* data){
+    CardWindow* self = static_cast<CardWindow*>(data);
+    self->backdrop->take_focus();
+    const bool was_word = self->player && self->player->playing() && self->playing_word;
+    self->stop_playing();
+    if (was_word || !self->word_audio || !self->word_audio->audio) return;
+    try {
+        // Once: it's the same each time
+        if (self->word_samples.samples.empty()) self->word_samples = decode_audio(self->word_audio->audio->data);
+        if (!self->player) self->player = std::make_unique<ClipPlayer>();
+        self->player->play(self->word_samples.samples, self->word_samples.rate);
+    } catch (const std::exception& e){
+        fl_alert("%s\n\nThe card still gets it as it is.", e.what());
+        return;
+    }
+    self->playing_word = true;
+    self->word_play_btn->label(STOP_SYMBOL);
+    Fl::add_timeout(PLAY_TICK, on_play_tick, self);
+}
+
 void CardWindow::on_play_tick(void* data){
     CardWindow* self = static_cast<CardWindow*>(data);
     if (!self->player->playing()){
         self->stop_playing();
         return;
     }
-    self->clip_wave->played(static_cast<double>(self->player->position()) / static_cast<double>(self->draft.audio.size()));
+    if (!self->playing_word)
+        self->clip_wave->played(static_cast<double>(self->player->position()) / static_cast<double>(self->draft.audio.size()));
     Fl::repeat_timeout(PLAY_TICK, on_play_tick, data);
 }
 
 void CardWindow::stop_playing(){
     Fl::remove_timeout(on_play_tick, this);
     if (player) player->stop();
+    playing_word = false;
     play_btn->label(PLAY_SYMBOL);
     play_btn->tooltip("Hear the audio the card gets (Space)");
+    word_play_btn->label(PLAY_SYMBOL);
     clip_wave->played(0);
 }
 
 void CardWindow::close(){
     stop_playing();
+    // What's still being fetched isn't shown, and the next card starts
+    // afresh, from what was found if it's the same word
+    Fl::remove_timeout(on_word_settled, this);
+    ++word_audio_fetch;
+    word_audio = nullptr;
+    word_samples = {};
     // Kept even when the card isn't added: it was moved to the video
     save_crop();
     win.hide();

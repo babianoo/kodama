@@ -201,7 +201,7 @@ timestamps are still to do.
   The dictionary's licences (CC BY-SA 4.0; JMdict's asks for updates and
   credits on a screen of their own) are why the app checks its age at
   every start (src/ui/dictionary_updater.h) and has Settings > Sources.
-  Not done: pictures in entries, word audio, pitch accent.
+  Not done: pictures in entries, pitch accent. Word audio: see phase 7.
 - Ignore selections that are only punctuation or spaces.
 
 Done when: selecting a word shows its reading and meaning. **This is the
@@ -316,6 +316,29 @@ Play, so what's heard is what the card gets. On 15 of the old clips it
 measures as ffmpeg does to 0.1 LUFS and gives -16.0 to -16.9. The stash
 keeps the clip as recorded. Settings > Anki can turn it off
 (`anki.even_loudness`).
+
+**Word audio (December 2026).** Cards can get the word said on its own,
+in a field of its own (`Word audio` in the Kodama note type, guessed
+from names like `ExpressionAudio` in others), and next to 悩む【なやむ】
+when they share one, like Yomitan's `{audio}`. Kodama ships no
+recordings. src/core/word_audio.h fetches one when the card window
+opens, and again when the word or reading is edited, from:
+
+- a URL the user sets, with `{term}` and `{reading}`, as Yomitan's Custom
+  URL source takes. It may answer with the audio or with Yomitan's
+  `audioSourceList` JSON, so a Yomitan local audio server works as it is.
+- JapanesePod101, only when ticked in Settings > Anki (off by default).
+  The recordings are theirs with no licence, which was the reason to
+  wait; the low-risk way chosen is: opt-in, named in the UI and in the
+  credits, never bundled, and failing quietly if they block it. Revisit
+  before Kodama is sold, if it ever is. For a word it lacks it sends a
+  recording saying so (52,288 bytes), which is told apart by its SHA-1.
+
+The file is stored as it came, named by its SHA-1 so each recording is
+stored once. The card window plays it (miniaudio's MP3, WAV and FLAC
+decoders, now built in). Adding the field to a Kodama note type made
+before this is a schema change that makes Anki's next sync one-way, so
+the card window asks first, at the first card with word audio.
 
 ### Windows
 
