@@ -18,6 +18,7 @@
 //    "controller": {"capture": "Back+A"},
 //    "general": {"scroll_speed": 50, "dark_mode": false},
 //    "history": {"capacity": 100},
+//    "main_window": {"saved": true, "x": 510, "y": 244},
 //    "screen_text": {"areas": {"fate.exe": {"x": 0.1, ...}}},
 //    "speech": {"whisper_model": "small", "use_gpu": true}, "version": 2}
 //
@@ -185,6 +186,17 @@ struct DictionarySettings {
     std::int64_t update_declined = 0;
 };
 
+// Where the main window was when the app last quit, so it opens there
+// again. Not a category of the window: it has nothing to choose.
+struct MainWindowSettings {
+    // Whether x and y are one. Until the app first quits, the window opens
+    // in the middle of the screen the mouse is on.
+    bool saved = false;
+    // The window's top-left corner, in FLTK's coordinates. Not checked
+    // here: show() keeps it on a screen, which may have changed since.
+    int x = 0, y = 0;
+};
+
 struct Settings {
     AnkiSettings anki;
     ApiSettings api;
@@ -193,6 +205,7 @@ struct Settings {
     DictionarySettings dictionary;
     GeneralSettings general;
     HistorySettings history;
+    MainWindowSettings main_window;
     ScreenTextSettings screen_text;
     SpeechSettings speech;
 };

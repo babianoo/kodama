@@ -160,6 +160,8 @@ private:
     void search();
     // Saves the search bar's API as the one to start with next time
     void remember_api();
+    // Saves where the window is, as the place it opens next time
+    void remember_position();
     // Puts query and api in the search bar, searches, and brings the
     // window to the front. For a search picked in the history window.
     void search_again(const std::string& query, Api api);

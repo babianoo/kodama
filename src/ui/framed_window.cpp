@@ -409,20 +409,31 @@ void FramedWindow::show(){
         Fl_Double_Window::show();
         return;
     }
-    // Not placed by the app: Windows would put a borderless window in the
-    // primary screen's corner, under a taskbar along the top. In the
-    // middle of the screen the mouse is on instead, each time it's shown
-    // anew, as the system's placement doesn't remember either.
-    if (!force_position()){
-        int mouse_x, mouse_y, sx, sy, sw, sh;
-        Fl::get_mouse(mouse_x, mouse_y);
-        Fl::screen_work_area(sx, sy, sw, sh, mouse_x, mouse_y);
-        position(sx + std::max(0, (sw - w()) / 2), sy + std::max(0, (sh - h()) / 2));
-        // With more than one screen, FLTK would put the app's first window
-        // with its corner at the mouse, kept on the screen but not off the
-        // taskbar. Told the screen, it keeps the place above.
-        screen_num(Fl::screen_num(mouse_x, mouse_y));
+    // Placed by the app, e.g. where it was last closed: inside the work area
+    // of the screen most of it is on, so its bar isn't under the taskbar or
+    // off the screen. Off every screen, e.g. one unplugged since, or not
+    // placed, in the middle of the screen the mouse is on: Windows would
+    // put a borderless window in the primary screen's corner, under a
+    // taskbar along the top.
+    int screen = -1, sx = 0, sy = 0, sw = 0, sh = 0;
+    if (force_position()){
+        screen = Fl::screen_num(x(), y(), w(), h());
+        Fl::screen_work_area(sx, sy, sw, sh, screen);
+        const bool on_it = x() < sx + sw && x() + w() > sx && y() < sy + sh && y() + h() > sy;
+        if (on_it) position(std::clamp(x(), sx, std::max(sx, sx + sw - w())), std::clamp(y(), sy, std::max(sy, sy + sh - h())));
+        else screen = -1;
     }
+    if (screen < 0){
+        int mouse_x, mouse_y;
+        Fl::get_mouse(mouse_x, mouse_y);
+        screen = Fl::screen_num(mouse_x, mouse_y);
+        Fl::screen_work_area(sx, sy, sw, sh, screen);
+        position(sx + std::max(0, (sw - w()) / 2), sy + std::max(0, (sh - h()) / 2));
+    }
+    // With more than one screen, FLTK would put the app's first window with
+    // its corner at the mouse, kept on the screen but not off the taskbar.
+    // Told the screen, it keeps the place above.
+    screen_num(screen);
 
     // Only for the HWND show() makes
     showing = this;

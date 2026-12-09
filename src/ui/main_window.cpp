@@ -456,6 +456,11 @@ void MainWindow::refresh_status(){
 }
 
 void MainWindow::show(int argc, char** argv){
+    // Where it was when the app last quit. The window keeps it on a screen,
+    // which may have changed since. Wayland doesn't let an app place its
+    // window: there the desktop does.
+    const MainWindowSettings& saved = settings.get().main_window;
+    if (saved.saved) win.position(saved.x, saved.y);
     win.show(argc, argv);
     clipboard_init();    // Needs the display, which show() opens
 }
@@ -472,6 +477,17 @@ void MainWindow::search_again(const std::string& query, Api api){
     // In front of the history window, so the result can be seen. Wayland
     // doesn't let an app raise its own window, so there it stays behind.
     win.show();
+}
+
+void MainWindow::remember_position(){
+    // Minimized, e.g. closed from the taskbar, it's nowhere to open again:
+    // the last place it was seen is kept
+    if (!win.shown() || !win.visible()) return;
+    const int x = win.x(), y = win.y();
+    const MainWindowSettings& saved = settings.get().main_window;
+    // update() saves the file, so not when nothing changed
+    if (saved.saved && saved.x == x && saved.y == y) return;
+    settings.update([x, y](Settings& s){ s.main_window = {true, x, y}; });
 }
 
 void MainWindow::remember_api(){
@@ -547,9 +563,10 @@ void MainWindow::search(){
     }).detach();    // Nothing waits for it; it ends on its own after awake()
 }
 
-void MainWindow::on_close(Fl_Widget*, void*){
+void MainWindow::on_close(Fl_Widget*, void* data){
     // FLTK calls it for Escape too, which shouldn't quit the app
     if (Fl::event() == FL_SHORTCUT && Fl::event_key() == FL_Escape) return;
+    static_cast<MainWindow*>(data)->remember_position();
     // Settings too: Fl::run() only returns once no window is shown, and
     // until then a recording would go on with nothing on screen. The
     // destructors then stop it, and cancel any download.
