@@ -68,6 +68,26 @@ static void test_boxes_from_map(){
     CHECK(boxes_from_map(chars, 100, 60, 100, 60).size() == 1);
     // A map that doesn't match its size gives nothing
     CHECK(boxes_from_map(map, 100, 70, 100, 70).empty());
+
+    // A column, x 20 to 31, with furigana touching it at the top right,
+    // to x 37 (川 and its かわ, from a manga): the furigana is a box of its
+    // own, and the column's box doesn't reach over it
+    const std::vector<Rect> fused = boxes_from_map(
+        map_with(100, 120, {{.x = 20, .y = 10, .w = 12, .h = 90}, {.x = 32, .y = 10, .w = 6, .h = 12}}), 100, 120, 100, 120);
+    CHECK(fused.size() == 2);
+    if (fused.size() == 2){
+        const Rect& column = fused[0].h > fused[1].h ? fused[0] : fused[1];
+        const Rect& ruby = fused[0].h > fused[1].h ? fused[1] : fused[0];
+        CHECK(column.h > 90 && column.x < 20 && column.x + column.w < 37);
+        CHECK(ruby.x > 26 && ruby.y + ruby.h < 40);
+        CHECK(layout_lines(fused).size() == 1);
+    }
+    // Rows the same: furigana touching a line from above
+    const std::vector<Rect> fused_row = boxes_from_map(
+        map_with(120, 100, {{.x = 10, .y = 20, .w = 90, .h = 12}, {.x = 40, .y = 14, .w = 12, .h = 6}}), 120, 100, 120, 100);
+    CHECK(fused_row.size() == 2);
+    // A column with nothing beside it is one box
+    CHECK(boxes_from_map(map_with(100, 120, {{.x = 20, .y = 10, .w = 12, .h = 90}}), 100, 120, 100, 120).size() == 1);
 }
 
 static void test_is_vertical(){
@@ -149,6 +169,8 @@ static void test_drop_furigana(){
     const Rect column{.x = 500, .y = 100, .w = 40, .h = 600};
     const Rect ruby{.x = 542, .y = 300, .w = 15, .h = 40};
     CHECK(drop_furigana({column, ruby}, true).size() == 1);
+    // A long run of it, grown more for its size: つうがくろ by 通学路まで
+    CHECK(drop_furigana({{.x = 97, .y = 126, .w = 41, .h = 161}, {.x = 128, .y = 129, .w = 25, .h = 93}}, true).size() == 1);
     // A smaller line well away from the others stays
     CHECK(drop_furigana({line, {.x = 100, .y = 100, .w = 200, .h = 15}}, false).size() == 2);
 }
@@ -206,6 +228,11 @@ static void test_layout_lines(){
     const std::vector<TextLine> with_ruby = layout_lines({{.x = 100, .y = 360, .w = 1400, .h = 40},
                                                           {.x = 1010, .y = 335, .w = 36, .h = 15}});
     CHECK(with_ruby.size() == 1 && with_ruby[0].boxes == std::vector<size_t>({0}));
+    // Square furigana beside a column, not in line with it, is the
+    // column's too, and dropped (へだ by 隔)
+    const std::vector<TextLine> square_ruby = layout_lines({{.x = 500, .y = 100, .w = 40, .h = 600},
+                                                            {.x = 535, .y = 300, .w = 22, .h = 26}});
+    CHECK(square_ruby.size() == 1 && square_ruby[0].vertical && square_ruby[0].boxes == std::vector<size_t>({0}));
     CHECK(layout_lines({}).empty());
 }
 

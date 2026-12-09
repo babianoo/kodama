@@ -49,7 +49,10 @@ int detection_padding(int width, int height);
 // The boxes of text in the detection model's output: map_w x map_h values
 // from 0 to 1, row by row, how sure the model is that each pixel is text.
 // The boxes are in the pixels of the image the map was made from,
-// image_w x image_h, which the map was scaled from.
+// image_w x image_h, which the map was scaled from. Furigana the model
+// joins to its line (it touches it, in small text) is cut off into a box
+// of its own, which drop_furigana() then drops: the line is what's text
+// along at least half of its length.
 std::vector<Rect> boxes_from_map(std::span<const float> map, int map_w, int map_h, int image_w, int image_h,
                                  const DetectionParams& params = {});
 
@@ -89,16 +92,18 @@ struct TextLine {
 // The lines in boxes, in reading order, horizontal and vertical text
 // apart, since a screen can have both: a box much taller than wide is
 // vertical, much wider than tall horizontal, and one about square (a
-// character or two) goes with a vertical column it's in line with, or
-// else is horizontal. Furigana is dropped from each (drop_furigana).
+// character or two) goes with a vertical column it's in line with or is
+// furigana of, or else is horizontal. Furigana is dropped from each (drop_furigana).
 // Horizontal lines are read top to bottom, vertical ones right to left
 // (reading_order), and whichever of the two starts higher on the screen
 // comes first.
 std::vector<TextLine> layout_lines(const std::vector<Rect>& boxes);
 
-// Drops the boxes of furigana: a box much smaller than the line right
-// below it (or to its right, in vertical text), within its width. It
-// would otherwise be read as a line of its own, between the lines.
+// Drops the boxes of furigana: a box less than about two thirds as tall
+// as the line right below it (as wide as the column to its left, in
+// vertical text), within its width. Not half: a box is grown more for
+// its size the shorter it is. It would otherwise be read as a line of its
+// own, between the lines.
 std::vector<Rect> drop_furigana(std::vector<Rect> boxes, bool vertical);
 
 // The boxes in reading order, as rows of indexes into boxes: lines top to

@@ -1,6 +1,7 @@
 #include "core/ocr_text.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <iterator>
@@ -90,9 +91,37 @@ std::vector<Rect> boxes_from_map(std::span<const float> map, int map_w, int map_
             text[at(x, y)] = on;
         }
 
+    // A box around some of the text pixels, x0..x1 by y0..y1 in the map,
+    // grown on each side by that part of the usual
+    struct Grow { double left = 1, right = 1, top = 1, bottom = 1; };
+    auto add_box = [&](int x0, int x1, int y0, int y1, const Grow& grow = {}){
+        // From pixel center to pixel center, as OpenCV measures a
+        // contour: a box 4 pixels wide is 3 wide
+        const double w = x1 - x0, h = y1 - y0;
+        if (std::min(w, h) < 3) return;
+
+        double sum = 0;
+        for (int by = y0; by <= y1; ++by)
+            for (int bx = x0; bx <= x1; ++bx) sum += map[at(bx, by)];
+        if (sum / ((w + 1) * (h + 1)) < params.box_threshold) return;
+
+        // Grown on every side by the same distance, from the box's area
+        // and outline (PaddleOCR's "unclip")
+        const double d = w * h * params.unclip_ratio / (2 * (w + h));
+        if (std::min(w, h) + 2 * d < 5) return;
+
+        const double sx = static_cast<double>(image_w) / map_w, sy = static_cast<double>(image_h) / map_h;
+        auto to_x = [&](double v){ return std::clamp(static_cast<int>(std::lround(v * sx)), 0, image_w - 1); };
+        auto to_y = [&](double v){ return std::clamp(static_cast<int>(std::lround(v * sy)), 0, image_h - 1); };
+        const int left = to_x(x0 - d * grow.left), right = to_x(x1 + d * grow.right);
+        const int top = to_y(y0 - d * grow.top), bottom = to_y(y1 + d * grow.bottom);
+        if (right - left <= 3 || bottom - top <= 3) return;
+        boxes.push_back({.x = left, .y = top, .w = right - left, .h = bottom - top});
+    };
+
     // Each group of touching text pixels (diagonals count) is a box
     std::vector<std::uint8_t> seen(map.size());
-    std::vector<std::pair<int, int>> stack;
+    std::vector<std::pair<int, int>> stack, pixels;
     int candidates = 0;
     for (int y = 0; y < map_h; ++y)
         for (int x = 0; x < map_w; ++x){
@@ -102,9 +131,11 @@ std::vector<Rect> boxes_from_map(std::span<const float> map, int map_w, int map_
             int x0 = x, x1 = x, y0 = y, y1 = y;
             seen[at(x, y)] = 1;
             stack.assign(1, {x, y});
+            pixels.clear();
             while (!stack.empty()){
                 const auto [px, py] = stack.back();
                 stack.pop_back();
+                pixels.push_back({px, py});
                 x0 = std::min(x0, px); x1 = std::max(x1, px);
                 y0 = std::min(y0, py); y1 = std::max(y1, py);
                 for (int dy = -1; dy <= 1; ++dy)
@@ -117,27 +148,51 @@ std::vector<Rect> boxes_from_map(std::span<const float> map, int map_w, int map_
                     }
             }
 
-            // From pixel center to pixel center, as OpenCV measures a
-            // contour: a box 4 pixels wide is 3 wide
-            const double w = x1 - x0, h = y1 - y0;
-            if (std::min(w, h) < 3) continue;
+            // Furigana touching its line is part of the group, and would
+            // widen the line's box and be read with it. A line is text
+            // all along its length; what's beside it and text along less
+            // than half of it is cut off, as a box of its own.
+            const bool tall = y1 - y0 >= 1.5 * (x1 - x0), wide = x1 - x0 >= 1.5 * (y1 - y0);
+            if (!tall && !wide){
+                add_box(x0, x1, y0, y1);
+                continue;
+            }
+            // Across: x in a column, y in a row
+            const int from = tall ? x0 : y0, to = tall ? x1 : y1;
+            std::vector<int> count(static_cast<size_t>(to - from + 1));
+            for (const auto [px, py] : pixels) ++count[static_cast<size_t>((tall ? px : py) - from)];
+            const auto peak = std::ranges::max_element(count);
+            int line_from = static_cast<int>(peak - count.begin()), line_to = line_from;
+            const int half = (*peak + 1) / 2;
+            while (line_from > 0 && count[static_cast<size_t>(line_from - 1)] >= half) --line_from;
+            while (line_to + 1 < static_cast<int>(count.size()) && count[static_cast<size_t>(line_to + 1)] >= half) ++line_to;
+            // Not a pixel or two of the line's soft edge
+            const int beside = std::max(2, static_cast<int>(std::ceil(0.35 * (line_to - line_from + 1))));
+            if (line_from < beside) line_from = 0;
+            if (static_cast<int>(count.size()) - 1 - line_to < beside) line_to = static_cast<int>(count.size()) - 1;
+            line_from += from;
+            line_to += from;
 
-            double sum = 0;
-            for (int by = y0; by <= y1; ++by)
-                for (int bx = x0; bx <= x1; ++bx) sum += map[at(bx, by)];
-            if (sum / ((w + 1) * (h + 1)) < params.box_threshold) continue;
-
-            // Grown on every side by the same distance, from the box's area
-            // and outline (PaddleOCR's "unclip")
-            const double d = w * h * params.unclip_ratio / (2 * (w + h));
-            if (std::min(w, h) + 2 * d < 5) continue;
-
-            const double sx = static_cast<double>(image_w) / map_w, sy = static_cast<double>(image_h) / map_h;
-            auto to_x = [&](double v){ return std::clamp(static_cast<int>(std::lround(v * sx)), 0, image_w - 1); };
-            auto to_y = [&](double v){ return std::clamp(static_cast<int>(std::lround(v * sy)), 0, image_h - 1); };
-            const int left = to_x(x0 - d), right = to_x(x1 + d), top = to_y(y0 - d), bottom = to_y(y1 + d);
-            if (right - left <= 3 || bottom - top <= 3) continue;
-            boxes.push_back({.x = left, .y = top, .w = right - left, .h = bottom - top});
+            // The line and what's on either side of it
+            struct Part { int x0, x1, y0, y1; bool any = false; };
+            std::array<Part, 3> parts{};
+            for (const auto [px, py] : pixels){
+                const int a = tall ? px : py;
+                Part& part = parts[a < line_from ? 0 : a > line_to ? 2 : 1];
+                if (!part.any) part = {px, px, py, py, true};
+                part.x0 = std::min(part.x0, px); part.x1 = std::max(part.x1, px);
+                part.y0 = std::min(part.y0, py); part.y1 = std::max(part.y1, py);
+            }
+            // The line's box is grown half as much towards what was cut
+            // off, or that would be read with it again. Not at all, and
+            // it would cut off the edges of the line's characters: the
+            // model marks the middle of a line.
+            Grow grow;
+            if (parts[0].any) (tall ? grow.left : grow.top) = 0.5;
+            if (parts[2].any) (tall ? grow.right : grow.bottom) = 0.5;
+            if (parts[1].any) add_box(parts[1].x0, parts[1].x1, parts[1].y0, parts[1].y1, grow);
+            for (const Part& part : {parts[0], parts[2]})
+                if (part.any) add_box(part.x0, part.x1, part.y0, part.y1);
         }
     return boxes;
 }
@@ -241,30 +296,30 @@ std::string decode_line(std::span<const float> scores, int steps, int classes,
 
 // --- Layout ---
 
+// Whether b is where furigana of the line a is
+static bool furigana_of(const Rect& b, const Rect& a, bool vertical){
+    if (vertical){
+        // Thin, just right of the column, within its height. Its box is
+        // grown more for its size than a long line's, so up to about two
+        // thirds as wide.
+        if (b.w >= 0.7 * a.w) return false;
+        const int a_right = a.x + a.w;
+        const bool beside = b.x >= a_right - 0.3 * a.w && b.x <= a_right + 0.6 * a.w;
+        const bool along = b.y >= a.y - 0.1 * a.w && b.y + b.h <= a.y + a.h + 0.1 * a.w;
+        return beside && along;
+    }
+    // Short, just above the line, within its width
+    if (b.h >= 0.7 * a.h) return false;
+    const int b_bottom = b.y + b.h;
+    const bool above = b_bottom >= a.y - 0.6 * a.h && b_bottom <= a.y + 0.3 * a.h;
+    const bool along = b.x >= a.x - 0.1 * a.h && b.x + b.w <= a.x + a.w + 0.1 * a.h;
+    return above && along;
+}
+
 std::vector<Rect> drop_furigana(std::vector<Rect> boxes, bool vertical){
-    auto is_furigana = [&](const Rect& b){
-        for (const Rect& a : boxes){
-            if (vertical){
-                // Thin, just right of the column, within its height
-                if (b.w >= 0.5 * a.w) continue;
-                const int a_right = a.x + a.w;
-                const bool beside = b.x >= a_right - 0.3 * a.w && b.x <= a_right + 0.6 * a.w;
-                const bool along = b.y >= a.y - 0.1 * a.w && b.y + b.h <= a.y + a.h + 0.1 * a.w;
-                if (beside && along) return true;
-            } else {
-                // Short, just above the line, within its width
-                if (b.h >= 0.5 * a.h) continue;
-                const int b_bottom = b.y + b.h;
-                const bool above = b_bottom >= a.y - 0.6 * a.h && b_bottom <= a.y + 0.3 * a.h;
-                const bool along = b.x >= a.x - 0.1 * a.h && b.x + b.w <= a.x + a.w + 0.1 * a.h;
-                if (above && along) return true;
-            }
-        }
-        return false;
-    };
     std::vector<Rect> kept;
     for (const Rect& b : boxes)
-        if (!is_furigana(b)) kept.push_back(b);
+        if (std::ranges::none_of(boxes, [&](const Rect& a){ return furigana_of(b, a, vertical); })) kept.push_back(b);
     return kept;
 }
 
@@ -315,7 +370,8 @@ std::vector<std::vector<size_t>> reading_order(const std::vector<Rect>& boxes, b
 std::vector<TextLine> layout_lines(const std::vector<Rect>& boxes){
     auto wide = [](const Rect& r){ return r.h > 0 && r.w >= 1.5 * r.h; };
     // Which boxes are vertical: the tall ones, then the square ones in line
-    // with one of those, just above or below it
+    // with one of those, just above or below it, or beside it as its
+    // furigana
     std::vector<bool> vertical(boxes.size());
     for (size_t i = 0; i < boxes.size(); ++i) vertical[i] = is_vertical(boxes[i]);
     for (size_t i = 0; i < boxes.size(); ++i){
@@ -326,7 +382,7 @@ std::vector<TextLine> layout_lines(const std::vector<Rect>& boxes){
             if (!is_vertical(c)) continue;
             const int overlap = std::min(b.x + b.w, c.x + c.w) - std::max(b.x, c.x);
             const int gap = std::max(b.y - (c.y + c.h), c.y - (b.y + b.h));
-            if (overlap >= 0.5 * std::min(b.w, c.w) && gap <= b.w){
+            if ((overlap >= 0.5 * std::min(b.w, c.w) && gap <= b.w) || furigana_of(b, c, true)){
                 vertical[i] = true;
                 break;
             }
