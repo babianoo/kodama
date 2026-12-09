@@ -28,12 +28,13 @@
 static constexpr int MARGIN = 10;
 static constexpr int SIDEBAR_W = 170;
 static constexpr int CATEGORY_H = 32;
-// Above the sidebar's "All Months" row, which the filter row lines up
+// Above the sidebar's "All time" row, which the filter row lines up
 // with: a sliver, so it starts just under the title bar, like the
 // settings window's first category
 static constexpr int TOP = 4;
-// Left of the sidebar's text, and the ranges indented under "All Months"
-static constexpr int ALL_INDENT = 20, RANGE_INDENT = 36;
+// Left of the sidebar's text. "All time" and the ranges line up: they're
+// choices side by side, not a group and its members.
+static constexpr int INDENT = 20;
 // The filter box is no wider than this, on the left over the table
 static constexpr int FILTER_W = 420;
 // The APIs dropdown, on the right over the table
@@ -80,10 +81,10 @@ HistoryWindow::HistoryWindow(HistoryStore& history, std::function<void(const std
     sidebar = new Fl_Group(0, 0, SIDEBAR_W, win.h());
     sidebar->box(FL_FLAT_BOX);
     sidebar->color(sidebar_color());
-    all_btn = new CategoryButton(0, 0, SIDEBAR_W, CATEGORY_H, "All Months", ALL_INDENT);
+    all_btn = new CategoryButton(0, 0, SIDEBAR_W, CATEGORY_H, "All time", INDENT);
     all_btn->callback(on_range, this);
     for (CategoryButton*& btn : range_btns){
-        btn = new CategoryButton(0, 0, SIDEBAR_W, CATEGORY_H, nullptr, RANGE_INDENT);
+        btn = new CategoryButton(0, 0, SIDEBAR_W, CATEGORY_H, nullptr, INDENT);
         btn->callback(on_range, this);
     }
     sidebar->end();
@@ -144,7 +145,7 @@ void HistoryWindow::layout(){
 
     // The filter box on the left, the APIs dropdown on the right, and
     // at least a margin between them. Centered on the sidebar's "All
-    // Months" row, which refresh_sidebar() puts TOP under the title bar.
+    // time" row, which refresh_sidebar() puts TOP under the title bar.
     const int top = win.title_bar_h() + TOP + (CATEGORY_H - PILL_H) / 2;
     api_choice->resize(left + width - API_W, top, API_W, PILL_H);
     const int filter_w = std::min(FILTER_W, width - API_W - MARGIN);
