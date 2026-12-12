@@ -150,7 +150,33 @@ Hand out `kodama.exe`, `onnxruntime.dll` and `jitendex.kdict` from
 `build-dist` together in one folder, with onnxruntime's `LICENSE` and
 `ThirdPartyNotices.txt`, and the font's licence, `IBMPlexSansJP-OFL.txt`
 (the font itself is built into the `.exe`). The `.exe` also needs `vulkan-1.dll`, which GPU
-drivers install; build with `-DKODAMA_GPU=OFF` for PCs without one.
+drivers install; build with `-DKODAMA_GPU=OFF` for PCs without one, or
+hand out the installer below, which brings its own.
+
+### The Windows installer
+
+`installer/make_installer.ps1` makes `Kodama-Setup-<version>.exe` in
+`build-dist` from the build above, with [Inno Setup](https://jrsoftware.org/isinfo.php)
+(`scoop install extras/inno-setup`):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File installer\make_installer.ps1
+```
+
+It installs for the current user, without admin rights, into
+`%LOCALAPPDATA%\Programs\Kodama`, with a Start menu shortcut, an entry in
+Windows' installed apps to uninstall it, and a choice to start Kodama at
+sign-in. Next to the `.exe` go the dictionary, `onnxruntime.dll`, the
+Visual C++ runtime that `onnxruntime.dll` needs (copied from System32:
+not every Windows has it) and the licences. For a GPU build it also
+installs the Vulkan loader the build linked against, but only where
+Windows has no `vulkan-1.dll` (no GPU driver); the app then transcribes
+on the CPU. The script stops if anything it installs imports a DLL that
+is neither installed with it nor part of Windows.
+
+Installing again over a running Kodama, or uninstalling it, quits it
+first. Uninstalling keeps your settings, history and models (see
+[Where files go](#where-files-go)) unless you say to delete them.
 
 ### The dictionary
 
@@ -368,6 +394,7 @@ on Screen.
 
 | What | Windows | Linux |
 | --- | --- | --- |
+| The program, installed | `%LOCALAPPDATA%\Programs\Kodama` | |
 | `settings.json` | `%APPDATA%\Kodama` | `$XDG_CONFIG_HOME/Kodama` (`~/.config/Kodama`) |
 | `history.json` | `%APPDATA%\Kodama` | `$XDG_STATE_HOME/Kodama` (`~/.local/state/Kodama`) |
 | Stashed lines | `%APPDATA%\Kodama\stash` | `$XDG_STATE_HOME/Kodama/stash` (`~/.local/state/Kodama/stash`) |

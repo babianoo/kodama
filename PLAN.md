@@ -355,6 +355,17 @@ a portable static build in `build-dist/`, aimed at AVX2 CPUs instead of
 the build machine's own (`GGML_NATIVE=OFF`), so the `.exe` can be sent
 to other people. It has the same icon as japanese-helper.
 
+Zip download → normal installer (December 2026): `installer/` makes a
+per-user Inno Setup installer from that build, for the testers, as
+README.md ("The Windows installer") describes. It ships the GPU build:
+testers' PCs mostly have a GPU, which transcribes about 5 times faster,
+and on one without a Vulkan driver the installer adds the Vulkan loader,
+so the app still starts and transcribes on the CPU (tried with
+`VK_LOADER_DRIVERS_DISABLE=*`: Settings says "none found"). It also
+ships the Visual C++ runtime, which Microsoft's `onnxruntime.dll` needs
+and a fresh Windows lacks. Not code-signed, so SmartScreen may warn
+before a downloaded copy runs ("More info", then "Run anyway").
+
 Still to try by hand:
 
 - A capture of a real line, with sound playing: the waveform, the
@@ -375,8 +386,9 @@ Still to try by hand:
   on a thread and opening the capture window before it's done, once it's
   clear when the portal has grabbed the screen. GNOME and X11 through the
   portal are untried.
-- Running in the background: start with Windows, a tray icon, closing to
-  the tray.
+- Running in the background: a tray icon, closing to the tray. Starting
+  with Windows is the installer's choice for now, and opens the main
+  window.
 
 ### Possible: dictation mode ("type what you heard")
 
