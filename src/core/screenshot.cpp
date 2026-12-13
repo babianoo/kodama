@@ -242,7 +242,10 @@ Rect monitor_in_screenshot(std::string_view layout_json, std::string_view output
     struct Monitor { std::string name; double x, y, w, h; };
     std::vector<Monitor> monitors;
     try {
-        for (const nlohmann::json& o : nlohmann::json::parse(layout_json).at("outputs")){
+        // Named: before GCC 15 a temporary in the loop's header is gone
+        // before the loop runs (see jisho.cpp)
+        const nlohmann::json layout = nlohmann::json::parse(layout_json);
+        for (const nlohmann::json& o : layout.at("outputs")){
             if (!o.value("enabled", false)) continue;
             const nlohmann::json& pos = o.at("pos");
             const nlohmann::json& size = o.at("size");

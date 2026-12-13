@@ -18,7 +18,11 @@ std::vector<WordEntry> jisho_search(std::string_view keyword){
     // words. Anything else unexpected throws json::exception.
     std::vector<WordEntry> entries;
     try {
-        for (const json& item : json::parse(body).at("data")){
+        // Named: a temporary in the loop's header only lives through the
+        // loop from GCC 15 on (C++23's P2718). GCC 14, which makes the
+        // AppImage, would destroy it first and the loop find nothing.
+        const json response = json::parse(body);
+        for (const json& item : response.at("data")){
             WordEntry entry;
             entry.source = "jisho.org";
             entry.is_common = item.value("is_common", false);
