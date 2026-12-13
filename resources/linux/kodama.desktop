@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Kodama
+GenericName=Japanese Flashcard Maker
+Comment=Turn words you hear into flashcards
+Exec=kodama
+Icon=kodama
+Terminal=false
+Categories=Education;Languages;
+Keywords=Japanese;Anki;flashcards;dictionary;transcribe;
+# Lets KWin give Kodama screenshots itself, without the slower portal
+# (README.md, "Screenshots on Linux")
+X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2

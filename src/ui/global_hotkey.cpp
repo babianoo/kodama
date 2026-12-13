@@ -258,9 +258,17 @@ void send_hotkey_press(HotkeyAction action){
 }
 
 std::string hotkey_command(HotkeyAction action){
-    std::error_code error;
-    const std::filesystem::path exe = std::filesystem::read_symlink("/proc/self/exe", error);
-    const std::string path = error ? "kodama" : exe.string();
+    // Run from an AppImage, the program is in a folder it's mounted on anew
+    // each time, which is gone once the app quits: the AppImage, which runs
+    // it with the same arguments, is what stays. Its runtime sets APPIMAGE.
+    std::string path;
+    if (const char* appimage = std::getenv("APPIMAGE"); appimage && *appimage == '/'){
+        path = appimage;
+    } else {
+        std::error_code error;
+        const std::filesystem::path exe = std::filesystem::read_symlink("/proc/self/exe", error);
+        path = error ? "kodama" : exe.string();
+    }
     // Hyprland and most desktops run it through sh
     const std::string quoted = path.find(' ') == std::string::npos ? path : std::format("'{}'", path);
     return std::format("{} {}", quoted, hotkey_arg(action));

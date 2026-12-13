@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Makes the Linux download, Kodama-<version>-x86_64.AppImage: one file
+# that runs on most distributions without installing anything. GitHub
+# Actions makes it for each release (.github/workflows/appimage.yml), which
+# also lists what it needs installed: FLTK 1.4, curl, nlohmann_json and the
+# rest of README.md's dependencies, the Vulkan headers with glslc and
+# SPIRV-Headers, and Microsoft's prebuilt onnxruntime for Linux.
+#
+#   ONNXRUNTIME_ROOT=<onnxruntime-linux-x64 folder> installer/make_appimage.sh
+#
+# It builds in build-appimage (BUILD_DIR changes that), installs the app
+# into an AppDir there the way CMake installs it (bin, share/kodama), and
+# packs that with linuxdeploy, which adds the libraries the app needs.
+#
+# Left out, so the system's are used: what every desktop has (glibc, the
+# graphics and audio libraries, fontconfig; linuxdeploy's own list), and the
+# Vulkan loader, which has to match the system's GPU drivers. The app needs
+# the loader to start, as on Windows: GPU drivers bring it.
+#
+# An AppImage only runs on systems at least as new as the one it was built
+# on (their glibc), so the release's is built on Ubuntu 24.04, not on a
+# rolling distribution like Arch.
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+build=${BUILD_DIR:-$root/build-appimage}
+onnxruntime=${ONNXRUNTIME_ROOT:?Set ONNXRUNTIME_ROOT to the onnxruntime-linux-x64 folder from Microsoft}
+
+version=$(git -C "$root" describe --tags 2>/dev/null || true)
+version=${version#v}
+[ -n "$version" ] || version=$(date +%Y.%m.%d)
+
+# Built for any x64 PC from about 2013 on, as the Windows .exe is
+cmake -S "$root" -B "$build" -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DKODAMA_GPU=ON \
+    -DONNXRUNTIME_ROOT="$onnxruntime" \
+    -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON
+cmake --build "$build" -j "$(nproc)" --target kodama dictionary
+[ -f "$build/jitendex.kdict" ] || { echo "No dictionary was built: see CMake's warnings above" >&2; exit 1; }
+
+appdir=$build/AppDir
+rm -rf "$appdir"
+DESTDIR=$appdir cmake --install "$build"
+install -Dm644 "$onnxruntime/LICENSE" "$appdir/usr/share/licenses/kodama/onnxruntime-LICENSE.txt"
+install -Dm644 "$onnxruntime/ThirdPartyNotices.txt" \
+    "$appdir/usr/share/licenses/kodama/onnxruntime-ThirdPartyNotices.txt"
+
+tools=$build/tools
+mkdir -p "$tools"
+linuxdeploy=$tools/linuxdeploy-x86_64.AppImage
+if [ ! -x "$linuxdeploy" ]; then
+    curl -fL -o "$linuxdeploy" \
+        https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+    chmod +x "$linuxdeploy"
+fi
+
+output=$build/Kodama-$version-x86_64.AppImage
+rm -f "$output"
+# libonnxruntime.so is found there, to be packed with the app. Without FUSE,
+# e.g. in a container, linuxdeploy runs unpacked.
+LD_LIBRARY_PATH="$onnxruntime/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+APPIMAGE_EXTRACT_AND_RUN=1 \
+OUTPUT=$output \
+"$linuxdeploy" \
+    --appdir "$appdir" \
+    --desktop-file "$appdir/usr/share/applications/kodama.desktop" \
+    --icon-file "$appdir/usr/share/icons/hicolor/scalable/apps/kodama.svg" \
+    --exclude-library 'libvulkan.so*' \
+    --output appimage
+
+echo "Made $output"

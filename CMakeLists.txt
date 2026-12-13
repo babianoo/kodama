@@ -461,6 +461,28 @@ if(KODAMA_DICTIONARY)
     endif()
 endif()
 
+# --- Installing, the Unix way: cmake --install build --prefix <folder> ---
+# The program in bin, and in share/kodama beside that what it looks for
+# there (src/core/dictionary_files.cpp, src/ui/theme.cpp): the dictionary
+# and the fonts. Then what desktops find it by: its .desktop file and icon.
+# The AppImage is made from this (installer/make_appimage.sh). On Windows
+# the installer does it instead (installer/make_installer.ps1).
+if(NOT WIN32)
+    include(GNUInstallDirs)
+    install(TARGETS kodama RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    if(DICTIONARY_FILE)
+        install(FILES "${DICTIONARY_FILE}" DESTINATION ${CMAKE_INSTALL_DATADIR}/kodama)
+    endif()
+    if(FONTCONFIG_FOUND)
+        install(FILES ${FONT_FILES} DESTINATION ${CMAKE_INSTALL_DATADIR}/kodama/fonts)
+    endif()
+    install(FILES resources/fonts/OFL.txt DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/kodama
+            RENAME IBMPlexSansJP-OFL.txt)
+    install(FILES resources/linux/kodama.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+    install(FILES resources/logo/logo.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
+            RENAME kodama.svg)
+endif()
+
 # --- Tests: ctest --test-dir build ---
 # Plain executables for the code that doesn't need a device or a window
 enable_testing()
