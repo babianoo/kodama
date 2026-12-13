@@ -31,6 +31,7 @@
 #include "ui/history_store.h"
 #include "ui/history_window.h"
 #include "ui/icons.h"
+#include "ui/info_window.h"
 #include "ui/jisho_format.h"
 #include "ui/key_hint.h"
 #include "ui/search_bar.h"
@@ -239,6 +240,10 @@ MainWindow::MainWindow(SettingsStore& settings, HistoryStore& history, ModelDown
     stash_listener = stash.add_listener([this]{ refresh_stash_button(); });
     refresh_stash_button();
 
+    // How to use the app, in the top-left corner, as far in as the
+    // settings button is on the right
+    icon_button(MARGIN + 4, ICON_INFO, "How to use Kodama")->callback(on_info, this);
+
     // The shortcuts and whether it's listening follow the settings, and
     // the dictionary's age its updates
     settings_listener = settings.add_listener([this]{
@@ -390,6 +395,11 @@ HistoryWindow& MainWindow::history_window(){
             search_again(query, api);
         });
     return *history_win;
+}
+
+InfoWindow& MainWindow::info_window(){
+    if (!info_win) info_win = std::make_unique<InfoWindow>(settings);
+    return *info_win;
 }
 
 StashWindow& MainWindow::stash_window(){
@@ -583,6 +593,10 @@ void MainWindow::on_history(Fl_Widget*, void* data){
 
 void MainWindow::on_stash(Fl_Widget*, void* data){
     static_cast<MainWindow*>(data)->stash_window().show();
+}
+
+void MainWindow::on_info(Fl_Widget*, void* data){
+    static_cast<MainWindow*>(data)->info_window().show();
 }
 
 void MainWindow::on_search_done(void* data){

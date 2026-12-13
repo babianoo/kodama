@@ -42,7 +42,7 @@ struct TextSpan {
 //
 // Lines wrap at spaces, or anywhere for long runs without spaces (like
 // Japanese). Wrapped lines keep the line's indent, plus the "1. " of a
-// numbered line. Unlike labels, '@' and '&' are drawn as is. A line is as
+// numbered line or the "• " of a bulleted one. Unlike labels, '@' and '&' are drawn as is. A line is as
 // tall as its biggest text, and all its text sits on one baseline.
 //
 // The text can be selected by dragging over it, like in a text field.

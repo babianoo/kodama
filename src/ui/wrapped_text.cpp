@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <string_view>
 
 // FLTK
 #include <FL/Fl.H>
@@ -81,11 +82,14 @@ void WrappedText::rewrap(){
             // Leading spaces become an indent, so a wrap can't break there
             int indent = static_cast<int>(width(para_start, start));
 
-            // Wrapped lines line up after the "1. " of a numbered line
+            // Wrapped lines line up after the "1. " of a numbered line, or
+            // the "• " of a bulleted one
+            static constexpr std::string_view BULLET = "• ";
             size_t hang_end = start;
             while (hang_end < para_end && std::isdigit(static_cast<unsigned char>(full_text[hang_end])))
                 ++hang_end;
             if (hang_end > start && full_text.compare(hang_end, 2, ". ") == 0) hang_end += 2;
+            else if (full_text.compare(start, BULLET.size(), BULLET) == 0) hang_end = start + BULLET.size();
             else hang_end = start;
             const int hang = static_cast<int>(width(para_start, hang_end));
 

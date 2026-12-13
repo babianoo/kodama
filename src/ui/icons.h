@@ -45,6 +45,15 @@ inline constexpr const char* ICON_STASH =
     "<path d='M8 1.8v6.4M5.6 5.8 8 8.2l2.4-2.4'/>"
     "</svg>";
 
+// A circle with an "i" in it: how to use the app
+inline constexpr const char* ICON_INFO =
+    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' "
+    "stroke='#2E4A6B' stroke-width='1.2' stroke-linecap='round'>"
+    "<circle cx='8' cy='8' r='6.5'/>"
+    "<path d='M8 7.3v4.2'/>"
+    "<circle cx='8' cy='4.9' r='0.4' fill='#2E4A6B'/>"
+    "</svg>";
+
 // Magnifying glass: in front of a box whose text searches or filters
 inline constexpr const char* ICON_SEARCH =
     "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' "

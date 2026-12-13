@@ -267,6 +267,7 @@ add_executable(kodama
     src/ui/screen_pane.cpp
     src/ui/search_bar.cpp
     src/ui/settings_store.cpp
+    src/ui/info_window.cpp
     src/ui/settings_window.cpp
     src/ui/shared_transcriber.cpp
     src/ui/shortcut_input.cpp

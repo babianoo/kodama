@@ -18,6 +18,7 @@
 class Capturer;
 class HistoryStore;
 class HistoryWindow;
+class InfoWindow;
 class KeyHints;
 class ModelDownloader;
 class Recorder;
@@ -118,6 +119,9 @@ private:
     std::string stash_tooltip;
     // Created on the first click of the stash button, for the same reason
     std::unique_ptr<StashWindow> stash_win;
+    // Created on the first click of the info button, top left, for the
+    // same reason
+    std::unique_ptr<InfoWindow> info_win;
 
     // Bumped on every search. Only the latest search's result is shown,
     // so a slow earlier search can't overwrite a newer one.
@@ -145,6 +149,7 @@ private:
     static void on_settings(Fl_Widget* w, void* data);
     static void on_history(Fl_Widget* w, void* data);
     static void on_stash(Fl_Widget* w, void* data);
+    static void on_info(Fl_Widget* w, void* data);
     // The window's close button: quits the app. Escape does nothing.
     static void on_close(Fl_Widget* w, void* data);
     // Runs on the UI thread, called by Fl::awake() from a search thread
@@ -175,6 +180,7 @@ private:
     SettingsWindow& settings_window();
     HistoryWindow& history_window();
     StashWindow& stash_window();
+    InfoWindow& info_window();
     // Shows how many lines are stashed on the stash button
     void refresh_stash_button();
     // Shows the shortcuts the settings have under the search bar
