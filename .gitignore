@@ -2,12 +2,15 @@ japanese-helper/
 entrepreneurship/
 build/
 build-dist/
+build-appimage/
 testing/
 # Left by whisper.cpp's CMake linker check (cc -Wl,-v) in the folder
 # CMake is run from
 /a.exe
 
 *.txt
+# The font's licence, which has to go with it
+!resources/fonts/OFL.txt
 stuff.md
 
 .vscode
