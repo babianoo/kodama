@@ -540,7 +540,7 @@ is described in [src/core/frequency_list.h](src/core/frequency_list.h).
 
 ## License
 
-Copyright (C) 2026 Saba Arslan
+Copyright (C) 2026 Emir Saba Arslan
 
 Kodama is free software: you can redistribute it and/or modify it under
 the terms of the [GNU General Public License](LICENSE) as published by
