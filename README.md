@@ -178,6 +178,32 @@ Installing again over a running Kodama, or uninstalling it, quits it
 first. Uninstalling keeps your settings, history and models (see
 [Where files go](#where-files-go)) unless you say to delete them.
 
+### The Linux AppImage
+
+`installer/make_appimage.sh` makes `Kodama-<version>-x86_64.AppImage`,
+one file that runs on most distributions: make it executable and run it.
+GitHub Actions makes it for each release and attaches it beside the
+Windows installer (`.github/workflows/appimage.yml`, which also lists the
+packages it needs on Ubuntu). It's built on Ubuntu 24.04, so it runs on
+systems with glibc 2.39 or newer: Ubuntu 24.04, Fedora 40, Debian 13, Arch
+and later.
+
+```bash
+ONNXRUNTIME_ROOT=<onnxruntime-linux-x64 folder> installer/make_appimage.sh
+```
+
+It's `cmake --install` into an AppDir (the program in `bin`, the
+dictionary and fonts in `share/kodama`, a `.desktop` file and the icon),
+packed with [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy) and
+the libraries the app needs, onnxruntime's among them. The system's Vulkan
+loader is used, so the GPU drivers have to bring it (`libvulkan1`,
+`vulkan-icd-loader`). From an AppImage:
+
+- Settings > Shortcuts gives the AppImage's own path in the commands to
+  bind, so keep it where it is, or bind them again after moving it.
+- On KDE, screenshots go through the portal: KWin only lets programs it
+  finds a `.desktop` file for take them itself.
+
 ### The dictionary
 
 Configuring also fetches the latest [Jitendex](https://jitendex.org) zip

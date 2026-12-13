@@ -46,13 +46,14 @@ jobs:
 
       # Ubuntu only has FLTK 1.3. Static, so there's nothing of it to pack.
       # Wayland and X11 both, and its own copy of libdecor without GTK, so
-      # GTK isn't packed with the app either.
+      # GTK isn't packed with the app either. Without OpenGL, which the app
+      # doesn't use.
       - name: Build FLTK ${{ env.FLTK_VERSION }}
         run: |
           curl -fsSL "https://github.com/fltk/fltk/releases/download/release-$FLTK_VERSION/fltk-$FLTK_VERSION-source.tar.gz" | tar xz
           cmake -S "fltk-$FLTK_VERSION" -B fltk-build -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DFLTK_BUILD_TEST=OFF -DFLTK_BUILD_EXAMPLES=OFF -DFLTK_BUILD_FLUID=OFF -DFLTK_BUILD_FLTK_OPTIONS=OFF \
-            -DFLTK_BACKEND_WAYLAND=ON -DFLTK_BACKEND_X11=ON \
+            -DFLTK_BACKEND_WAYLAND=ON -DFLTK_BACKEND_X11=ON -DFLTK_BUILD_GL=OFF \
             -DFLTK_USE_SYSTEM_LIBDECOR=OFF -DFLTK_USE_LIBDECOR_GTK=OFF
           cmake --build fltk-build
           sudo cmake --install fltk-build
