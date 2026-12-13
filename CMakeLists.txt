@@ -89,7 +89,12 @@ endif()
 # package from https://github.com/microsoft/onnxruntime/releases: pass its
 # folder as -DONNXRUNTIME_ROOT=... Without it the app builds, but can't
 # read text from the screen.
-find_package(onnxruntime CONFIG QUIET)
+# Microsoft's package has a CMake config too, but the Linux one points at a
+# lib64 folder the package hasn't got, so with ONNXRUNTIME_ROOT it's found
+# by hand instead
+if(NOT ONNXRUNTIME_ROOT)
+    find_package(onnxruntime CONFIG QUIET)
+endif()
 if(NOT onnxruntime_FOUND)
     set(ONNXRUNTIME_ROOT "" CACHE PATH "Folder of Microsoft's prebuilt onnxruntime package")
     find_path(ONNXRUNTIME_INCLUDE_DIR onnxruntime_cxx_api.h
