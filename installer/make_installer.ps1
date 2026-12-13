@@ -44,6 +44,10 @@ New-Item -ItemType Directory -Force $files, $fallback, "$files\licenses" | Out-N
 
 Copy-Required "$BuildDir\kodama.exe" $files
 Copy-Required "$BuildDir\jitendex.kdict" $files
+# Kodama's own licence and its third-party notices, from the source rather
+# than the build, so they're always the current ones
+Copy-Required "$PSScriptRoot\..\LICENSE" "$files\LICENSE.txt"
+Copy-Required "$PSScriptRoot\..\THIRD-PARTY-NOTICES.txt" $files
 Copy-Required "$PSScriptRoot\..\resources\fonts\OFL.txt" "$files\licenses\IBMPlexSansJP-OFL.txt"
 
 $onnxruntime = Read-Cache 'ONNXRUNTIME_DLL'

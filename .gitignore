@@ -11,6 +11,8 @@ testing/
 *.txt
 # The font's licence, which has to go with it
 !resources/fonts/OFL.txt
+# What the app is built with that isn't its own, which has to go with it too
+!/THIRD-PARTY-NOTICES.txt
 stuff.md
 
 .vscode
