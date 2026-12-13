@@ -322,6 +322,14 @@ add_custom_command(TARGET kodama POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/resources/fonts/OFL.txt
             $<TARGET_FILE_DIR:kodama>/IBMPlexSansJP-OFL.txt
     VERBATIM)
+# Kodama's own licence (GPL 3.0 or later) and what it's built with that
+# isn't its own, next to the program, so a build handed out has them
+add_custom_command(TARGET kodama POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/LICENSE
+            $<TARGET_FILE_DIR:kodama>/LICENSE.txt
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/THIRD-PARTY-NOTICES.txt
+            $<TARGET_FILE_DIR:kodama>/THIRD-PARTY-NOTICES.txt
+    VERBATIM)
 # Only on our own code: whisper.cpp sets its own warnings, and miniaudio's
 # aren't ours to fix
 target_compile_options(kodama PRIVATE -Wall -Wextra)
@@ -483,6 +491,7 @@ if(NOT WIN32)
     endif()
     install(FILES resources/fonts/OFL.txt DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/kodama
             RENAME IBMPlexSansJP-OFL.txt)
+    install(FILES LICENSE THIRD-PARTY-NOTICES.txt DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/kodama)
     install(FILES resources/linux/kodama.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
     install(FILES resources/logo/logo.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
             RENAME kodama.svg)

@@ -147,9 +147,11 @@ cmake --build build-dist -j --target kodama dictionary
 ```
 
 Hand out `kodama.exe`, `onnxruntime.dll` and `jitendex.kdict` from
-`build-dist` together in one folder, with onnxruntime's `LICENSE` and
-`ThirdPartyNotices.txt`, and the font's licence, `IBMPlexSansJP-OFL.txt`
-(the font itself is built into the `.exe`). The `.exe` also needs `vulkan-1.dll`, which GPU
+`build-dist` together in one folder, with Kodama's `LICENSE.txt` and
+`THIRD-PARTY-NOTICES.txt` (the build copies both next to the `.exe`),
+onnxruntime's `LICENSE` and `ThirdPartyNotices.txt`, and the font's
+licence, `IBMPlexSansJP-OFL.txt` (the font itself is built into the
+`.exe`). The `.exe` also needs `vulkan-1.dll`, which GPU
 drivers install; build with `-DKODAMA_GPU=OFF` for PCs without one, or
 hand out the installer below, which brings its own.
 
@@ -168,7 +170,8 @@ It installs for the current user, without admin rights, into
 Windows' installed apps to uninstall it, and a choice to start Kodama at
 sign-in. Next to the `.exe` go the dictionary, `onnxruntime.dll`, the
 Visual C++ runtime that `onnxruntime.dll` needs (copied from System32:
-not every Windows has it) and the licences. For a GPU build it also
+not every Windows has it), Kodama's `LICENSE.txt` and
+`THIRD-PARTY-NOTICES.txt`, and the other licences in `licenses`. For a GPU build it also
 installs the Vulkan loader the build linked against, but only where
 Windows has no `vulkan-1.dll` (no GPU driver); the app then transcribes
 on the CPU. The script stops if anything it installs imports a DLL that
@@ -534,3 +537,18 @@ in kana. Its licence isn't stated, so it isn't shipped with Kodama:
 the app downloads it (about 6 MB, checked against its SHA-1) only when
 you press Download, and converts it to `frequencies.kfreq`, whose layout
 is described in [src/core/frequency_list.h](src/core/frequency_list.h).
+
+## License
+
+Copyright (C) 2026 Emir Saba Arslan
+
+Kodama is free software: you can redistribute it and/or modify it under
+the terms of the [GNU General Public License](LICENSE) as published by
+the Free Software Foundation, either version 3 of the License, or (at
+your option) any later version. It comes with no warranty.
+
+What it's built with and ships that isn't its own (whisper.cpp,
+onnxruntime, the font, the dictionary and the rest) keeps its own
+licence: [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) lists each,
+with the notices it asks for. The dictionary, `jitendex.kdict`, is data
+under CC BY-SA 4.0, not under the GPL (see [Sources](#sources)).
