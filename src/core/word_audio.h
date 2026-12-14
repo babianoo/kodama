@@ -48,12 +48,18 @@ struct WordAudioResult {
     // Why a source couldn't be asked, e.g. no connection: the first such
     // reason. Empty if each answered, even with nothing.
     std::string error;
+    // The other spelling the audio was found under, when it wasn't found
+    // under the word as it's written. Empty otherwise.
+    std::string found_as;
 };
 
 // Asks the sources for word, whose reading is reading (in kana; may be
-// empty), until one has it. Blocks: each can take seconds, so call it off
+// empty), until one has it. If none has it, and other_spelling isn't
+// empty, asks them again for that: the same word written another way,
+// e.g. 頂戴 for ちょうだい. Blocks: each can take seconds, so call it off
 // the UI thread.
-WordAudioResult fetch_word_audio(const WordAudioSources& sources, const std::string& word, const std::string& reading);
+WordAudioResult fetch_word_audio(const WordAudioSources& sources, const std::string& word, const std::string& reading,
+                                 const std::string& other_spelling = {});
 
 // The name a recording gets in Anki's media folder, from its bytes, so a
 // word's recording is stored once however many cards have it, and never

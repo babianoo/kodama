@@ -361,9 +361,20 @@ void CardWindow::refresh_destination(){
 
 // What a fetch is found under in word_audio_found: where it looked, and
 // for what
-static std::string fetch_key(const WordAudioSources& sources, const std::string& word, const std::string& reading){
+static std::string fetch_key(const WordAudioSources& sources, const std::string& word, const std::string& reading,
+                             const std::string& other_spelling){
     // Separated by a character none of them has
-    return std::format("{}\n{}\n{}\n{}", sources.url, sources.jpod101, word, reading);
+    return std::format("{}\n{}\n{}\n{}\n{}", sources.url, sources.jpod101, word, reading, other_spelling);
+}
+
+// The dictionary's spelling of the word, when what's typed is the same word
+// in kana, e.g. 頂戴 when 頂戴 (ちょうだい) was changed to ちょうだい: the
+// sources may only have it under that. Empty otherwise.
+static std::string dictionary_spelling(const CardDraft& draft, const std::string& word, const std::string& reading){
+    const std::string& said = reading.empty() ? word : reading;
+    const std::string& draft_said = draft.reading.empty() ? draft.word : draft.reading;
+    if (draft.word.empty() || word == draft.word || word != said || said != draft_said) return {};
+    return draft.word;
 }
 
 // A fetch's result, handed from its thread to on_word_audio_fetched()
@@ -408,7 +419,8 @@ void CardWindow::fetch_word_audio(){
         return;
     }
 
-    std::string key = fetch_key(sources, word, reading);
+    const std::string other_spelling = dictionary_spelling(draft, word, reading);
+    std::string key = fetch_key(sources, word, reading, other_spelling);
     if (const auto found = word_audio_found.find(key); found != word_audio_found.end()){
         word_audio = found->second;
         show_word_audio();
@@ -417,8 +429,8 @@ void CardWindow::fetch_word_audio(){
     show_word_audio();
     // Can take seconds, from a server far away, so it's done on a thread
     // that only hands its result back. Nothing waits for it.
-    std::thread([this, fetch, key = std::move(key), sources, word, reading]{
-        auto* fetched = new WordAudioFetched{this, fetch, key, ::fetch_word_audio(sources, word, reading)};
+    std::thread([this, fetch, key = std::move(key), sources, word, reading, other_spelling]{
+        auto* fetched = new WordAudioFetched{this, fetch, key, ::fetch_word_audio(sources, word, reading, other_spelling)};
         Fl::awake(on_word_audio_fetched, fetched);
     }).detach();
 }
@@ -440,7 +452,10 @@ void CardWindow::show_word_audio(){
     const std::initializer_list<Fl_Widget*> found{word_play_btn, word_audio_check};
     if (word_audio && word_audio->audio){
         word_audio_info->hide();
-        word_play_btn->copy_tooltip(std::format("Hear the word, from {}", word_audio->audio->source).c_str());
+        word_play_btn->copy_tooltip(word_audio->found_as.empty()
+                                        ? std::format("Hear the word, from {}", word_audio->audio->source).c_str()
+                                        : std::format("Hear the word, from {}, where it's under {}", word_audio->audio->source,
+                                                      word_audio->found_as).c_str());
         word_audio_check->value(1);
         for (Fl_Widget* w : found) w->show();
     } else {

@@ -166,7 +166,8 @@ static Fetched from_jpod101(const std::string& word, const std::string& reading)
     }
 }
 
-WordAudioResult fetch_word_audio(const WordAudioSources& sources, const std::string& word, const std::string& reading){
+WordAudioResult fetch_word_audio(const WordAudioSources& sources, const std::string& word, const std::string& reading,
+                                 const std::string& other_spelling){
     WordAudioResult result;
     if (word.empty() && reading.empty()) return result;
     // A word written in kana only is its own reading
@@ -182,8 +183,14 @@ WordAudioResult fetch_word_audio(const WordAudioSources& sources, const std::str
         }
         return result.audio.has_value();
     };
-    if (!sources.url.empty() && take(from_url(sources.url, term, reading))) return result;
-    if (sources.jpod101 && take(from_jpod101(term, reading))) return result;
+    const auto ask = [&](const std::string& spelling){
+        if (!sources.url.empty() && take(from_url(sources.url, spelling, reading))) return true;
+        return sources.jpod101 && take(from_jpod101(spelling, reading));
+    };
+    if (ask(term)) return result;
+    // The sources tend to have a word under its kanji only, even one
+    // that's mostly written in kana, like ちょうだい
+    if (!other_spelling.empty() && other_spelling != term && ask(other_spelling)) result.found_as = other_spelling;
     return result;
 }
 

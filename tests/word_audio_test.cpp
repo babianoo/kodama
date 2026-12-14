@@ -122,7 +122,11 @@ static int try_online(){
                 found.audio->extension, found.audio->source).c_str() : "nothing", found.error.c_str());
     const WordAudioResult missing = fetch_word_audio(jpod, "無い語だ", "ほげふが");
     std::printf("無い語だ: %s%s\n", missing.audio ? "found, which is wrong" : "nothing, as it should", missing.error.c_str());
-    return found.audio && !missing.audio ? 0 : 1;
+    // Under its kanji only
+    const WordAudioResult kana = fetch_word_audio(jpod, "ちょうだい", "ちょうだい", "頂戴");
+    std::printf("ちょうだい: %s%s\n", kana.audio ? std::format("found, under {}", kana.found_as.empty() ? "itself" : kana.found_as).c_str()
+                                                  : "nothing", kana.error.c_str());
+    return found.audio && !missing.audio && kana.audio ? 0 : 1;
 }
 
 int main(int argc, char** argv){
