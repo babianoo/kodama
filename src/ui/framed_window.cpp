@@ -2,6 +2,17 @@
 
 FramedWindow::FramedWindow(int w, int h, const char* label) : Fl_Double_Window(w, h, label){}
 
+void FramedWindow::place(int x, int y){
+    position(x, y);
+    placed = true;
+}
+
+void FramedWindow::hide(){
+    // Minimized, e.g. closed from the taskbar, it's nowhere to open again
+    if (shown() && visible() && hide_listener) hide_listener(x(), y());
+    Fl_Double_Window::hide();
+}
+
 #ifndef _WIN32
 
 // On Linux the desktop's title bar stays, and nothing moves
@@ -16,7 +27,13 @@ void FramedWindow::label(const char* text){
 }
 
 void FramedWindow::show(){
+    // FLTK only asks the desktop for x() and y() when told to: position()
+    // doesn't when they're there already, e.g. reopened where it was
+    // hidden. Wayland doesn't let an app place its window: there the
+    // desktop does.
+    if (placed && !shown()) force_position(1);
     Fl_Double_Window::show();
+    placed = true;
 }
 
 void FramedWindow::resize(int x, int y, int w, int h){
@@ -409,14 +426,14 @@ void FramedWindow::show(){
         Fl_Double_Window::show();
         return;
     }
-    // Placed by the app, e.g. where it was last closed: inside the work area
+    // Placed by the app, or where it was last hidden: inside the work area
     // of the screen most of it is on, so its bar isn't under the taskbar or
     // off the screen. Off every screen, e.g. one unplugged since, or not
     // placed, in the middle of the screen the mouse is on: Windows would
     // put a borderless window in the primary screen's corner, under a
     // taskbar along the top.
     int screen = -1, sx = 0, sy = 0, sw = 0, sh = 0;
-    if (force_position()){
+    if (placed){
         screen = Fl::screen_num(x(), y(), w(), h());
         Fl::screen_work_area(sx, sy, sw, sh, screen);
         const bool on_it = x() < sx + sw && x() + w() > sx && y() < sy + sh && y() + h() > sy;
@@ -434,6 +451,10 @@ void FramedWindow::show(){
     // its corner at the mouse, kept on the screen but not off the taskbar.
     // Told the screen, it keeps the place above.
     screen_num(screen);
+    // Without it FLTK lets Windows choose, which puts it in the corner.
+    // position() only sets it when the place changes, so not when the
+    // window opens where it was hidden.
+    force_position(1);
 
     // Only for the HWND show() makes
     showing = this;
@@ -441,8 +462,7 @@ void FramedWindow::show(){
     Fl_Double_Window::show();
     if (hook) UnhookWindowsHookEx(hook);
     showing = nullptr;
-    // position() set it: shown anew, it's placed again
-    force_position(0);
+    placed = true;
 
     // The shadow: Windows draws it for a window whose frame reaches into
     // what it draws itself, here by a pixel along the top

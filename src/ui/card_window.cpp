@@ -34,6 +34,7 @@
 #include "ui/frame_strip.h"
 #include "ui/settings_store.h"
 #include "ui/theme.h"
+#include "ui/window_place.h"
 
 static constexpr int MARGIN = 16;
 // The labels' column, left of the fields
@@ -292,6 +293,7 @@ CardWindow::CardWindow(SettingsStore& settings) : settings(settings){
     win.size(win.w(), y);
     win.add_title_bar();
     win.callback(on_close, this);
+    remember_place(win, settings, &WindowPlaces::card);
 }
 
 CardWindow::~CardWindow(){

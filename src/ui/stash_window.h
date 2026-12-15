@@ -6,6 +6,7 @@
 
 // Only pointers and references to these are stored here, so the full
 // headers are included in stash_window.cpp instead.
+class SettingsStore;
 class SmoothScroll;
 class StashRows;
 class StashStore;
@@ -25,8 +26,9 @@ class Fl_Widget;
 // stash failed, if it did: the stash shortcut can't say so in a dialog.
 class StashWindow {
 public:
-    // stash has to outlive the window. open is called to open a line.
-    StashWindow(StashStore& stash, std::function<void(const StashEntry&)> open);
+    // stash and settings have to outlive the window. settings keeps where it
+    // was last closed. open is called to open a line.
+    StashWindow(StashStore& stash, SettingsStore& settings, std::function<void(const StashEntry&)> open);
     // Stops listening to stash
     ~StashWindow();
 

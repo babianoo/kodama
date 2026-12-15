@@ -25,6 +25,7 @@
 #include "ui/smooth_scroll.h"
 #include "ui/stash_store.h"
 #include "ui/theme.h"
+#include "ui/window_place.h"
 
 // Space around and between things
 static constexpr int MARGIN = 10;
@@ -278,7 +279,7 @@ private:
     }
 };
 
-StashWindow::StashWindow(StashStore& stash, std::function<void(const StashEntry&)> open)
+StashWindow::StashWindow(StashStore& stash, SettingsStore& settings, std::function<void(const StashEntry&)> open)
     : stash(stash), open(std::move(open)){
     // win is the current group here, like in MainWindow
     const int inner_w = win.w() - 2 * MARGIN;
@@ -337,6 +338,7 @@ StashWindow::StashWindow(StashStore& stash, std::function<void(const StashEntry&
     // size, which also makes tiling window managers float it
     win.end();
     win.add_title_bar();
+    remember_place(win, settings, &WindowPlaces::stash);
 
     stash_listener = stash.add_listener([this]{ refresh(); });
     refresh();

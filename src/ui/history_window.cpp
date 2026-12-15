@@ -22,6 +22,7 @@
 #include "ui/history_table.h"
 #include "ui/smooth_scroll.h"
 #include "ui/theme.h"
+#include "ui/window_place.h"
 #include "ui/wrapped_text.h"
 
 // Space around the filter box, the table and the details pane
@@ -71,7 +72,8 @@ static bool matches(const HistoryEntry& entry, std::string_view filter){
         || (entry.translation && contains(*entry.translation, filter));
 }
 
-HistoryWindow::HistoryWindow(HistoryStore& history, std::function<void(const std::string& query, Api api)> search)
+HistoryWindow::HistoryWindow(HistoryStore& history, SettingsStore& settings,
+                             std::function<void(const std::string& query, Api api)> search)
     : history(history), search(std::move(search)){
     // win is the current group here, like in MainWindow
 
@@ -123,6 +125,7 @@ HistoryWindow::HistoryWindow(HistoryStore& history, std::function<void(const std
     win.end();
     win.add_title_bar();
     layout();
+    remember_place(win, settings, &WindowPlaces::history);
 
     history_listener = history.add_listener([this]{ refresh(); });
     refresh();

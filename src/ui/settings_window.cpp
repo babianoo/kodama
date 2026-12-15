@@ -40,6 +40,7 @@
 #include "ui/shortcut_input.h"
 #include "ui/smooth_scroll.h"
 #include "ui/theme.h"
+#include "ui/window_place.h"
 #include "ui/wrapped_text.h"
 
 // In sidebar order. General has the DeepL key, the history and scrolling;
@@ -189,6 +190,7 @@ SettingsWindow::SettingsWindow(SettingsStore& settings, HistoryStore& history, M
     win.end();
     win.add_title_bar();
     win.callback(on_close, this);
+    remember_place(win, settings, &WindowPlaces::settings);
 
     // While the window is closed too, so a download that finishes then
     // still becomes the chosen model if there's none

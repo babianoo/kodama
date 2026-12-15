@@ -17,6 +17,7 @@
 #include "ui/settings_store.h"
 #include "ui/smooth_scroll.h"
 #include "ui/theme.h"
+#include "ui/window_place.h"
 #include "ui/wrapped_text.h"
 
 // In sidebar order, from the first steps to what helps once it's all
@@ -375,6 +376,7 @@ InfoWindow::InfoWindow(SettingsStore& settings) : settings(settings){
     // No resizable() on purpose: FLTK then keeps the window at a fixed size.
     win.end();
     win.add_title_bar();
+    remember_place(win, settings, &WindowPlaces::info);
 
     // The shortcuts and seconds it says can change while it's open
     settings_listener = settings.add_listener([this]{ refresh(); });

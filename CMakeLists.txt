@@ -283,6 +283,7 @@ add_executable(kodama
     src/ui/subtitle_track.cpp
     src/ui/theme.cpp
     src/ui/waveform.cpp
+    src/ui/window_place.cpp
     src/ui/wrapped_text.cpp
 )
 # A GUI program on Windows, so starting it (or the capture shortcut running

@@ -1,5 +1,8 @@
 #pragma once
 
+#include <functional>
+#include <utility>
+
 // FLTK
 #include <FL/Fl_Double_Window.H>
 
@@ -44,12 +47,28 @@ public:
     using Fl_Double_Window::label;
     void label(const char* text);
 
-    // Also show(argc, argv), which calls this one
+    // Opens the window with its top-left corner at (x, y) the next time
+    // it's shown, e.g. where it was last closed. Kept on a screen, which
+    // may have changed since.
+    void place(int x, int y);
+
+    // Also show(argc, argv), which calls this one. Shown anew, the window
+    // opens where it was placed or last hidden, or the first time without
+    // a place, in the middle of the screen the mouse is on.
+    //
+    // With a bar on Windows, the window gets the frame the bar needs from
+    // the moment it's made, so it never has the system's title bar, even
+    // for a moment.
     using Fl_Double_Window::show;
-    // With a bar on Windows, shown anew, the window gets the frame the bar
-    // needs from the moment it's made, so it never has the system's title
-    // bar, even for a moment
     void show() override;
+
+    // Also calls the listener given to on_hide(), unless the window is
+    // minimized: it has no place on the screen then
+    void hide() override;
+
+    // listener gets the window's top-left corner each time it's hidden,
+    // e.g. to open it there next time the app starts
+    void on_hide(std::function<void(int x, int y)> listener){ hide_listener = std::move(listener); }
 
     // Also position() and size(), which call this one. With a bar on
     // Windows, keeps FLTK from adding the system's frame, which the window
@@ -63,6 +82,10 @@ public:
 private:
     TitleBar* bar = nullptr;
     bool active = true;
+    // Whether x() and y() are where the window opens: set by place(), and
+    // by being shown once
+    bool placed = false;
+    std::function<void(int, int)> hide_listener;
     // While Windows says the window moved or resized
     bool reporting = false;
 

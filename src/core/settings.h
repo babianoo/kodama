@@ -20,7 +20,8 @@
 //    "history": {"capacity": 100},
 //    "main_window": {"saved": true, "x": 510, "y": 244},
 //    "screen_text": {"areas": {"fate.exe": {"x": 0.1, ...}}},
-//    "speech": {"whisper_model": "small", "use_gpu": true}, "version": 2}
+//    "speech": {"whisper_model": "small", "use_gpu": true},
+//    "windows": {"settings": {"saved": true, "x": 640, "y": 300}, ...}, "version": 2}
 //
 // The field names are the JSON keys, so renaming one changes the file
 // format. A field's default is what it gets when the file doesn't have it.
@@ -195,15 +196,27 @@ struct DictionarySettings {
     std::int64_t update_declined = 0;
 };
 
-// Where the main window was when the app last quit, so it opens there
-// again. Not a category of the window: it has nothing to choose.
-struct MainWindowSettings {
-    // Whether x and y are one. Until the app first quits, the window opens
+// Where a window was last closed, so it opens there again. Not a category
+// of the settings window: it has nothing to choose.
+struct WindowPlace {
+    // Whether x and y are one. Until the window is first closed, it opens
     // in the middle of the screen the mouse is on.
     bool saved = false;
     // The window's top-left corner, in FLTK's coordinates. Not checked
-    // here: show() keeps it on a screen, which may have changed since.
+    // here: FramedWindow::show() keeps it on a screen, which may have
+    // changed since.
     int x = 0, y = 0;
+};
+
+// The same for each of the other windows, which open from the main one or
+// a shortcut
+struct WindowPlaces {
+    WindowPlace settings;
+    WindowPlace history;
+    WindowPlace stash;
+    WindowPlace info;
+    WindowPlace capture;
+    WindowPlace card;
 };
 
 struct Settings {
@@ -214,9 +227,11 @@ struct Settings {
     DictionarySettings dictionary;
     GeneralSettings general;
     HistorySettings history;
-    MainWindowSettings main_window;
+    // Where the main window was when the app last quit
+    WindowPlace main_window;
     ScreenTextSettings screen_text;
     SpeechSettings speech;
+    WindowPlaces windows;
 };
 
 // Never throws: without a file, e.g. on the first run, the settings are

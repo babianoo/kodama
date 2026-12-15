@@ -15,6 +15,7 @@ class CategoryButton;
 class FilterBar;
 class HistoryStore;
 class HistoryTable;
+class SettingsStore;
 class SmoothScroll;
 class WrappedText;
 class Fl_Choice;
@@ -36,9 +37,11 @@ class Fl_Widget;
 // keyboard alone.
 class HistoryWindow {
 public:
-    // history has to outlive the window. search is called to make a search
-    // again, e.g. on a double-click.
-    HistoryWindow(HistoryStore& history, std::function<void(const std::string& query, Api api)> search);
+    // history and settings have to outlive the window. settings keeps where
+    // it was last closed. search is called to make a search again, e.g. on
+    // a double-click.
+    HistoryWindow(HistoryStore& history, SettingsStore& settings,
+                  std::function<void(const std::string& query, Api api)> search);
     // Stops listening to history
     ~HistoryWindow();
 

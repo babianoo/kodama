@@ -391,7 +391,7 @@ SettingsWindow& MainWindow::settings_window(){
 }
 
 HistoryWindow& MainWindow::history_window(){
-    if (!history_win) history_win = std::make_unique<HistoryWindow>(history, [this](const std::string& query, Api api){
+    if (!history_win) history_win = std::make_unique<HistoryWindow>(history, settings, [this](const std::string& query, Api api){
             search_again(query, api);
         });
     return *history_win;
@@ -403,7 +403,7 @@ InfoWindow& MainWindow::info_window(){
 }
 
 StashWindow& MainWindow::stash_window(){
-    if (!stash_win) stash_win = std::make_unique<StashWindow>(stash, [this](const StashEntry& entry){
+    if (!stash_win) stash_win = std::make_unique<StashWindow>(stash, settings, [this](const StashEntry& entry){
             capturer.open_stashed(entry);
         });
     return *stash_win;
@@ -469,8 +469,8 @@ void MainWindow::show(int argc, char** argv){
     // Where it was when the app last quit. The window keeps it on a screen,
     // which may have changed since. Wayland doesn't let an app place its
     // window: there the desktop does.
-    const MainWindowSettings& saved = settings.get().main_window;
-    if (saved.saved) win.position(saved.x, saved.y);
+    const WindowPlace& saved = settings.get().main_window;
+    if (saved.saved) win.place(saved.x, saved.y);
     win.show(argc, argv);
     clipboard_init();    // Needs the display, which show() opens
 }
@@ -494,7 +494,7 @@ void MainWindow::remember_position(){
     // the last place it was seen is kept
     if (!win.shown() || !win.visible()) return;
     const int x = win.x(), y = win.y();
-    const MainWindowSettings& saved = settings.get().main_window;
+    const WindowPlace& saved = settings.get().main_window;
     // update() saves the file, so not when nothing changed
     if (saved.saved && saved.x == x && saved.y == y) return;
     settings.update([x, y](Settings& s){ s.main_window = {true, x, y}; });

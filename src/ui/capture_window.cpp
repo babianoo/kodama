@@ -20,6 +20,7 @@
 #include "ui/screen_pane.h"
 #include "ui/settings_store.h"
 #include "ui/theme.h"
+#include "ui/window_place.h"
 
 // Space around and between things
 static constexpr int MARGIN = 10;
@@ -110,6 +111,7 @@ CaptureWindow::CaptureWindow(SettingsStore& settings, SharedTranscriber& transcr
     // Under the bar, so its height counts
     fit_to_mode();
     win.callback(on_close, this);
+    remember_place(win, settings, &WindowPlaces::capture);
 }
 
 CaptureWindow::~CaptureWindow(){
