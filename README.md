@@ -6,7 +6,7 @@
 
 <p align="center">Turn words you hear into flashcards.</p>
 
-![A line from a video is captured with Win+Alt+C, selected on the waveform, transcribed, looked up in the dictionary and added to Anki](docs/capture.gif)
+![A line from a video is captured with Win+Alt+C, selected on the waveform, transcribed, looked up in the dictionary and added to Anki, where the new card is shown](docs/capture.gif)
 
 A desktop app for learning Japanese from what you watch. It keeps the last
 few seconds of whatever your computer is playing (anime in mpv, a YouTube
