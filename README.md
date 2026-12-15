@@ -62,13 +62,14 @@ Windows 10 or 11, 64-bit.
 
 1. Download `Kodama-Setup-<version>.exe` from the latest release.
 2. Run it. Windows may say "Windows protected your PC", since the
-   installer isn't signed: click **More info**, then **Run anyway**. It
+   installer isn't signed (it takes many $ to sign the app):
+   click **More info**, then **Run anyway**. It
    installs for your user only, so it doesn't ask for admin rights.
-3. Choose what you'd like on the way. Both are off unless you tick them:
+4. Choose what you'd like on the way. Both are off unless you tick them:
    - **Start Kodama when I sign in**, so the shortcuts work without
      starting it first. Recommended if you use it most days.
    - **Make a desktop shortcut**. There's always one in the Start menu.
-4. Leave **Start Kodama now** ticked and press **Finish**. Then go on with
+5. Leave **Start Kodama now** ticked and press **Finish**. Then go on with
    [Setting it up](#setting-it-up).
 
 It goes into `%LOCALAPPDATA%\Programs\Kodama`. To update, run a newer
@@ -150,16 +151,16 @@ Kodama works without any setup for looking words up. For captures and
 cards, do these once, right after installing:
 
 1. **Download a whisper model**, in Settings > Speech-to-Text: press
-   **Download** beside `large-v3-turbo-q5_0` (547 MiB). The first one you
-   download is chosen for you. See [Which whisper model](#which-whisper-model)
-   for when to take another.
-2. **Connect Anki**: install the [AnkiConnect](https://ankiweb.net/shared/info/2055492159)
+   **Download** beside `large-v3-turbo-q5_0` (547 MiB). See [Which whisper model](#which-whisper-model)
+   for when to take another. I recommend `large-v3-turbo-q5_0` for the balance of speed
+   and incredible accuracy.
+3. **Connect Anki**: install the [AnkiConnect](https://ankiweb.net/shared/info/2055492159)
    add-on in Anki (Tools > Add-ons > Get Add-ons, code `2055492159`), and
    restart Anki. With Anki open, choose a deck in Settings > Anki.
-3. **Set the capture shortcuts**. On Windows they're `Win+Alt+C` and
+4. **Set the capture shortcuts**. On Windows they're `Win+Alt+C` and
    `Win+Alt+Z` from the start; on Linux, bind them in your desktop (see
    [The capture shortcuts](#the-capture-shortcuts)).
-4. Optional, any time:
+5. Optional, any time:
    - a DeepL API key in Settings > General, to translate whole lines
      (a free key works; see [A DeepL key](#a-deepl-key)),
    - the frequency list in Settings > Sources (see
@@ -179,12 +180,16 @@ Everything is in **Settings**:
   transcripts and screen text are translated as soon as they're there;
   untick **Translate automatically** to only translate with the Translate
   button (Ctrl+T), e.g. to save the key's quota. Also how many searches the
-  history keeps, clearing it, and the mouse wheel's scroll speed.
+  history keeps, clearing it, and the mouse wheel's scroll speed for the parts
+  of windows that can be scrolled (like the dictionary on the main page).
 - **Speech-to-Text**: download a whisper model and choose it.
-  `large-v3-turbo-q5_0` is the one to start with; `small` is for slow
-  computers. Downloads are checked against their SHA-1. It runs on the GPU
+  `large-v3-turbo-q5_0` is the one to use most of the time; `small` is for really
+  slow computers. Downloads are checked against their SHA-1. It runs on the GPU
   unless you untick **Transcribe on the GPU**, e.g. to leave a game all the
   video memory. You can also choose the microphone here.
+  > For my 1050Ti on `large-v3-turbo-q5_0`, it took less time to transcribe
+  > the line than it actually lasted. So, technically, you can transcribe the
+  > entire media faster than you watch.
 - **Recording**: turn the rolling buffer on or off, set how many seconds it
   keeps (30 at first; how much of the end is selected when a capture
   opens, 8 at first), how often a screenshot is kept, and what stashing a
@@ -226,7 +231,14 @@ the line, Screen to read the text on the screen.
   own path, e.g. `/home/you/Applications/Kodama.AppImage --capture`.
   Kodama has to be running already: the command doesn't start it. Use
   the full path, since some desktops don't expand `~`.
-  - **Hyprland**, in `~/.config/hypr/hyprland.conf`:
+  - **Hyprland** 0.55 or later, in `~/.config/hypr/hyprland.lua`:
+
+    ```lua
+    hl.bind("SUPER + ALT + C", hl.dsp.exec_cmd("/path/to/kodama --capture"))
+    hl.bind("SUPER + ALT + Z", hl.dsp.exec_cmd("/path/to/kodama --stash"))
+    ```
+
+    Older versions, or if you still use `~/.config/hypr/hyprland.conf`:
 
     ```
     bind = SUPER ALT, C, exec, /path/to/kodama --capture
@@ -328,18 +340,23 @@ under the waveform and kept for the next captures until you press
    chime says the line was kept, a low one that it wasn't (e.g. with the
    buffer off; the stash window then says why). The whole buffer is kept,
    with a screenshot.
-2. Afterwards, press the stash button (the tray, left of History) in the
+   > You can turn off the chime through Settings > Recording > "Chime when
+   > a line is stashed"
+3. Afterwards, press the stash button (the tray, left of History) in the
    main window. It shows how many lines are waiting, and lists them newest
    first, with their screenshot, when, and how long.
 3. Double-click one, or press **Enter**, to open it in the capture
    window, then go on as with a capture. Adding a card from it takes it
    out of the stash. **Delete** removes one, **Clear All** all of them.
 
+> [!WARNING]
+> Deleted or cleared lines are gone for good: there's no Recycle Bin or undo.
+
 With **Transcribe stashed lines right away** in Settings > Recording,
 each line's selection is transcribed in the background as soon as it's
 stashed: the stash shows what it says, and opening it shows the
 transcript without pressing Enter. It's off by default, since whisper then
-runs while you watch, which can slow down a game.
+runs while you watch, which can slow down a game or other media.
 
 ## Using a screen capture
 
@@ -383,6 +400,7 @@ Kodama records whatever the computer's default audio output plays, so
 any player works: [mpv](https://mpv.io), VLC, a browser, a game. It
 follows the default output when you switch it, e.g. to headphones; audio
 sent to another output isn't recorded.
+> A switchable output device feature might be a future feature.
 
 - Local files in mpv or VLC are the easiest: nothing is in the way of
   the screenshots, and you can load the episode's Japanese subtitles in
@@ -397,7 +415,7 @@ sent to another output isn't recorded.
 ### Which whisper model
 
 Take **`large-v3-turbo-q5_0`** (547 MiB). In our tests on 150 lines from
-three shows ([the full results](entrepreneurship/assignment-2/transcription-tests.md)),
+three shows ([the full results](docs/transcription-tests.md)),
 it got 35 of 50 lines of a loud comedy and 40 of 49 of a calmer drama
 right or nearly right, in 0.9 s a line on a GPU and about 4.4 s on a
 desktop CPU.
@@ -431,6 +449,8 @@ up then shows how common it is, e.g. `JPDBv2㋕ 312` for 読む: the lower
 the number, the more common. Use it to decide what's worth a card: words
 in the first 10,000 or so come up again soon, while a very rare word can
 usually wait until you meet it again.
+> I usually study words that are under 15,000, or I add them to the deck
+> regardless if I think it is a *cool* word...
 
 ### Word audio
 
@@ -481,6 +501,8 @@ made by hand. So:
 - Cards are tagged `kodama`, so you can find them all with `tag:kodama`
   in Anki's browser.
 - Sync Anki as usual to get them on your phone.
+- The app points out *duplicate* cards if it spots one in your deck.
+  You can choose to "Add anyway".
 
 ## Troubleshooting
 
