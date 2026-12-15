@@ -46,6 +46,519 @@ It's written in C++23 with [FLTK](https://www.fltk.org/), and runs on
 Windows and Linux. [PLAN.md](PLAN.md) has the design, what's done, and
 what's still to try.
 
+## Installing
+
+Each release on the [Releases page](https://github.com/babianoo/kodama/releases)
+has a Windows installer and a Linux AppImage. To build it yourself instead,
+see [Building](#building).
+
+There's no macOS version, and none planned for now: recording what the
+computer plays, the global shortcuts and the screenshots are written
+for Windows and Linux only.
+
+### Windows
+
+Windows 10 or 11, 64-bit.
+
+1. Download `Kodama-Setup-<version>.exe` from the latest release.
+2. Run it. Windows may say "Windows protected your PC", since the
+   installer isn't signed: click **More info**, then **Run anyway**. It
+   installs for your user only, so it doesn't ask for admin rights.
+3. Choose what you'd like on the way. Both are off unless you tick them:
+   - **Start Kodama when I sign in**, so the shortcuts work without
+     starting it first. Recommended if you use it most days.
+   - **Make a desktop shortcut**. There's always one in the Start menu.
+4. Leave **Start Kodama now** ticked and press **Finish**. Then go on with
+   [Setting it up](#setting-it-up).
+
+It goes into `%LOCALAPPDATA%\Programs\Kodama`. To update, run a newer
+installer: it installs over the old version, quitting Kodama first if
+it's running, and keeps your settings. To change whether it starts at
+sign-in, run the installer again and tick or untick it.
+
+### Linux
+
+It runs on Ubuntu 24.04, Fedora 40, Debian 13, Arch and newer (glibc 2.39
+or newer), and needs:
+
+- PipeWire or PulseAudio, to record what the computer plays
+- the Vulkan loader (`libvulkan1`, or `vulkan-icd-loader` on Arch), which
+  GPU drivers usually bring
+- FUSE, for the AppImage to mount itself. Without it, run it with
+  `--appimage-extract-and-run`
+- optional: [grim](https://sr.ht/~emersion/grim/) on Hyprland, Sway and
+  other wlroots desktops, for the screenshots kept every few seconds
+  (see [Screenshots on Linux](#screenshots-on-linux))
+
+1. Download `Kodama-<version>-x86_64.AppImage` from the latest release.
+2. Move it somewhere it can stay, and give it a name without the version,
+   e.g. `~/Applications/Kodama.AppImage`. The shortcuts you bind point at
+   this path, so they keep working when you replace the file with a newer
+   one under the same name.
+3. Make it executable and run it:
+
+   ```bash
+   chmod +x ~/Applications/Kodama.AppImage
+   ```
+
+   ```bash
+   ~/Applications/Kodama.AppImage
+   ```
+
+4. Bind the capture shortcuts in your desktop (see
+   [The capture shortcuts](#the-capture-shortcuts)), then go on with
+   [Setting it up](#setting-it-up).
+
+Optional, right after:
+
+- **A menu entry.** The AppImage doesn't add one itself. Make
+  `~/.local/share/applications/kodama.desktop` with the AppImage's full
+  path (`~` doesn't work here):
+
+  ```ini
+  [Desktop Entry]
+  Type=Application
+  Name=Kodama
+  Comment=Turn words you hear into flashcards
+  Exec=/home/you/Applications/Kodama.AppImage
+  Categories=Education;
+  ```
+
+  [Gear Lever](https://github.com/mijorus/gearlever) or AppImageLauncher
+  can do this for you instead.
+- **Start it when you sign in**, so the shortcuts always work: copy that
+  file into `~/.config/autostart/`, or on Hyprland add
+  `exec-once = ~/Applications/Kodama.AppImage` to `hyprland.conf`.
+
+## Uninstalling
+
+- **Windows**: Settings > Apps > Installed apps > Kodama > Uninstall. It
+  quits Kodama if it's running, then asks whether to delete your
+  settings, history, stashed lines and downloaded models too; say no to
+  keep them for a later install.
+- **Linux**: delete the AppImage, any `.desktop` files you made for it,
+  and the keys you bound. Your settings, history, stash and models stay
+  in the folders under [Where files go](#where-files-go): delete
+  `~/.config/Kodama`, `~/.local/state/Kodama` and `~/.local/share/Kodama`
+  to remove them too.
+
+Cards you added stay in Anki either way, with the Kodama note type.
+
+## Setting it up
+
+Kodama works without any setup for looking words up. For captures and
+cards, do these once, right after installing:
+
+1. **Download a whisper model**, in Settings > Speech-to-Text: press
+   **Download** beside `large-v3-turbo-q5_0` (547 MiB). The first one you
+   download is chosen for you. See [Which whisper model](#which-whisper-model)
+   for when to take another.
+2. **Connect Anki**: install the [AnkiConnect](https://ankiweb.net/shared/info/2055492159)
+   add-on in Anki (Tools > Add-ons > Get Add-ons, code `2055492159`), and
+   restart Anki. With Anki open, choose a deck in Settings > Anki.
+3. **Set the capture shortcuts**. On Windows they're `Win+Alt+C` and
+   `Win+Alt+Z` from the start; on Linux, bind them in your desktop (see
+   [The capture shortcuts](#the-capture-shortcuts)).
+4. Optional, any time:
+   - a DeepL API key in Settings > General, to translate whole lines
+     (a free key works; see [A DeepL key](#a-deepl-key)),
+   - the frequency list in Settings > Sources (see
+     [Using it well](#using-it-well)),
+   - word audio in Settings > Anki (the same),
+   - on Windows, buttons on a game controller for the shortcuts.
+
+Then play something, and leave Kodama running in the background: the
+shortcuts only work while it runs, and closing the main window quits it,
+so minimise it instead. The dot at the bottom left of the main window is
+blue while it's listening.
+
+Everything is in **Settings**:
+
+- **General**: your DeepL key (free or Pro). It can also come from the
+  `DEEPL_API_KEY` environment variable, which is never saved. With a key,
+  transcripts and screen text are translated as soon as they're there;
+  untick **Translate automatically** to only translate with the Translate
+  button (Ctrl+T), e.g. to save the key's quota. Also how many searches the
+  history keeps, clearing it, and the mouse wheel's scroll speed.
+- **Speech-to-Text**: download a whisper model and choose it.
+  `large-v3-turbo-q5_0` is the one to start with; `small` is for slow
+  computers. Downloads are checked against their SHA-1. It runs on the GPU
+  unless you untick **Transcribe on the GPU**, e.g. to leave a game all the
+  video memory. You can also choose the microphone here.
+- **Recording**: turn the rolling buffer on or off, set how many seconds it
+  keeps (30 at first; how much of the end is selected when a capture
+  opens, 8 at first), how often a screenshot is kept, and what stashing a
+  line does.
+- **Shortcuts**: the capture and stash shortcuts, from the keyboard and
+  (on Windows) a game controller. On Linux, the commands to bind.
+- **Anki**: choose the deck and note type, and which field gets the word,
+  reading, meaning, sentence, audio and picture. The note type is
+  Kodama's own unless you pick another: the sentence on the front, the
+  word, meaning, audio and picture on the back, in large Japanese type. It's
+  added to Anki with your first card. With another note type, fields are
+  guessed from their names. Needs Anki running with the
+  [AnkiConnect](https://ankiweb.net/shared/info/2055492159) add-on.
+  Cards can also get the **word's audio**, the word said on its own,
+  like Yomitan's. Kodama comes with none: it's fetched as the card window
+  opens, from a URL of your own with `{term}` and `{reading}` in it (e.g.
+  a Yomitan local audio server's), and from JapanesePod101 if you tick it.
+  Both are off until you set them. The card window then has a button to
+  hear it beside the reading, and a box to leave it off.
+- **Sources**: the dictionary's age, with a button to get the latest one,
+  the frequency list, and the credits.
+
+Hover over a setting for more on what it does.
+
+### The capture shortcuts
+
+There are two: the capture, which opens what the computer played and
+what's on the screen, and the stash, which saves a capture for later.
+The capture opens on the side you last switched to: Audio to transcribe
+the line, Screen to read the text on the screen.
+
+- **Windows**: `Win+Alt+C` and `Win+Alt+Z` by default. Change them in
+  Settings > Shortcuts by clicking a box and pressing the new keys. They
+  work in any app, even fullscreen.
+- **Linux**: Wayland doesn't let apps grab keys, so bind keys in your
+  desktop to `kodama --capture` and `kodama --stash`, which tell the
+  running app what to do. Settings > Shortcuts shows both commands with
+  the right path, ready to copy: from the AppImage, that's the AppImage's
+  own path, e.g. `/home/you/Applications/Kodama.AppImage --capture`.
+  Kodama has to be running already: the command doesn't start it. Use
+  the full path, since some desktops don't expand `~`.
+  - **Hyprland**, in `~/.config/hypr/hyprland.conf`:
+
+    ```
+    bind = SUPER ALT, C, exec, /path/to/kodama --capture
+    bind = SUPER ALT, Z, exec, /path/to/kodama --stash
+    ```
+
+  - **Sway** or **i3**, in `~/.config/sway/config` or `~/.config/i3/config`:
+
+    ```
+    bindsym Mod4+Mod1+c exec /path/to/kodama --capture
+    bindsym Mod4+Mod1+z exec /path/to/kodama --stash
+    ```
+
+  - **KDE Plasma**: System Settings > Shortcuts > Add New > Command or
+    Script, once for each command, then set its key.
+  - **GNOME**: Settings > Keyboard > View and Customize Shortcuts >
+    Custom Shortcuts > Add Shortcut, once for each command.
+  - **Xfce**: Settings > Keyboard > Application Shortcuts > Add.
+  - Elsewhere: whatever your desktop calls custom shortcuts or "run a
+    command" keys.
+- **Controller** (Windows only for now): each can also be buttons held
+  together on a game controller, e.g. `Back+A`. None are set at first,
+  since no buttons are free in every game. Set them under Controller in
+  Settings > Shortcuts: click a box, press the buttons together and let
+  go; Delete clears it. The game still gets the buttons too. Xbox
+  controllers work, and others that act like one (XInput), e.g. a
+  PlayStation one through DS4Windows.
+
+### Screenshots on Linux
+
+On wlroots desktops such as Hyprland or Sway, screenshots use
+[grim](https://sr.ht/~emersion/grim/) if it's installed. On KDE,
+Kodama asks KWin itself for the monitor with the focus, which takes a
+few hundredths of a second. KWin decides which programs may: if it says
+no, Kodama prints so once, and adding
+`X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2` to the
+`.desktop` file that starts Kodama lets it. From an AppImage, it
+always goes through the portal.
+
+Elsewhere (GNOME, X11, or a KWin that says no) screenshots go through
+the desktop's screenshot portal (xdg-desktop-portal), which:
+
+- may ask once whether Kodama can take screenshots,
+- takes all your monitors, not just the one with the video, so crop to
+  it as usual (on KDE it's cut down to the monitor with the focus, with
+  `kscreen-doctor`),
+- is slower: about 2 s on KDE before the capture window opens,
+- is too slow to ask every few seconds, so there the card only has the
+  screenshot taken when you pressed the shortcut.
+
+## Using a capture
+
+1. Press the shortcut. The window opens with the end of the buffer
+   selected.
+2. Drag on the waveform to change the selection. **Space** plays and
+   stops it.
+3. **Enter** transcribes the selection. **Esc** cancels a transcription
+   that's running. Words whisper wasn't sure it heard right (under 50%
+   likely) are highlighted in pale gold: listen for those before trusting
+   them.
+4. Select text in the transcript to look it up. The card gets the first
+   entry found; to use another, click the circle before it. The picked
+   entry's circle has a brown dot, and the entry is tinted.
+5. To make a card, press **Add to Anki**, check the fields, crop the
+   screenshot to the video (the last crop is remembered), and press
+   **Add card**. The card gets the selected audio unless you untick
+   **On the card**; the play button beside it plays it, as does Space
+   when you aren't typing in a field. Cards are tagged
+   `kodama`.
+
+   While it records, Kodama also keeps a screenshot every 3 seconds,
+   so you don't have to press the shortcut at the right moment. The card
+   starts with the one taken nearest the middle of your selection, and a
+   row of the others under it, each with how long before the shortcut it
+   was taken: click one to use it instead. Settings > Recording turns
+   this off or changes how many seconds apart they are.
+
+### With subtitles
+
+If you have the subtitles of what you're watching (an `.srt` or `.ass`
+file, in Japanese), press **Subtitles...** to import them. They're shown
+under the waveform and kept for the next captures until you press
+**Remove**; without them, the window stays as it was.
+
+- Each transcript is looked for in them. When a line is close enough
+  (a different kanji, kana or punctuation is fine), that line is shown in
+  its place, since the subtitles have it right. **Use Whisper's** goes back
+  to what whisper heard.
+- That also syncs the subtitles to the audio. Fine-tune it by dragging
+  them or turning the mouse wheel over them; the time beside them is where
+  the video was when you captured. It carries over to the next captures by
+  the clock, so pausing the video throws it off until the next line is
+  found.
+- Click a line on the subtitles to use it as the text.
+
+## Using the stash
+
+1. While watching, press the stash shortcut. Nothing opens; a rising
+   chime says the line was kept, a low one that it wasn't (e.g. with the
+   buffer off; the stash window then says why). The whole buffer is kept,
+   with a screenshot.
+2. Afterwards, press the stash button (the tray, left of History) in the
+   main window. It shows how many lines are waiting, and lists them newest
+   first, with their screenshot, when, and how long.
+3. Double-click one, or press **Enter**, to open it in the capture
+   window, then go on as with a capture. Adding a card from it takes it
+   out of the stash. **Delete** removes one, **Clear All** all of them.
+
+With **Transcribe stashed lines right away** in Settings > Recording,
+each line's selection is transcribed in the background as soon as it's
+stashed: the stash shows what it says, and opening it shows the
+transcript without pressing Enter. It's off by default, since whisper then
+runs while you watch, which can slow down a game.
+
+## Using a screen capture
+
+The capture window has two sides, switched with the buttons at its top
+or **F2**: **Audio**, the waveform above, and **Screen**, the
+screenshots. Each has its own text and lookups, and a brown dot on the
+other side says it has text too. The capture shortcut takes the audio
+in the buffer and the screenshots kept while it played, and opens on the
+side you last switched to, so after switching to Screen once, the next
+captures open there until you switch back. With the buffer off it opens
+on Screen.
+
+1. Press the capture shortcut in the game, and switch to Screen if it
+   opens on Audio. Screen shows the screenshot taken then, and the text
+   on it is read. The first time, the models that read it are downloaded
+   (about 30 MB). After that, a capture opened on Audio reads the screen
+   in the background too, so it's there when you switch.
+2. Drag around the text box in the screenshot to read only that. It's
+   kept for the game, so the next capture there reads only it too.
+   **Whole screen** goes back to all of it.
+3. If the line you wanted is already gone, click an earlier screenshot in
+   the row under it (taken every 3 seconds, as for cards) to read that
+   one instead.
+4. Select text to look it up, and **Add to Anki** as with a capture. The
+   card gets the screenshot the text was read from, and the audio
+   selected on the Audio side, e.g. a visual novel's voice line: switch
+   to Audio to select it and hear it first. Untick it on the card for a
+   game without voices; the next card from the screen starts the same.
+   With the buffer off there's no audio, and only the screenshot taken
+   when you pressed the shortcut.
+
+![The capture window: the selected line's waveform, its transcript with 張り切り selected, and its dictionary entry, 張り切る](docs/lookup.png)
+
+![Add to Anki: the word, reading, meaning and sentence filled in, the line's audio, and the screenshot to crop, picked from the frames around it](docs/card.png)
+
+## Using it well
+
+### What to watch with
+
+Kodama records whatever the computer's default audio output plays, so
+any player works: [mpv](https://mpv.io), VLC, a browser, a game. It
+follows the default output when you switch it, e.g. to headphones; audio
+sent to another output isn't recorded.
+
+- Local files in mpv or VLC are the easiest: nothing is in the way of
+  the screenshots, and you can load the episode's Japanese subtitles in
+  Kodama too (see [With subtitles](#with-subtitles)).
+- In a browser (YouTube, a stream), it works as well. On Windows, if the
+  screenshots come out black, turn off hardware acceleration in the
+  browser's settings.
+- DRM-protected video (Netflix, Amazon Prime Video, Disney+ and the
+  like) hasn't been tried with Kodama yet. Browsers usually hide it from
+  screenshot programs, so expect black screenshots there.
+
+### Which whisper model
+
+Take **`large-v3-turbo-q5_0`** (547 MiB). In our tests on 150 lines from
+three shows ([the full results](entrepreneurship/assignment-2/transcription-tests.md)),
+it got 35 of 50 lines of a loud comedy and 40 of 49 of a calmer drama
+right or nearly right, in 0.9 s a line on a GPU and about 4.4 s on a
+desktop CPU.
+
+- **`small`** (466 MiB) is about 4 times faster, but misses the harder
+  words a learner looks up (it heard 拒む and 家賃 wrong where the turbo
+  models didn't). Take it only if the default is too slow on your
+  computer, e.g. an older laptop without a GPU.
+- **`large-v3-turbo`** (1.5 GiB) is a little more accurate, if your GPU
+  has the memory to spare.
+- Whatever the model, lines shouted or under loud music come out a lot
+  worse. Those are the ones to check by ear, or to take from subtitles.
+
+### Read the text when there is some
+
+Reading text off the screen gets the words exactly as written; whisper
+has to guess which kanji it heard. So when the line is on screen (a
+visual novel's text box, a game's dialogue, subtitles burnt into the
+video), switch the capture to **Screen** (F2) and read it there. Use
+**Audio** when there's nothing to read. In a visual novel, do both: read
+the line on Screen, and put its voice from Audio on the same card.
+
+If you have the episode's Japanese subtitles as an `.srt` or `.ass` file,
+import them with **Subtitles...** (see [With subtitles](#with-subtitles)):
+they fix what whisper heard.
+
+### The frequency list
+
+Download it once in Settings > Sources (about 6 MB). Every word you look
+up then shows how common it is, e.g. `JPDBv2㋕ 312` for 読む: the lower
+the number, the more common. Use it to decide what's worth a card: words
+in the first 10,000 or so come up again soon, while a very rare word can
+usually wait until you meet it again.
+
+### Word audio
+
+A card can have the word said on its own, besides the line it came
+from, which helps with words said quickly or unclearly in the show. Turn
+it on in Settings > Anki:
+
+- tick **JapanesePod101**, which has most common words, or
+- give the URL of your own source, e.g. the local audio server Yomitan
+  users run (`http://localhost:5050/?term={term}&reading={reading}`).
+
+The recording is fetched when the card window opens; the button beside
+the reading plays it, and a box leaves it off the card. A word written in
+kana is also looked for under its kanji, e.g. ちょうだい under 頂戴.
+There's no audio for single kanji readings: only for words.
+
+### A DeepL key
+
+The dictionary covers single words. To translate a whole line, Kodama
+uses [DeepL](https://www.deepl.com), which needs a key of your own. The
+free one is enough for watching:
+
+1. Sign up for **DeepL API Free** at [deepl.com/pro-api](https://www.deepl.com/pro-api).
+   It allows 500,000 characters a month, many thousands of lines. DeepL
+   asks for a card to check who you are, but the free plan isn't
+   charged.
+2. Copy the key from your DeepL account's **API Keys** page. A free key
+   ends in `:fx`, and Kodama uses DeepL's free service for it by itself.
+3. Paste it into Settings > General.
+
+Every line is then translated as soon as it's there. To make the quota
+last, untick **Translate automatically** and press Translate (Ctrl+T)
+only when you need it. Without a key, MyMemory on the main window still
+translates searches, with no key, but less well.
+
+### How cards get into Anki
+
+Anki can't take cards from other programs by itself. The AnkiConnect
+add-on lets it: while Anki is open, Kodama hands it each card through
+the add-on, and Anki saves it into the deck you chose, like a card you'd
+made by hand. So:
+
+- **Anki has to be open** when you press **Add card**. If it isn't,
+  Kodama says so, and you can open it and press again.
+- The first card makes the **Kodama** note type in Anki: the sentence on
+  the front, and the word, reading, meaning, the line's audio and the
+  screenshot on the back.
+- Cards are tagged `kodama`, so you can find them all with `tag:kodama`
+  in Anki's browser.
+- Sync Anki as usual to get them on your phone.
+
+## Troubleshooting
+
+**"Anki isn't answering"** when adding a card, or no decks to choose in
+Settings > Anki:
+
+- Open Anki, and leave it open while you make cards.
+- Check that AnkiConnect is installed (Tools > Add-ons in Anki), and
+  restart Anki after installing it.
+- If Settings was open before Anki, press **Ask Anki again** in
+  Settings > Anki to see the decks.
+
+**The shortcut does nothing:**
+
+- Kodama has to be running. The dot at the bottom left of its main
+  window is blue while it's listening.
+- On Windows, if a key is taken by Windows or another app, Settings >
+  Shortcuts says so: choose another.
+- On Linux, run the bound command in a terminal to see what's wrong,
+  e.g. "The app isn't running". If you moved or renamed the AppImage,
+  copy the commands from Settings > Shortcuts again and bind them anew.
+
+**The waveform is flat, or nothing is recorded:**
+
+- Check that Settings > Recording has the buffer turned on.
+- Kodama records the default output only. If the video plays through
+  another one (a second sound card, a headset set up for one app), make
+  that one the default.
+- On Linux, it needs PulseAudio, or PipeWire with its PulseAudio server
+  (`pipewire-pulse`), which most desktops have. `pactl info` shows which
+  one runs.
+
+**Transcribing is slow, or a game stutters while it runs:**
+
+- Try `small` in Settings > Speech-to-Text (see
+  [Which whisper model](#which-whisper-model)).
+- If a game runs short of video memory, untick **Transcribe on the
+  GPU**: it's slower, but leaves the game all of it.
+- Leave **Transcribe stashed lines right away** (Settings > Recording)
+  off while playing.
+
+**"The model isn't downloaded"**: download one in Settings >
+Speech-to-Text and choose it.
+
+**The screen side reads nothing**: the first time, it has to download
+its models (about 30 MB), so it needs the internet once. Drag a
+rectangle around the text box, so it reads only the text you want.
+
+**Screenshots are black**: see [What to watch with](#what-to-watch-with).
+On Linux, see [Screenshots on Linux](#screenshots-on-linux).
+
+**The capture window takes about 2 s to open on Linux**: the desktop's
+screenshot portal is slow (see [Screenshots on Linux](#screenshots-on-linux)).
+On Hyprland or Sway, installing grim fixes it.
+
+**Settings were reset**: an unreadable `settings.json` is put aside as
+`settings.json.bad` (see [Where files go](#where-files-go)), so you can
+copy what you need back.
+
+## Where files go
+
+| What | Windows | Linux |
+| --- | --- | --- |
+| The program, installed | `%LOCALAPPDATA%\Programs\Kodama` | wherever you put the AppImage |
+| `settings.json` | `%APPDATA%\Kodama` | `$XDG_CONFIG_HOME/Kodama` (`~/.config/Kodama`) |
+| `history.json` | `%APPDATA%\Kodama` | `$XDG_STATE_HOME/Kodama` (`~/.local/state/Kodama`) |
+| Stashed lines | `%APPDATA%\Kodama\stash` | `$XDG_STATE_HOME/Kodama/stash` (`~/.local/state/Kodama/stash`) |
+| Whisper models | `%LOCALAPPDATA%\Kodama\models` | `$XDG_DATA_HOME/Kodama/models` (`~/.local/share/Kodama/models`) |
+| Screen reading models | the same, in `ocr` | the same, in `ocr` |
+| The dictionary it shipped with | `jitendex.kdict`, next to `kodama.exe` | next to `kodama`, or in `../share/kodama` from it (inside the AppImage) |
+| A dictionary it updated to | `%LOCALAPPDATA%\Kodama\dictionary` | `$XDG_DATA_HOME/Kodama/dictionary` |
+| The frequency list, once downloaded | `frequencies.kfreq`, in the same folder | the same |
+| A card's audio and picture | Anki's own media folder, through AnkiConnect | the same |
+| Start at sign-in | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, if ticked when installing | `~/.config/autostart`, if you put it there |
+
+An unreadable `settings.json` is renamed to `settings.json.bad` rather
+than overwritten.
+
 ## Building
 
 ### Dependencies
@@ -237,207 +750,6 @@ executables:
 ctest --test-dir build
 ```
 
-## Setting it up
-
-Everything is in **Settings**:
-
-- **General**: your DeepL key (free or Pro). It can also come from the
-  `DEEPL_API_KEY` environment variable, which is never saved. With a key,
-  transcripts and screen text are translated as soon as they're there;
-  untick **Translate automatically** to only translate with the Translate
-  button (Ctrl+T), e.g. to save the key's quota. Also how many searches the
-  history keeps, clearing it, and the mouse wheel's scroll speed.
-- **Speech-to-Text**: download a whisper model and choose it. `small` is a
-  good start; `large-v3-turbo-q5_0` picks kanji much better but is slower.
-  Downloads are checked against their SHA-1. It runs on the GPU unless you
-  untick **Transcribe on the GPU**, e.g. to leave a game all the video
-  memory. You can also choose the microphone here.
-- **Recording**: turn the rolling buffer on or off, set how many seconds it
-  keeps (and how much of the end is selected when a capture opens), and
-  what stashing a line does.
-- **Shortcuts**: the capture, screen capture and stash shortcuts, from
-  the keyboard and (on Windows) a game controller.
-- **Anki**: choose the deck and note type, and which field gets the word,
-  reading, meaning, sentence, audio and picture. The note type is
-  Kodama's own unless you pick another: the sentence on the front, the
-  word, meaning, audio and picture on the back, in large Japanese type. It's
-  added to Anki with your first card. With another note type, fields are
-  guessed from their names. Needs Anki running with the
-  [AnkiConnect](https://ankiweb.net/shared/info/2055492159) add-on.
-  Cards can also get the **word's audio**, the word said on its own,
-  like Yomitan's. Kodama comes with none: it's fetched as the card window
-  opens, from a URL of your own with `{term}` and `{reading}` in it (e.g.
-  a Yomitan local audio server's), and from JapanesePod101 if you tick it.
-  Both are off until you set them. The card window then has a button to
-  hear it beside the reading, and a box to leave it off.
-
-Hover over a setting for more on what it does.
-
-### The capture shortcuts
-
-There are two: the capture, which opens what the computer played and
-what's on the screen, and the stash, which saves a capture for later.
-The capture opens on the side you last switched to: Audio to transcribe
-the line, Screen to read the text on the screen.
-
-- **Windows**: `Win+Alt+C` and `Win+Alt+Z` by default. Change them in
-  Settings > Shortcuts by pressing the new keys in their box.
-- **Linux**: Wayland doesn't let apps grab keys, so bind keys in your
-  desktop to `kodama --capture` and `kodama --stash`, which tell the
-  running app what to do. Settings > Shortcuts shows the commands with
-  the right path. For Hyprland:
-
-  ```
-  bind = SUPER, A, exec, /path/to/kodama --capture
-  bind = SUPER, Z, exec, /path/to/kodama --stash
-  ```
-
-  On KDE, add each command in System Settings > Shortcuts > Add New >
-  Command or Script.
-- **Controller** (Windows only for now): each can also be buttons held
-  together on a game controller, e.g. `Back+A`. None are set at first,
-  since no buttons are free in every game. Set them under Controller in
-  Settings > Shortcuts: click a box, press the buttons together and let
-  go; Delete clears it. The game still gets the buttons too. Xbox
-  controllers work, and others that act like one (XInput), e.g. a
-  PlayStation one through DS4Windows.
-
-### Screenshots on Linux
-
-On wlroots desktops such as Hyprland or Sway, screenshots use
-[grim](https://sr.ht/~emersion/grim/) if it's installed. On KDE,
-Kodama asks KWin itself for the monitor with the focus, which takes a
-few hundredths of a second. KWin decides which programs may: if it says
-no, Kodama prints so once, and adding
-`X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2` to the
-`.desktop` file that starts Kodama lets it.
-
-Elsewhere (GNOME, X11, or a KWin that says no) screenshots go through
-the desktop's screenshot portal (xdg-desktop-portal), which:
-
-- may ask once whether Kodama can take screenshots,
-- takes all your monitors, not just the one with the video, so crop to
-  it as usual (on KDE it's cut down to the monitor with the focus, with
-  `kscreen-doctor`),
-- is slower: about 2 s on KDE before the capture window opens,
-- is too slow to ask every few seconds, so there the card only has the
-  screenshot taken when you pressed the shortcut.
-
-## Using a capture
-
-1. Press the shortcut. The window opens with the end of the buffer
-   selected.
-2. Drag on the waveform to change the selection. **Space** plays and
-   stops it.
-3. **Enter** transcribes the selection. **Esc** cancels a transcription
-   that's running. Words whisper wasn't sure it heard right (under 50%
-   likely) are highlighted in pale gold: listen for those before trusting
-   them.
-4. Select text in the transcript to look it up. The card gets the first
-   entry found; to use another, click the circle before it. The picked
-   entry's circle has a brown dot, and the entry is tinted.
-5. To make a card, press **Add to Anki**, check the fields, crop the
-   screenshot to the video (the last crop is remembered), and press
-   **Add card**. The card gets the selected audio unless you untick
-   **On the card**; the play button beside it plays it, as does Space
-   when you aren't typing in a field. Cards are tagged
-   `kodama`.
-
-   While it records, Kodama also keeps a screenshot every 3 seconds,
-   so you don't have to press the shortcut at the right moment. The card
-   starts with the one taken nearest the middle of your selection, and a
-   row of the others under it, each with how long before the shortcut it
-   was taken: click one to use it instead. Settings > Recording turns
-   this off or changes how many seconds apart they are.
-
-### With subtitles
-
-If you have the subtitles of what you're watching (an `.srt` or `.ass`
-file, in Japanese), press **Subtitles...** to import them. They're shown
-under the waveform and kept for the next captures until you press
-**Remove**; without them, the window stays as it was.
-
-- Each transcript is looked for in them. When a line is close enough
-  (a different kanji, kana or punctuation is fine), that line is shown in
-  its place, since the subtitles have it right. **Use Whisper's** goes back
-  to what whisper heard.
-- That also syncs the subtitles to the audio. Fine-tune it by dragging
-  them or turning the mouse wheel over them; the time beside them is where
-  the video was when you captured. It carries over to the next captures by
-  the clock, so pausing the video throws it off until the next line is
-  found.
-- Click a line on the subtitles to use it as the text.
-
-## Using the stash
-
-1. While watching, press the stash shortcut. Nothing opens; a rising
-   chime says the line was kept, a low one that it wasn't (e.g. with the
-   buffer off; the stash window then says why). The whole buffer is kept,
-   with a screenshot.
-2. Afterwards, press the stash button (the tray, left of History) in the
-   main window. It shows how many lines are waiting, and lists them newest
-   first, with their screenshot, when, and how long.
-3. Double-click one, or press **Enter**, to open it in the capture
-   window, then go on as with a capture. Adding a card from it takes it
-   out of the stash. **Delete** removes one, **Clear All** all of them.
-
-With **Transcribe stashed lines right away** in Settings > Recording,
-each line's selection is transcribed in the background as soon as it's
-stashed: the stash shows what it says, and opening it shows the
-transcript without pressing Enter. It's off by default, since whisper then
-runs while you watch, which can slow down a game.
-
-## Using a screen capture
-
-The capture window has two sides, switched with the buttons at its top
-or **F2**: **Audio**, the waveform above, and **Screen**, the
-screenshots. Each has its own text and lookups, and a brown dot on the
-other side says it has text too. The capture shortcut takes the audio
-in the buffer and the screenshots kept while it played, and opens on the
-side you last switched to, so after switching to Screen once, the next
-captures open there until you switch back. With the buffer off it opens
-on Screen.
-
-1. Press the capture shortcut in the game, and switch to Screen if it
-   opens on Audio. Screen shows the screenshot taken then, and the text
-   on it is read. The first time, the models that read it are downloaded
-   (about 30 MB). After that, a capture opened on Audio reads the screen
-   in the background too, so it's there when you switch.
-2. Drag around the text box in the screenshot to read only that. It's
-   kept for the game, so the next capture there reads only it too.
-   **Whole screen** goes back to all of it.
-3. If the line you wanted is already gone, click an earlier screenshot in
-   the row under it (taken every 3 seconds, as for cards) to read that
-   one instead.
-4. Select text to look it up, and **Add to Anki** as with a capture. The
-   card gets the screenshot the text was read from, and the audio
-   selected on the Audio side, e.g. a visual novel's voice line: switch
-   to Audio to select it and hear it first. Untick it on the card for a
-   game without voices; the next card from the screen starts the same.
-   With the buffer off there's no audio, and only the screenshot taken
-   when you pressed the shortcut.
-
-![The capture window: the selected line's waveform, its transcript with 張り切り selected, and its dictionary entry, 張り切る](docs/lookup.png)
-
-![Add to Anki: the word, reading, meaning and sentence filled in, the line's audio, and the screenshot to crop, picked from the frames around it](docs/card.png)
-
-## Where files go
-
-| What | Windows | Linux |
-| --- | --- | --- |
-| The program, installed | `%LOCALAPPDATA%\Programs\Kodama` | |
-| `settings.json` | `%APPDATA%\Kodama` | `$XDG_CONFIG_HOME/Kodama` (`~/.config/Kodama`) |
-| `history.json` | `%APPDATA%\Kodama` | `$XDG_STATE_HOME/Kodama` (`~/.local/state/Kodama`) |
-| Stashed lines | `%APPDATA%\Kodama\stash` | `$XDG_STATE_HOME/Kodama/stash` (`~/.local/state/Kodama/stash`) |
-| Whisper models | `%LOCALAPPDATA%\Kodama\models` | `$XDG_DATA_HOME/Kodama/models` (`~/.local/share/Kodama/models`) |
-| Screen reading models | the same, in `ocr` | the same, in `ocr` |
-| The dictionary it shipped with | `jitendex.kdict`, next to `kodama.exe` | next to `kodama`, or in `../share/kodama` from it |
-| A dictionary it updated to | `%LOCALAPPDATA%\Kodama\dictionary` | `$XDG_DATA_HOME/Kodama/dictionary` |
-| The frequency list, once downloaded | `frequencies.kfreq`, in the same folder | the same |
-
-An unreadable `settings.json` is renamed to `settings.json.bad` rather
-than overwritten.
-
 ## Privacy
 
 The app listens to everything your computer plays, so:
@@ -450,9 +762,12 @@ The app listens to everything your computer plays, so:
   it.
 - Transcription and reading the screen run locally. Nothing is sent anywhere except what you
   choose to look up (to DeepL or MyMemory, or to Jisho when the
-  dictionary on your computer has nothing for it) and cards you add to
-  your own Anki. Words found in that dictionary are looked up without
+  dictionary on your computer has nothing for it), cards you add to
+  your own Anki, and word audio if you turn it on (below). Words found in that dictionary are looked up without
   sending anything.
+- With word audio on (Settings > Anki), the word and its reading are
+  sent to JapanesePod101, or to the URL you gave, each time the card
+  window opens. Both are off until you turn them on.
 - When the dictionary is over 30 days old, the app asks jitendex.org
   whether there's a newer one, which sends nothing but the request.
 - The one exception: with a DeepL key, each transcript and each text read
@@ -466,8 +781,10 @@ The app listens to everything your computer plays, so:
   itself, the screenshot portal makes the capture window take about 2 s
   to open.
 - On Windows, screenshots use GDI; some hardware-accelerated video may
-  come out black. DRM-protected video (Netflix and the like) always does.
-- No tray icon or start-with-Windows yet.
+  come out black. DRM-protected video (Netflix and the like) hasn't been
+  tried yet, and probably does too.
+- No tray icon yet. Starting at sign-in is chosen in the Windows
+  installer, not in Settings.
 - Pictures in dictionary entries (a few hundred words have one) aren't
   shown or put on cards.
 - Cards have no pitch accent: the dictionary has none.
