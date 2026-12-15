@@ -415,7 +415,7 @@ on Screen.
    With the buffer off there's no audio, and only the screenshot taken
    when you pressed the shortcut.
 
-![The capture window: the selected line's waveform, its transcript with 映画 selected, and its dictionary entry](docs/lookup.png)
+![The capture window: the selected line's waveform, its transcript with 昨日 selected, and its dictionary entries](docs/lookup.png)
 
 ![Add to Anki: the word, reading, meaning and sentence filled in, the line's audio, and the screenshot to crop, picked from the frames around it](docs/card.png)
 
