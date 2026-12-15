@@ -1,6 +1,6 @@
 # Transcription tests (2026-11-10)
 
-The **50 audio tests** from the startup roadmap (Phase 1: "run the prototype on 50 short clips … record how many sentences are transcribed correctly per model size"): how accurate and fast whisper is on real anime lines, per model, on the CPU and a GPU. The same write-up is in the entrepreneurship repo, for the course.
+The **50 audio tests** ("run the prototype on 50 short clips … record how many sentences are transcribed correctly per model size"): how accurate and fast whisper is on real anime lines, per model, on the CPU and a GPU.
 
 Three were tested: a loud comedy with a lot of shouting, a calmer drama with harder words, and the action half of a movie, with lines under loud music, sirens and explosions.
 
