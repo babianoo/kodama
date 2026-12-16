@@ -347,7 +347,10 @@ under the waveform and kept for the next captures until you press
    first, with their screenshot, when, and how long.
 3. Double-click one, or press **Enter**, to open it in the capture
    window, then go on as with a capture. Adding a card from it takes it
-   out of the stash. **Delete** removes one, **Clear All** all of them.
+   out of the stash, unless **Keep it stashed** (top right of the capture
+   window) is ticked. **Delete** removes one, **Clear All** all of them.
+   > To keep every stashed line, tick Settings > General > "Keep every
+   > stashed line"
 
 > [!WARNING]
 > Deleted or cleared lines are gone for good: there's no Recycle Bin or undo.

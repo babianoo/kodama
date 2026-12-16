@@ -16,7 +16,7 @@
 //    "api": {"auto_translate": true, "deepl_key": "...", "last_api": "jisho"},
 //    "buffer": {"seconds": 30, "capture_half": "screen"},
 //    "controller": {"capture": "Back+A"},
-//    "general": {"scroll_speed": 50, "dark_mode": false},
+//    "general": {"scroll_speed": 50, "dark_mode": false, "keep_stashed": false},
 //    "history": {"capacity": 100},
 //    "main_window": {"saved": true, "x": 510, "y": 244},
 //    "screen_text": {"areas": {"fate.exe": {"x": 0.1, ...}}},
@@ -33,6 +33,9 @@ struct GeneralSettings {
     int scroll_speed = 50;
     // Whether the app has the dark theme rather than the light one
     bool dark_mode = false;
+    // Whether a stashed line opened in the capture window starts with Keep
+    // it stashed ticked, so adding a card from it leaves it in the stash
+    bool keep_stashed = false;
 
     static constexpr int MIN_SCROLL_SPEED = 4;
     static constexpr int MAX_SCROLL_SPEED = 100;

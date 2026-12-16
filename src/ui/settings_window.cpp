@@ -224,7 +224,8 @@ SettingsWindow::~SettingsWindow(){
 // The DeepL key with an eye button on its right, and whether captures are
 // translated by themselves. Then how many searches to keep, with the
 // button that clears them and how many there are. Then the mouse wheel's
-// scroll speed, and whether the theme is dark.
+// scroll speed, whether the theme is dark, and whether stashed lines are
+// kept after a card is made from them.
 void SettingsWindow::add_general_settings(int x, int w){
     const int left = x + MARGIN, right = x + w - MARGIN;
     const int box_x = left + LABEL_W;
@@ -291,6 +292,22 @@ void SettingsWindow::add_general_settings(int x, int w){
     dark_mode_check->clear_visible_focus();
     dark_mode_check->callback(on_dark_mode, this);
     set_tip({look_label, dark_mode_check}, "Dark windows with light text, e.g. for playing at night.");
+    y += ROW_H + GROUP_GAP;
+
+    Fl_Box* stash_label = row_label(left, y, "Stash");
+    keep_stashed_check = new Fl_Check_Button(box_x, y, right - box_x, PILL_H, "Keep every stashed line");
+    keep_stashed_check->value(settings.get().general.keep_stashed);
+    keep_stashed_check->clear_visible_focus();
+    keep_stashed_check->callback(on_keep_stashed, this);
+    set_tip({stash_label, keep_stashed_check},
+            "Ticks Keep it stashed on each stashed line you open, so adding a card from it leaves it in the "
+            "stash.\nOff, it starts unticked, and adding a card takes the line out.");
+}
+
+void SettingsWindow::on_keep_stashed(Fl_Widget*, void* data){
+    SettingsWindow* self = static_cast<SettingsWindow*>(data);
+    const bool on = self->keep_stashed_check->value();
+    self->settings.update([on](Settings& s){ s.general.keep_stashed = on; });
 }
 
 void SettingsWindow::on_dark_mode(Fl_Widget*, void* data){

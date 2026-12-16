@@ -242,7 +242,8 @@ Page stash(const Settings& s, const Keys& k){
         p.para("A rising chime says it was kept, a low one that it wasn't. The stash window then says why.");
     p.bullet("The stash button, the tray at the top right of the main window, shows how many lines are waiting.");
     p.bullet("Double-click a line, or press [Enter], to open it in the capture window, then go on as with a capture. "
-             "Making a card from it takes it out of the stash.");
+             "Making a card from it takes it out of the stash, unless Keep it stashed at the top right is ticked. "
+             "Settings > General can tick it for every line.");
     p.bullet("[Delete] removes one, Clear All all of them.");
     p.end_list();
     p.para(s.buffer.stash_transcribe
@@ -250,7 +251,8 @@ Page stash(const Settings& s, const Keys& k){
                  "Transcribe stashed lines right away in Settings > Recording if that slows down a game."
                : "Tick Transcribe stashed lines right away in Settings > Recording to see what each line says in "
                  "the stash. It's off at first: whisper then runs while you watch, which can slow down a game.");
-    p.note("Stashed lines are saved on this computer until you make a card from them or delete them: about 3 MB "
+    p.note("Stashed lines are saved on this computer until you make a card from them (without Keep it stashed) "
+           "or delete them: about 3 MB "
            "for 30 seconds, and as much again for the screenshots.");
     return p;
 }

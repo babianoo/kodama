@@ -77,7 +77,7 @@ public:
     void stash_now();
     // Opens a stashed line in the capture window, as a capture would have
     // been, with its transcript if it has one. Adding a card from it
-    // removes it from the stash. Says in a dialog if it can't be read.
+    // removes it from the stash, unless Keep it stashed is ticked. Says in a dialog if it can't be read.
     void open_stashed(const StashEntry& entry);
 
 private:

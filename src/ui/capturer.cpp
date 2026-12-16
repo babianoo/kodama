@@ -312,10 +312,11 @@ void Capturer::open_stashed(const StashEntry& entry){
                     .frames = std::move(line.frames), .screenshot_error = std::move(line.screenshot_error),
                     .app = entry.app, .captured_at = static_cast<double>(entry.time),
                     .title = std::format("Stashed line, {}", format_time(local_time(entry.time), "%a %H:%M")),
-                    // By the time a card is added, the line may be gone
-                    // already, e.g. deleted in the stash window meanwhile;
-                    // removing it again does nothing
-                    .on_card_added = [this, id = entry.id]{
+                    // Called when a card is added, unless Keep it stashed is
+                    // ticked. The line may be gone already, e.g. deleted in
+                    // the stash window meanwhile; removing it again does
+                    // nothing.
+                    .unstash = [this, id = entry.id]{
                         try {
                             stash.remove(id);
                         } catch (const std::exception& e){

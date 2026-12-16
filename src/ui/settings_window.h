@@ -127,6 +127,8 @@ private:
     Fl_Check_Button* auto_translate_check = nullptr;
     // On the General page too
     Fl_Check_Button* dark_mode_check = nullptr;
+    // Also there: whether stashed lines start with Keep it stashed ticked
+    Fl_Check_Button* keep_stashed_check = nullptr;
     // On the Speech-to-Text page, indexed like WHISPER_MODELS
     std::vector<ModelRow> model_rows;
     // Also there: "Default", then the microphones. mic_names[i] is what
@@ -211,6 +213,7 @@ private:
     static void on_key_visibility(Fl_Widget* w, void* data);
     static void on_auto_translate(Fl_Widget* w, void* data);
     static void on_dark_mode(Fl_Widget* w, void* data);
+    static void on_keep_stashed(Fl_Widget* w, void* data);
     static void on_model_chosen(Fl_Widget* w, void* data);
     static void on_model_action(Fl_Widget* w, void* data);
     static void on_mic_chosen(Fl_Widget* w, void* data);

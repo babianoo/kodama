@@ -20,6 +20,7 @@ class ScreenPane;
 class SettingsStore;
 class SharedTranscriber;
 class Fl_Box;
+class Fl_Check_Button;
 class Fl_Widget;
 
 // What a capture holds: the last seconds of what the computer played and
@@ -43,9 +44,10 @@ struct Capture {
     double captured_at = 0;
     // The window's
     std::string title = "Capture";
-    // If there's one, called each time a card made from it is added to
-    // Anki, e.g. to take a stashed line out of the stash
-    std::function<void()> on_card_added;
+    // For a stashed line: takes it out of the stash. Then the top row has
+    // Keep it stashed on the right, ticked at first if the settings say
+    // to; unticked, adding a card from it calls this.
+    std::function<void()> unstash;
     // If it isn't empty, what the selection says already, e.g. transcribed
     // when it was stashed: it's shown at once, without pressing Enter, with
     // the words whisper wasn't sure of highlighted
@@ -109,6 +111,12 @@ private:
     KeyHints* mode_hint = nullptr;
     // After the hints: which card was just added, until another capture
     Fl_Box* added_note = nullptr;
+    // At the right of that row, for a stashed line only: whether adding a
+    // card leaves it in the stash. Hidden once it's been taken out.
+    Fl_Check_Button* keep_check = nullptr;
+    // How many captures have been opened, so a card added from one that's
+    // been replaced since doesn't go by the box of the one shown now
+    int opened = 0;
 
     // From open(). The screen half borrows its frames.
     Capture capture;
@@ -134,4 +142,6 @@ private:
     void add_to_anki();
     // Says card is in Anki now, after the key hints
     void show_added(const AddedCard& card);
+    // Fits the note about the card to the room keep_check leaves it
+    void fit_added_note();
 };

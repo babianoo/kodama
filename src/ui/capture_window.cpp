@@ -9,6 +9,7 @@
 // FLTK
 #include <FL/Fl.H>
 #include <FL/Fl_Box.H>
+#include <FL/Fl_Check_Button.H>
 #include <FL/Fl_Group.H>
 
 #include "ui/audio_pane.h"
@@ -83,6 +84,18 @@ CaptureWindow::CaptureWindow(SettingsStore& settings, SharedTranscriber& transcr
     added_note->labelsize(13);
     added_note->labelcolor(COGNAC);
 
+    // At the very right, over the note's end, for a stashed line only.
+    // Wide enough for its box and label.
+    keep_check = new Fl_Check_Button(0, MARGIN, 0, SWITCH_H, "Keep it stashed");
+    int label_w = 0, label_h = 0;
+    keep_check->measure_label(label_w, label_h);
+    const int keep_w = label_w + SWITCH_H;
+    keep_check->resize(MARGIN + inner_w - keep_w, MARGIN, keep_w, SWITCH_H);
+    keep_check->clear_visible_focus();
+    keep_check->tooltip("Leave the line in the stash after adding a card from it, e.g. to make another later. "
+                        "Settings > General can tick it for every line.");
+    keep_check->hide();
+
     // Each its own group in win, one shown at a time. A hidden one gets
     // no shortcuts, so Enter, Space and the rest act on the one shown.
     audio = std::make_unique<AudioPane>(MARGIN, PANE_Y, inner_w, settings, transcriber);
@@ -124,8 +137,16 @@ CaptureWindow::~CaptureWindow(){
 void CaptureWindow::open(Capture new_capture, CaptureMode wanted){
     capture = std::move(new_capture);
     if (capture.captured_at <= 0) capture.captured_at = clock_now();
+    ++opened;
     // That was another capture's card
     added_note->copy_label("");
+    if (capture.unstash){
+        keep_check->value(settings.get().general.keep_stashed);
+        keep_check->show();
+    } else {
+        keep_check->hide();
+    }
+    fit_added_note();
     // Borrowed by the window, so kept in a member
     win.label(capture.title.c_str());
 
@@ -231,10 +252,29 @@ void CaptureWindow::add_to_anki(){
 
     if (!card_win) card_win = std::make_unique<CardWindow>(settings);
     // A copy of the capture's own, which a new capture would replace
-    card_win->open(std::move(draft), [this, on_card_added = capture.on_card_added](const AddedCard& card){
-        if (on_card_added) on_card_added();
+    card_win->open(std::move(draft), [this, unstash = capture.unstash, from = opened](const AddedCard& card){
+        const bool same = from == opened;
+        if (unstash){
+            // The box goes with the capture; one replaced meanwhile had
+            // what the settings say
+            const bool keep = same ? keep_check->value() != 0 : settings.get().general.keep_stashed;
+            if (!keep){
+                unstash();
+                // Gone from the stash, so there's nothing left to keep
+                if (same){
+                    keep_check->hide();
+                    fit_added_note();
+                }
+            }
+        }
         show_added(card);
     });
+}
+
+void CaptureWindow::fit_added_note(){
+    const int end = keep_check->visible() ? keep_check->x() - MARGIN : win.w() - MARGIN;
+    added_note->size(std::max(0, end - added_note->x()), added_note->h());
+    win.redraw();
 }
 
 void CaptureWindow::show_added(const AddedCard& card){
