@@ -879,6 +879,45 @@ the app downloads it (about 6 MB, checked against its SHA-1) only when
 you press Download, and converts it to `frequencies.kfreq`, whose layout
 is described in [src/core/frequency_list.h](src/core/frequency_list.h).
 
+## Acknowledgements
+
+Kodama is built with these open-source projects. Thanks to everyone who
+makes them:
+
+- [CMake](https://gitlab.kitware.com/cmake/cmake), which builds it
+- [GCC](https://gcc.gnu.org/git/?p=gcc.git) and
+  [MinGW-w64](https://sourceforge.net/p/mingw-w64/mingw-w64/), which
+  compile it
+- [FLTK](https://github.com/fltk/fltk), for its windows
+- [libcurl](https://github.com/curl/curl), for talking to Anki, DeepL and
+  the web
+- [nlohmann/json](https://github.com/nlohmann/json), for reading and
+  writing JSON
+- [libjpeg-turbo](https://github.com/libjpeg-turbo/libjpeg-turbo), for
+  reading and saving JPEG images
+- [zlib](https://github.com/madler/zlib), for the dictionary's zip and the
+  app's own dictionary file
+- [pkg-config](https://gitlab.freedesktop.org/pkg-config/pkg-config),
+  which finds the libraries when building
+- [libpng](https://github.com/pnggroup/libpng), for screenshots from the
+  desktop's screenshot portal on Linux
+
+And the optional ones, when a build uses them:
+
+- [Wayland](https://gitlab.freedesktop.org/wayland/wayland)
+  (`wayland-client`), for the clipboard under Wayland
+- [Fontconfig](https://gitlab.freedesktop.org/fontconfig/fontconfig), to
+  use the app's own font on Linux
+- [systemd](https://github.com/systemd/systemd) (its sd-bus), for
+  screenshots on KDE, GNOME and X11
+- Vulkan, to run whisper on the GPU: the
+  [Vulkan headers](https://github.com/KhronosGroup/Vulkan-Headers),
+  the [Vulkan loader](https://github.com/KhronosGroup/Vulkan-Loader),
+  `glslc` from [shaderc](https://github.com/google/shaderc) and
+  [SPIRV-Headers](https://github.com/KhronosGroup/SPIRV-Headers)
+- [ONNX Runtime](https://github.com/microsoft/onnxruntime), to read text
+  on the screen
+
 ## License
 
 Copyright (C) 2026 Emir Saba Arslan
