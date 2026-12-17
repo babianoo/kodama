@@ -779,12 +779,6 @@ ctest --test-dir build
 
 The app listens to everything your computer plays, so:
 
-- The buffer, and the screenshots kept every few seconds, stay in memory
-  and are never written to disk, except a clip you add to a card, and
-  lines you stash. A stashed line (its audio and screenshots, about 3 MB
-  for 30 seconds, and as much again for the screenshots) stays on disk
-  until you make a card from it or delete it, and only your user can read
-  it.
 - Transcription and reading the screen run locally. Nothing is sent anywhere except what you
   choose to look up (to DeepL or MyMemory, or to Jisho when the
   dictionary on your computer has nothing for it), cards you add to
@@ -799,6 +793,18 @@ The app listens to everything your computer plays, so:
   on the screen is sent to DeepL to translate, without asking. Settings >
   General turns that off.
 - Turning the buffer off in Settings > Recording stops it recording.
+
+### Locally kept files:
+
+- The buffer, and the screenshots kept every few seconds, stay in memory
+  and are never written to disk, except a clip you add to a card, and
+  lines you stash. A stashed line (its audio and screenshots, about 3 MB
+  for 30 seconds, and as much again for the screenshots) stays on disk
+  until you make a card from it or delete it, and only your user can read
+  it.
+- The settings file keeps, for each program you read the screen of, the
+  name of the program and where the rectangle you drew is, as fractions
+  of the screenshot's size. Nothing from the screen itself is kept.
 
 ## Known gaps
 
