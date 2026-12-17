@@ -1,18 +1,28 @@
 #include <exception>
+#include <filesystem>
 #include <iostream>
+#include <optional>
+#include <string>
 #include <string_view>
 
 // FLTK
 #include <FL/Fl.H>
+#include <FL/fl_ask.H>
+#include <FL/filename.H>
 #include <FL/Fl_Window.H>
 
 #ifdef _WIN32
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <shellapi.h>
 #endif
 
+// whisper.cpp's
+#include <ggml.h>
+
 #include "core/config_dir.h"
+#include "core/crash_report.h"
 #include "core/http.h"
 #include "ui/capturer.h"
 #include "ui/dictionary_updater.h"
@@ -25,6 +35,26 @@
 #include "ui/shared_transcriber.h"
 #include "ui/smooth_scroll.h"
 #include "ui/stash_store.h"
+
+// If the last run crashed, says so once, and offers to show the report it
+// left, to send with a bug report
+static void offer_crash_report(const std::filesystem::path& dir){
+    const std::optional<std::filesystem::path> report = take_new_crash_report(dir);
+    if (!report) return;
+    // Modal: waits for an answer. 0 is the first button, and Escape.
+    if (fl_choice("Kodama closed unexpectedly last time.\n\n"
+                  "It saved a report of what went wrong. Sending it with a bug report at\n"
+                  "github.com/babianoo/kodama/issues helps fix it. Nothing is sent by itself.",
+                  "Close", "Show report", nullptr) != 1)
+        return;
+#ifdef _WIN32
+    // The folder, with the report selected
+    const std::wstring args = L"/select,\"" + report->wstring() + L"\"";
+    ShellExecuteW(nullptr, L"open", L"explorer.exe", args.c_str(), nullptr, SW_SHOWNORMAL);
+#else
+    fl_open_uri(("file://" + dir.string()).c_str());
+#endif
+}
 
 int main(int argc, char** argv){
     // Run by the key the user bound to it: passes the press on to the app
@@ -42,6 +72,19 @@ int main(int argc, char** argv){
                 return 1;
             }
         }
+
+    // First, so a crash from here on leaves a report. With the models in
+    // local AppData on Windows, which doesn't follow the user to another PC.
+    std::filesystem::path crash_dir;
+    try {
+        crash_dir = data_dir() / "crashes";
+        install_crash_handler(crash_dir);
+        // whisper's ggml says why before it aborts, e.g. when the GPU
+        // driver fails it, only to the console a GUI app doesn't have
+        ggml_set_abort_callback(note_abort_reason);
+    } catch (const std::exception&){
+        // No folder for them: the app works without reports
+    }
 
     // Before any thread exists: searches and downloads run on their own
     // threads
@@ -104,6 +147,8 @@ int main(int argc, char** argv){
     // first lookup doesn't wait for that, and offers a newer one if this
     // one has got old
     dictionary.check_at_start();
+
+    if (!crash_dir.empty()) offer_crash_report(crash_dir);
 
     return Fl::run();
 }

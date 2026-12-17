@@ -805,6 +805,12 @@ The app listens to everything your computer plays, so:
 - The settings file keeps, for each program you read the screen of, the
   name of the program and where the rectangle you drew is, as fractions
   of the screenshot's size. Nothing from the screen itself is kept.
+- If Kodama crashes, it saves a report of what went wrong in a `crashes`
+  folder (on Windows in `%LOCALAPPDATA%\Kodama`, on Linux in
+  `~/.local/share/Kodama`), and offers to show it the next time it starts.
+  On Windows a minidump goes with it, which holds part of the app's memory
+  at that moment, such as the text it was working on. Nothing is sent: you
+  choose whether to attach them to a bug report.
 
 ## Known gaps
 

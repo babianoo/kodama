@@ -44,6 +44,19 @@
 #include "ui/smooth_scroll.h"
 #include "ui/wrapped_text.h"
 
+// Makes and shows a window. If that fails, says why in a dialog and the app
+// goes on, rather than closing with nothing said: an exception out of an
+// FLTK callback would end the app.
+template <class Open>
+static void open_window(const char* name, Open open){
+    try {
+        open();
+    } catch (const std::exception& e){
+        fl_alert("Couldn't open %s:\n\n%s\n\nIf it keeps happening, a screenshot of this helps fix it.", name,
+                 e.what());
+    }
+}
+
 // Space around the search bar and results box
 static constexpr int MARGIN = 10;
 // Between the round buttons in the top-right corner
@@ -288,7 +301,7 @@ void MainWindow::start_recording(){
         if (fl_choice("No whisper model is ready to turn speech into text.\n\n"
                       "Download one in Settings > Speech-to-Text, then record again.",
                       "Cancel", "Open Settings", nullptr) == 1)
-            settings_window().show_speech_to_text();
+            open_window("Settings", [this]{ settings_window().show_speech_to_text(); });
         return;
     }
 
@@ -584,19 +597,23 @@ void MainWindow::on_close(Fl_Widget*, void* data){
 }
 
 void MainWindow::on_settings(Fl_Widget*, void* data){
-    static_cast<MainWindow*>(data)->settings_window().show();
+    MainWindow* self = static_cast<MainWindow*>(data);
+    open_window("Settings", [self]{ self->settings_window().show(); });
 }
 
 void MainWindow::on_history(Fl_Widget*, void* data){
-    static_cast<MainWindow*>(data)->history_window().show();
+    MainWindow* self = static_cast<MainWindow*>(data);
+    open_window("History", [self]{ self->history_window().show(); });
 }
 
 void MainWindow::on_stash(Fl_Widget*, void* data){
-    static_cast<MainWindow*>(data)->stash_window().show();
+    MainWindow* self = static_cast<MainWindow*>(data);
+    open_window("the stash", [self]{ self->stash_window().show(); });
 }
 
 void MainWindow::on_info(Fl_Widget*, void* data){
-    static_cast<MainWindow*>(data)->info_window().show();
+    MainWindow* self = static_cast<MainWindow*>(data);
+    open_window("the help", [self]{ self->info_window().show(); });
 }
 
 void MainWindow::on_search_done(void* data){

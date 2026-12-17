@@ -222,6 +222,7 @@ add_executable(kodama
     src/core/verified_download.cpp
     src/core/config_dir.cpp
     src/core/controller_combo.cpp
+    src/core/crash_report.cpp
     src/core/recorder.cpp
     src/core/resample.cpp
     src/core/sample_ring.cpp
@@ -290,6 +291,15 @@ add_executable(kodama
 # it with --capture) doesn't open a console window. main() stays the entry
 # point with MinGW.
 set_target_properties(kodama PROPERTIES WIN32_EXECUTABLE ON)
+# The version a crash report names (src/core/crash_report.cpp), from git
+# describe on every build
+set(VERSION_HEADER ${CMAKE_BINARY_DIR}/generated/kodama_version.h)
+add_custom_target(kodama_version
+    COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DOUT=${VERSION_HEADER} -P ${CMAKE_SOURCE_DIR}/cmake/version.cmake
+    BYPRODUCTS ${VERSION_HEADER}
+    VERBATIM)
+add_dependencies(kodama kodama_version)
+target_include_directories(kodama PRIVATE ${CMAKE_BINARY_DIR}/generated)
 # The app's fonts: IBM Plex Sans JP (SIL Open Font License), whose licence
 # goes next to the program, as the licence asks. On Windows they're built
 # into the .exe with the app icon; elsewhere they go in fonts/ next to the
@@ -303,6 +313,8 @@ if(WIN32)
     # The shadow of a window with the app's own title bar
     # (src/ui/framed_window.cpp)
     target_link_libraries(kodama PRIVATE dwmapi)
+    # The minidump a crash report writes next to it
+    target_link_libraries(kodama PRIVATE dbghelp)
     # Built again when a font changes
     set_source_files_properties(resources/kodama.rc PROPERTIES
         OBJECT_DEPENDS "${FONT_FILES};${CMAKE_SOURCE_DIR}/resources/app_icon.ico")
