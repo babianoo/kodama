@@ -86,9 +86,10 @@ private:
     // first search: a hello, and the shortcuts as keys
     Fl_Box* greeting = nullptr;
     KeyHints* key_hints = nullptr;
-    // Along the bottom: whether it's listening, and the dictionary's age
+    // In the bottom-left corner: whether it's listening
     StatusLine* status_line = nullptr;
-    // Above it, once GitHub says a newer Kodama is out, until it's closed
+    // In the middle of the bottom row, once GitHub says a newer Kodama is
+    // out, until it's closed
     UpdateNotice* update_notice = nullptr;
     // Placeholder until the results UI is designed: one block of text in
     // a scroll. results_text is results' only child.
@@ -114,9 +115,8 @@ private:
     StashStore& stash;
     // From stash.add_listener
     int stash_listener = -1;
-    // From settings.add_listener and dictionary.add_listener
+    // From settings.add_listener
     int settings_listener = -1;
-    int dictionary_listener = -1;
     // Its child of win, and its tooltip, which it only borrows
     Fl_Button* stash_btn = nullptr;
     std::string stash_tooltip;
@@ -188,7 +188,7 @@ private:
     void refresh_stash_button();
     // Shows the shortcuts the settings have under the search bar
     void refresh_hints();
-    // Shows whether it's listening, and the dictionary's age
+    // Shows whether it's listening
     void refresh_status();
     void move_bar_to_top();
     // Where the results end: above the status line, and above the update

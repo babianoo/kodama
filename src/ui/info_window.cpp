@@ -155,7 +155,7 @@ Page getting_started(const Settings& s, const Keys& k){
     p.para("Bind a key to Kodama's capture command in your desktop's settings: Settings > Shortcuts shows the "
            "command. Then play something, and leave Kodama open in the background.");
 #endif
-    p.para("The dot at the bottom left of the main window is blue while Kodama is listening.");
+    p.para("The dot at the bottom left of the main window is red while Kodama is listening.");
     p.note("Hover over a setting to see what it does.");
     return p;
 }

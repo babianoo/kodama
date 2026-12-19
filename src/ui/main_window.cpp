@@ -20,7 +20,6 @@
 #include <FL/fl_draw.H>
 
 #include "core/deepl.h"
-#include "core/dictionary_files.h"
 #include "core/recorder.h"
 #include "core/settings.h"
 #include "core/whisper_models.h"
@@ -90,10 +89,8 @@ static constexpr const char* GREETINGS[] = {
 };
 // The shortcuts' row under the search bar, and the gap between them
 static constexpr int HINTS_H = 22, HINTS_GAP = 14;
-// The line along the bottom
+// The row along the bottom: the listening dot, and the update notice
 static constexpr int STATUS_H = 20;
-// Between the update notice and the status line under it
-static constexpr int NOTICE_GAP = 6;
 
 // An icon button with a count on its corner in cognac, like a mail app's
 // unread badge. Nothing is drawn while the count is 0.
@@ -131,26 +128,27 @@ private:
     size_t count_ = 0;
 };
 
-// The line along the bottom of the window: on the left a dot, denim with a
-// pale ring while the app is listening and grey while it isn't, and what
-// that means; on the right, small, the dictionary's state
+// In the bottom-left corner: a dot, red with a pale ring while the app is
+// listening and grey while it isn't. What that means is its tooltip.
 class StatusLine : public Fl_Widget {
 public:
-    StatusLine(int x, int y, int w, int h) : Fl_Widget(x, y, w, h){
+    static constexpr int DOT = 8, RING = 3, W = DOT + 2 * RING;
+
+    StatusLine(int x, int y, int h) : Fl_Widget(x, y, W, h){
         box(FL_NO_BOX);
-        labelsize(12);
     }
 
-    void listening(bool on, std::string text){
-        if (on == on_ && text == left_) return;
+    void listening(bool on, const std::string& text){
+        copy_tooltip(text.c_str());
+        if (on == on_) return;
         on_ = on;
-        left_ = std::move(text);
         redraw();
     }
-    void dictionary(std::string text){
-        if (text == right_) return;
-        right_ = std::move(text);
-        redraw();
+
+    // For the tooltip, as Fl_Box does: FLTK only shows one for a widget
+    // that takes the mouse coming in
+    int handle(int event) override {
+        return event == FL_ENTER || event == FL_LEAVE ? 1 : Fl_Widget::handle(event);
     }
 
 protected:
@@ -158,21 +156,13 @@ protected:
         fl_color(parent() ? parent()->color() : FL_BACKGROUND_COLOR);
         fl_rectf(x(), y(), w(), h());
         const int middle = y() + h() / 2;
-        static constexpr int DOT = 8, RING = 3;
         if (on_)
-            fill_pill(x(), middle - DOT / 2 - RING, DOT + 2 * RING, DOT + 2 * RING, fl_color_average(DENIM, SURFACE, 0.18f));
-        fill_pill(x() + RING, middle - DOT / 2, DOT, DOT, on_ ? DENIM : LINE);
-
-        fl_font(FL_HELVETICA, labelsize());
-        fl_color(DIM);
-        const int text_x = x() + DOT + 2 * RING + 6;
-        fl_draw(left_.c_str(), text_x, y(), w() - (text_x - x()), h(), FL_ALIGN_LEFT | FL_ALIGN_CLIP);
-        fl_draw(right_.c_str(), x(), y(), w(), h(), FL_ALIGN_RIGHT | FL_ALIGN_CLIP);
+            fill_pill(x(), middle - DOT / 2 - RING, W, W, fl_color_average(ERROR_RED, SURFACE, 0.18f));
+        fill_pill(x() + RING, middle - DOT / 2, DOT, DOT, on_ ? ERROR_RED : LINE);
     }
 
 private:
     bool on_ = false;
-    std::string left_, right_;
 };
 
 static Fl_Button* icon_button(int x, const char* svg, const char* tooltip, bool counted = false){
@@ -219,12 +209,12 @@ MainWindow::MainWindow(SettingsStore& settings, HistoryStore& history, ModelDown
     // learnt without opening the settings. Placed by refresh_hints().
     key_hints = new KeyHints(bar_x, bar_y + search_bar->h() + HINTS_GAP, bar_w, HINTS_H, {});
 
-    // Along the bottom, always
-    status_line = new StatusLine(MARGIN + 4, win.h() - MARGIN - STATUS_H, win.w() - 2 * MARGIN - 8, STATUS_H);
+    // In the bottom-left corner, always
+    status_line = new StatusLine(MARGIN + 4, win.h() - MARGIN - STATUS_H, STATUS_H);
 
-    // Over it in the middle, once a newer Kodama is found: show() asks.
-    // The results make room for it.
-    update_notice = new UpdateNotice(win.w() / 2, status_line->y() - NOTICE_GAP - UpdateNotice::H);
+    // In the middle of the same row, once a newer Kodama is found: show()
+    // asks. The results make room for it.
+    update_notice = new UpdateNotice(win.w() / 2, status_line->y() + (STATUS_H - UpdateNotice::H) / 2);
     update_notice->on_visibility_change([this]{ place_results(); });
 
     // Fills the space under the bar, same width, down to the status line
@@ -267,15 +257,13 @@ MainWindow::MainWindow(SettingsStore& settings, HistoryStore& history, ModelDown
     // settings button is on the right
     icon_button(MARGIN + 4, ICON_INFO, "How to use Kodama")->callback(on_info, this);
 
-    // The shortcuts and whether it's listening follow the settings, and
-    // the dictionary's age its updates
+    // The shortcuts and whether it's listening follow the settings
     settings_listener = settings.add_listener([this]{
         refresh_hints();
         refresh_status();
         // Turned off: one already shown goes too
         if (!this->settings.get().updates.check) update_notice->dismiss();
     });
-    dictionary_listener = dictionary.add_listener([this]{ refresh_status(); });
     refresh_hints();
     refresh_status();
 
@@ -291,7 +279,6 @@ MainWindow::~MainWindow(){
     Fl::remove_timeout(on_record_tick, this);
     stash.remove_listener(stash_listener);
     settings.remove_listener(settings_listener);
-    dictionary.remove_listener(dictionary_listener);
     // The members then go in reverse order: transcription_thread is
     // stopped and joined, and recorder stops a recording still running
 }
@@ -471,23 +458,6 @@ void MainWindow::refresh_status(){
         status_line->listening(false, "Not listening: the computer's audio couldn't be recorded.");
     else
         status_line->listening(false, "Not listening. Turn it on in Settings > Recording.");
-
-    using Status = DictionaryUpdater::Status;
-    const DictionaryUpdater::State& state = dictionary.state();
-    const std::optional<DictionaryInfo>& info = dictionary.installed();
-    if (state.status == Status::Downloading || state.status == Status::Converting){
-        status_line->dictionary("Updating the dictionary...");
-    } else if (!info){
-        // Before the first look too, which is quick
-        status_line->dictionary("");
-    } else {
-        // Its title without the date, e.g. "Jitendex.org [2026-11-23]"
-        std::string name = info->title;
-        if (const size_t bracket = name.find(" ["); bracket != std::string::npos) name.erase(bracket);
-        const int age = dictionary_age_days(*info);
-        status_line->dictionary(std::format("Dictionary: {}, {}", name,
-                                            age == 0 ? "new today" : age == 1 ? "1 day old" : std::format("{} days old", age)));
-    }
 }
 
 void MainWindow::show(int argc, char** argv){

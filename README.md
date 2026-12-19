@@ -183,7 +183,7 @@ cards, do these once, right after installing:
 Then play something, and leave Kodama running in the background: the
 shortcuts only work while it runs, and closing the main window quits it,
 so minimise it instead. The dot at the bottom left of the main window is
-blue while it's listening.
+red while it's listening.
 
 Everything is in **Settings**:
 
@@ -565,7 +565,7 @@ Settings > Anki:
 **The shortcut does nothing:**
 
 - Kodama has to be running. The dot at the bottom left of its main
-  window is blue while it's listening.
+  window is red while it's listening.
 - On Windows, if a key is taken by Windows or another app, Settings >
   Shortcuts says so: choose another.
 - On Linux, run the bound command in a terminal to see what's wrong,
