@@ -213,17 +213,6 @@ std::vector<PitchAccent> merge_pitch_accents(const std::vector<PitchAccent>& acc
     return merged;
 }
 
-std::string marked_reading(std::string_view reading, int downstep){
-    const std::vector<std::string> morae = split_morae(reading);
-    if (downstep <= 0 || static_cast<size_t>(downstep) > morae.size()) return std::string(reading);
-    std::string marked;
-    for (size_t i = 0; i < morae.size(); ++i){
-        marked += morae[i];
-        if (i + 1 == static_cast<size_t>(downstep)) marked += PITCH_DROP_MARK;
-    }
-    return marked;
-}
-
 // ---- Reading ----
 
 PitchAccents::PitchAccents(const fs::path& file){

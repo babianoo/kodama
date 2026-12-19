@@ -28,6 +28,23 @@ static void set_font(const TextStyle& style){
     fl_font(style.font, style.size);
 }
 
+// Where a pitch diagram's line goes for text in style, in pixels from the
+// baseline: the top of the line over high morae (above the text, so
+// negative) and of the one under low ones, and how thick it is. Worked out
+// from the size rather than the font's ascent, which leaves room for
+// accents kana don't have: kana reach about 0.9 of the size above the
+// baseline and 0.12 below it.
+namespace {
+struct PitchLines {
+    int over, under, thickness;
+};
+}
+static PitchLines pitch_lines(const TextStyle& style){
+    const int size = style.size;
+    const int thickness = std::max(1, (size + 4) / 10), gap = std::max(1, size / 8);
+    return {.over = -(size * 23 / 25) - gap - thickness, .under = size * 3 / 20 + gap, .thickness = thickness};
+}
+
 WrappedText::WrappedText(int x, int y, int w) : Fl_Widget(x, y, w, 2 * PAD){
     // Draws its own background, since it can be redrawn without its parent
     box(FL_FLAT_BOX);
@@ -166,7 +183,17 @@ size_t WrappedText::fit(size_t from, size_t to, double max_w) const {
     }
 
     if (last_space > from) return last_space;
-    return end > from ? end : from + char_len(full_text, from);
+    const size_t broken = end > from ? end : from + char_len(full_text, from);
+    // Not in the middle of a pitch diagram: before it, unless it's wider
+    // than the line by itself
+    size_t before = broken;
+    while (before > from && inside_diagram(before)) --before;
+    return before > from ? before : broken;
+}
+
+bool WrappedText::inside_diagram(size_t offset) const {
+    if (offset == 0 || offset >= full_text.size()) return false;
+    return runs[run_at(offset - 1)].style.pitch != Pitch::None && runs[run_at(offset)].style.pitch != Pitch::None;
 }
 
 void WrappedText::measure(Line& line) const {
@@ -180,6 +207,12 @@ void WrappedText::measure(Line& line) const {
         set_font(runs[r].style);
         ascent = std::max(ascent, fl_height() - fl_descent());
         descent = std::max(descent, fl_descent());
+        // Room for a pitch diagram's line over and under it
+        if (runs[r].style.pitch != Pitch::None){
+            const PitchLines pitch = pitch_lines(runs[r].style);
+            ascent = std::max(ascent, -pitch.over);
+            descent = std::max(descent, pitch.under + pitch.thickness);
+        }
         if (runs[r].link >= 0) circle_h = std::max(circle_h, static_cast<int>(runs[r].style.size));
         if (runs[r].style.band && !line.band) line.band = runs[r].style.band;
     }
@@ -358,9 +391,30 @@ int WrappedText::handle(int event){
     return Fl_Widget::handle(event);
 }
 
+void WrappedText::draw_pitch(const TextStyle& style, Pitch previous, double x, double w, int baseline,
+                             bool on_selection) const {
+    const PitchLines lines = pitch_lines(style);
+    Fl_Color color = PITCH_LINE;
+    if (!active_r()) color = fl_inactive(color);
+    if (on_selection) color = fl_contrast(color, selection_color());
+    fl_color(color);
+    // Rounded out, so morae side by side make one line
+    const int left = static_cast<int>(x), right = static_cast<int>(x + w + 0.5);
+    const int t = lines.thickness;
+    fl_rectf(left, baseline + (style.pitch == Pitch::High ? lines.over : lines.under), right - left, t);
+    if (previous != Pitch::None && previous != style.pitch){
+        // From the top of the line over to the bottom of the one under,
+        // centred on where the morae meet
+        const int top = baseline + lines.over, bottom = baseline + lines.under + t;
+        fl_rectf(left - t / 2, top, t, bottom - top);
+    }
+}
+
 void WrappedText::draw_line(const Line& line, int x, int baseline, bool on_selection) const {
     double piece_x = x;
     size_t from = line.start;
+    // How the mora before was said, for where a diagram's line changes
+    Pitch previous = Pitch::None;
     for (size_t r = run_at(from); from < line.end; ++r){
         const size_t piece_end = std::min(line.end, runs[r].end);
         const char* piece = full_text.data() + from;
@@ -382,6 +436,7 @@ void WrappedText::draw_line(const Line& line, int x, int baseline, bool on_selec
 
             piece_x += piece_w;
             from = piece_end;
+            previous = Pitch::None;
             continue;
         }
         if (background && !on_selection){
@@ -401,6 +456,9 @@ void WrappedText::draw_line(const Line& line, int x, int baseline, bool on_selec
         fl_color(color);
         // This fl_draw() draws the text as is: no '@' symbols, no '&' underlines
         fl_draw(piece, len, static_cast<int>(piece_x), baseline);
+        if (runs[r].style.pitch != Pitch::None)
+            draw_pitch(runs[r].style, previous, piece_x, piece_w, baseline, on_selection);
+        previous = runs[r].style.pitch;
 
         piece_x += piece_w;
         from = piece_end;

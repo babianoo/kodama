@@ -110,23 +110,6 @@ static void test_merge(){
     CHECK(merge_pitch_accents({}).empty());
 }
 
-static void test_marked(){
-    CHECK(marked_reading("なやむ", 2) == "なや＼む");
-    CHECK(marked_reading("はし", 1) == "は＼し");
-    // Odaka: after the last mora
-    CHECK(marked_reading("はし", 2) == "はし＼");
-    // Heiban: nowhere
-    CHECK(marked_reading("はし", 0) == "はし");
-    // After the whole mora, small kana and all
-    CHECK(marked_reading("きょうだい", 1) == "きょ＼うだい");
-    CHECK(marked_reading("ディーゼル", 1) == "ディ＼ーゼル");
-    CHECK(marked_reading("しゅっちょう", 2) == "しゅっ＼ちょう");
-    // Past the end, or below 0: as it is
-    CHECK(marked_reading("はし", 3) == "はし");
-    CHECK(marked_reading("はし", -1) == "はし");
-    CHECK(marked_reading("", 1).empty());
-}
-
 static void test_file(const fs::path& folder){
     const fs::path txt = folder / "accents.txt", file = folder / "pitch.kpitch";
     // With a BOM and Windows line ends, out of order, as accents.txt's
@@ -212,7 +195,6 @@ int main(){
     test_morae();
     test_pattern();
     test_merge();
-    test_marked();
 
     const fs::path folder = fs::temp_directory_path() / std::format("kodama_pitch_accent_test_{}",
         std::chrono::steady_clock::now().time_since_epoch().count());

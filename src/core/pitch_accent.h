@@ -129,12 +129,6 @@ std::vector<bool> pitch_pattern(size_t morae, int downstep);
 // pronoun, then 0 as a pronoun.
 std::vector<PitchAccent> merge_pitch_accents(const std::vector<PitchAccent>& accents);
 
-// Where reading's pitch falls, as Japanese dictionaries mark it: a ＼
-// after the mora it falls after, e.g. なや＼む for 2 and は＼し for 1.
-// reading as it is for 0, or for a downstep past its last mora.
-inline constexpr const char* PITCH_DROP_MARK = "＼";
-std::string marked_reading(std::string_view reading, int downstep);
-
 // ---- The app's pitch accents ----
 
 inline constexpr const char* PITCH_FILE_NAME = "pitch_accents.kpitch";

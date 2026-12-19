@@ -60,6 +60,9 @@ inline constexpr Fl_Color ICON = FL_FREE_COLOR + 14;
 // A window's sidebar: see sidebar_color()
 inline constexpr Fl_Color SIDEBAR = FL_FREE_COLOR + 15;
 static_assert(SIDEBAR < FL_FREE_COLOR + FL_NUM_FREE_COLOR, "FLTK has no more free color slots");
+// The line of a pitch accent's diagram, over the high morae and under the
+// low ones: the brick red, as there's no free slot for a color of its own
+inline constexpr Fl_Color PITCH_LINE = ERROR_RED;
 
 // Whether the dark theme is in use
 bool dark_theme();

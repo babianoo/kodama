@@ -9,6 +9,9 @@
 // FLTK
 #include <FL/Fl_Widget.H>
 
+// Where a mora of a pitch accent's diagram is said (pitch_accent.h)
+enum class Pitch : unsigned char { None, High, Low };
+
 // How a piece of text looks
 struct TextStyle {
     Fl_Font font = FL_HELVETICA;    // FL_HELVETICA_BOLD, FL_HELVETICA_ITALIC...
@@ -21,6 +24,12 @@ struct TextStyle {
     // is on, e.g. to set a few lines apart from the rest. On the first or
     // last line, it fills the padding above or below it too.
     std::optional<Fl_Color> band{};
+    // If not None, the text is a mora of a pitch accent's diagram: a line
+    // in PITCH_LINE runs over it if it's High, under it if Low. Spans of
+    // these side by side are one diagram, its line joined by an upright
+    // stroke where the pitch changes, and kept on one line when wrapping.
+    // One span a mora.
+    Pitch pitch = Pitch::None;
 };
 
 // A piece of text in one style. May contain '\n' and span several lines.
@@ -43,7 +52,8 @@ struct TextSpan {
 // Lines wrap at spaces, or anywhere for long runs without spaces (like
 // Japanese). Wrapped lines keep the line's indent, plus the "1. " of a
 // numbered line or the "• " of a bulleted one. Unlike labels, '@' and '&' are drawn as is. A line is as
-// tall as its biggest text, and all its text sits on one baseline.
+// tall as its biggest text, with room for a pitch diagram's line if it has
+// one, and all its text sits on one baseline.
 //
 // The text can be selected by dragging over it, like in a text field.
 // Releasing the mouse copies the selection for middle-click pasting, and
@@ -137,12 +147,20 @@ private:
     double width(size_t from, size_t to) const;
     // End of what fits in max_w pixels, starting at from and stopping by to
     size_t fit(size_t from, size_t to, double max_w) const;
+    // Whether a line can't end at offset: it's inside a pitch diagram,
+    // between two of its morae
+    bool inside_diagram(size_t offset) const;
     // Sets line's height and baseline from the fonts on it
     void measure(Line& line) const;
     // Draws line's text starting at x, in its own colors over its
     // backgrounds, or in colors that are readable on the selection
     // highlight
     void draw_line(const Line& line, int x, int baseline, bool on_selection) const;
+    // Draws the line of a pitch diagram's mora: over or under the text
+    // from x, w wide, with an upright stroke on its left if previous, the
+    // mora before it on the line, was said the other way
+    void draw_pitch(const TextStyle& style, Pitch previous, double x, double w, int baseline,
+                    bool on_selection) const;
 
     // Offset in full_text of the character boundary nearest to the point
     size_t offset_at(int mouse_x, int mouse_y);

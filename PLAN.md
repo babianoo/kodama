@@ -205,8 +205,12 @@ timestamps are still to do.
   Pitch accent: Kanjium's accents.txt (CC BY-SA 4.0) is shipped as
   `pitch_accents.kpitch`, made at build time (src/core/pitch_accent.h,
   tested, with the morae and high/low pattern of a downstep). Lookups
-  show it in the reading's place, with a ＼ where the pitch falls and the
-  downstep, e.g. なや＼む [2] (the font has no ꜜ). Not yet put on cards.
+  draw it in the reading's place: a brick-red line over the high morae
+  and under the low ones, a stroke where it changes, and the downstep
+  beside it, e.g. なやむ [2] (src/ui/wrapped_text.h's TextStyle::pitch).
+  The line covers the word alone, except that an odaka word ends in a
+  step down to a short low stub, where a particle would drop, so it
+  doesn't look heiban (橋 [2] against 端 [0]). Not yet put on cards.
 - Ignore selections that are only punctuation or spaces.
 
 Done when: selecting a word shows its reading and meaning. **This is the

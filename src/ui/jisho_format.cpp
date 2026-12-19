@@ -29,6 +29,9 @@ static constexpr const char* NBSP = "\xC2\xA0";
 // Non-breaking spaces (U+00A0), which make room for a circle: a bit
 // wider than it, so it doesn't touch what's beside it
 static constexpr const char* PICK_ROOM = "\xC2\xA0\xC2\xA0\xC2\xA0\xC2\xA0\xC2\xA0";
+// An en space (U+2002), half a mora wide: the room an odaka word's stub
+// takes. Not a plain space, which a line could be wrapped at.
+static constexpr const char* EN_SPACE = "\xE2\x80\x82";
 
 static std::string join(const std::vector<std::string>& parts, std::string_view separator){
     std::string joined;
@@ -39,30 +42,54 @@ static std::string join(const std::vector<std::string>& parts, std::string_view 
     return joined;
 }
 
-// The reading with where its pitch falls, for each accent: the reading
-// marked (marked_reading()), its downstep and what it's for, e.g.
-//   なや＼む [2]
-//   か＼さかさ [1] 副  かさかさ [0] 形動
-static std::string pitch_text(const std::string& reading, const std::vector<PitchAccent>& accents){
-    std::string text;
+// The reading drawn with where its pitch goes, once for each accent: each
+// mora with a line over it if it's said high and under it if low
+// (TextStyle::pitch), then the downstep and what it's for, e.g.
+//   なやむ [2]                    な low, や high, む low
+//   かさかさ [1] 副  かさかさ [0] 形動
+// The line covers the word alone, except after an odaka word, which ends
+// in a step down to a short low stub with no kana: 橋 [2] drops after し,
+// 端 [0] ends high. Empty if there are no accents.
+static std::vector<TextSpan> pitch_spans(const std::string& reading, const std::vector<PitchAccent>& accents){
+    std::vector<TextSpan> spans;
+    const std::vector<std::string> morae = split_morae(reading);
     for (const PitchAccent& accent : accents){
-        if (!text.empty()) text += "  ";
-        text += std::format("{} [{}]", marked_reading(reading, accent.downstep), accent.downstep);
-        if (!accent.parts_of_speech.empty()) text += ' ' + join(accent.parts_of_speech, "・");
+        if (!spans.empty()) spans.push_back({"  ", READING});
+        const std::vector<bool> high = pitch_pattern(morae.size(), accent.downstep);
+        if (high.empty()){
+            spans.push_back({reading, READING});
+        } else {
+            for (size_t m = 0; m < morae.size(); ++m){
+                TextStyle style = READING;
+                style.pitch = high[m] ? Pitch::High : Pitch::Low;
+                spans.push_back({morae[m], style});
+            }
+            // Odaka: a short low stub after it, where a particle would
+            // drop, so it doesn't look like heiban
+            if (static_cast<size_t>(accent.downstep) == morae.size()){
+                TextStyle style = READING;
+                style.pitch = Pitch::Low;
+                spans.push_back({EN_SPACE, style});
+            }
+        }
+        // Non-breaking, so the downstep stays with its diagram
+        std::string after = std::format("{}[{}]", NBSP, accent.downstep);
+        if (!accent.parts_of_speech.empty()) after += NBSP + join(accent.parts_of_speech, "・");
+        spans.push_back({std::move(after), READING});
     }
-    return text;
+    return spans;
 }
 
 // The results, styled a bit like jisho.org:
 //
-//   兄弟  きょ＼うだい [1]  [common]  JPDBv2㋕ <rank>   (big bold word, grey reading)
+//   兄弟  きょうだい [1]  [common]  JPDBv2㋕ <rank>   (big bold word, grey reading)
 //       1. brothers and sisters; siblings  Noun
 //       Other forms: 兄弟 (けいてい)
 //
 // and after them, under "Same reading: きょうだい", other words read the
-// same way, each with only its first sense. The reading shows where its
-// pitch falls when the pitch accents have the word; a word written in kana
-// gets that after it, in the reading's place.
+// same way, each with only its first sense. The reading is drawn with its
+// pitch (pitch_spans()) when the pitch accents have the word; a word
+// written in kana gets that after it, in the reading's place.
 std::vector<TextSpan> format_entries(const std::vector<WordEntry>& entries, std::optional<size_t> picked){
     std::vector<TextSpan> spans;
     bool headed = false;
@@ -87,13 +114,13 @@ std::vector<TextSpan> format_entries(const std::vector<WordEntry>& entries, std:
         if (!entry.forms.empty()){
             // Kana-only words have just the reading, which then is the word
             const WordForm& main = entry.forms.front();
-            const std::string pitch = pitch_text(main.reading, entry.pitch_accents);
-            if (main.word.empty()){
-                add(main.reading, WORD);
-                if (!pitch.empty()) add("  " + pitch, READING);
-            } else {
-                add(main.word, WORD);
-                add("  " + (pitch.empty() ? main.reading : pitch), READING);
+            const std::vector<TextSpan> pitch = pitch_spans(main.reading, entry.pitch_accents);
+            add(main.word.empty() ? main.reading : main.word, WORD);
+            if (!pitch.empty()){
+                add("  ", READING);
+                for (const TextSpan& span : pitch) add(span.text, span.style);
+            } else if (!main.word.empty()){
+                add("  " + main.reading, READING);
             }
         }
         if (entry.is_common){
