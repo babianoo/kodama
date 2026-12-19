@@ -59,6 +59,19 @@ int main(){
 
     CHECK(guess({}, CardPart::Word).empty());
 
+    // The pitch accent's drawing, but not where a number or a kind goes,
+    // like Lapis's fields
+    const std::vector<std::string> pitch{"Word", "Reading", "Pitch Accent", "Meaning"};
+    CHECK(guess(pitch, CardPart::PitchAccent) == "Pitch Accent");
+    CHECK(guess(pitch, CardPart::Reading) == "Reading");
+    CHECK(guess({"Expression", "Pitch"}, CardPart::PitchAccent) == "Pitch");
+    const std::vector<std::string> lapis{"Expression", "ExpressionFurigana", "ExpressionReading", "ExpressionAudio",
+                                         "MainDefinition", "Sentence", "SentenceAudio", "Picture",
+                                         "PitchPosition", "PitchCategories"};
+    CHECK(guess(lapis, CardPart::PitchAccent).empty());
+    CHECK(guess(lapis, CardPart::Word) == "Expression");
+    CHECK(guess(mining, CardPart::PitchAccent).empty());
+
     // The default settings fill the Kodama note type, each part in its
     // own field, as choosing it in Settings would
     const AnkiSettings defaults;
@@ -72,6 +85,7 @@ int main(){
     // The word first, so it's what Anki checks for duplicates
     CHECK(kodama.front() == "Word");
     CHECK(kodama[static_cast<size_t>(CardPart::WordAudio)] == KODAMA_WORD_AUDIO_FIELD);
+    CHECK(kodama[static_cast<size_t>(CardPart::PitchAccent)] == KODAMA_PITCH_ACCENT_FIELD);
 
     // The search for the note a duplicate is like
     CHECK(anki_field_search("Kodama", "Word", "予備") == "\"note:Kodama\" \"Word:予備\"");

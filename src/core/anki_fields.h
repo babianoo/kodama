@@ -8,13 +8,14 @@
 #include "core/settings.h"
 
 // The parts of a card the app fills in, in the order Settings lists them.
-// WordAudio is the word said on its own (word_audio.h); Audio is the
-// sentence's.
-enum class CardPart { Word, Reading, WordAudio, Meaning, Sentence, Audio, Picture };
-inline constexpr size_t CARD_PART_COUNT = 7;
+// PitchAccent is the reading drawn with where its pitch goes
+// (pitch_accent.h); WordAudio is the word said on its own (word_audio.h);
+// Audio is the sentence's.
+enum class CardPart { Word, Reading, PitchAccent, WordAudio, Meaning, Sentence, Audio, Picture };
+inline constexpr size_t CARD_PART_COUNT = 8;
 // Indexed by CardPart, as they're shown to the user
-inline constexpr const char* CARD_PART_NAMES[] = {"Word", "Reading", "Word audio", "Meaning", "Sentence", "Audio",
-                                                  "Picture"};
+inline constexpr const char* CARD_PART_NAMES[] = {"Word", "Reading", "Pitch accent", "Word audio", "Meaning",
+                                                  "Sentence", "Audio", "Picture"};
 
 // The setting saying which field part goes in
 std::string& field_for(AnkiSettings& settings, CardPart part);
@@ -23,7 +24,10 @@ const std::string& field_for(const AnkiSettings& settings, CardPart part);
 // For each part, indexed by CardPart, the field of a note type with these
 // fields that's most likely meant for it, going by the names: e.g.
 // "Expression" for the word, "SentenceAudio" for the audio. Empty for a
-// part none fits. No field is given to two parts.
+// part none fits. No field is given to two parts. The pitch accent isn't
+// given a field that's for its downstep's number or its kind, like
+// Lapis's "PitchPosition" and "PitchCategories": they'd take the drawing
+// for something else.
 std::array<std::string, CARD_PART_COUNT> guess_fields(const std::vector<std::string>& fields);
 
 // Anki's search for the notes of note type model whose field is value, as

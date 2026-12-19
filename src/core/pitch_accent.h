@@ -91,6 +91,10 @@ private:
 // they aren't written that way, or there are none.
 std::optional<std::vector<PitchAccent>> parse_pitch_accents(std::string_view text);
 
+// accents written the way parse_pitch_accents() reads them, a part of
+// speech only where it changes, e.g. "(名)2,(代)2,0". Empty for none.
+std::string format_pitch_accents(const std::vector<PitchAccent>& accents);
+
 // How many accents a conversion kept and dropped
 struct PitchImport {
     PitchInfo info;

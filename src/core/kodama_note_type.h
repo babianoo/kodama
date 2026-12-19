@@ -1,6 +1,7 @@
 #pragma once
 
 #include <iterator>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -21,27 +22,34 @@ inline std::vector<std::string> kodama_fields(){
     return {std::begin(CARD_PART_NAMES), std::end(CARD_PART_NAMES)};
 }
 
+// Its field for part
+inline constexpr const char* kodama_field(CardPart part){
+    return CARD_PART_NAMES[static_cast<size_t>(part)];
+}
 // Its field for the word said on its own
-inline constexpr const char* KODAMA_WORD_AUDIO_FIELD = CARD_PART_NAMES[static_cast<size_t>(CardPart::WordAudio)];
+inline constexpr const char* KODAMA_WORD_AUDIO_FIELD = kodama_field(CardPart::WordAudio);
+// Its field for the reading drawn with its pitch
+inline constexpr const char* KODAMA_PITCH_ACCENT_FIELD = kodama_field(CardPart::PitchAccent);
 
 // Adds the note type to Anki unless it has one by that name. One an older
 // version of the app added gets this version's styling and card template,
 // but only where it's still exactly as the app made it: what the user
 // changed is left as it is. Throws like anki_connect.h.
 //
-// One added before there was word audio doesn't get its field here:
-// adding a field changes the collection's structure, which makes Anki's
-// next sync a one-way one, so it's only done when the user says
-// (add_kodama_word_audio_field()).
+// One added before there was word audio or pitch accent doesn't get their
+// fields here: adding a field changes the collection's structure, which
+// makes Anki's next sync a one-way one, so it's only done when the user
+// says (add_kodama_fields()).
 void ensure_kodama_note_type();
 
-// Whether Anki's Kodama note type has KODAMA_WORD_AUDIO_FIELD. Throws like
+// Those of parts whose field Anki's Kodama note type hasn't got, in the
+// order given: it was added before the app had them. Throws like
 // anki_connect.h, also if Anki hasn't got the note type.
-bool kodama_note_type_has_word_audio();
+std::vector<CardPart> missing_kodama_fields(std::span<const CardPart> parts);
 
-// Adds KODAMA_WORD_AUDIO_FIELD to Anki's Kodama note type, where the app
-// would have put it, and shows it on the card unless the user changed the
-// template. Anki's next sync is then a one-way one, which replaces either
-// this collection or the one on AnkiWeb, so ask first. Throws like
+// Adds the fields of parts to Anki's Kodama note type, each where the app
+// would have put it, and shows them on the card unless the user changed
+// the template. Anki's next sync is then a one-way one, which replaces
+// either this collection or the one on AnkiWeb, so ask first. Throws like
 // anki_connect.h.
-void add_kodama_word_audio_field();
+void add_kodama_fields(std::span<const CardPart> parts);

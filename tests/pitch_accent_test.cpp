@@ -47,6 +47,11 @@ static void test_parse(){
     // Untagged first, then tagged
     CHECK(parse_pitch_accents("1,(副)0") == (Accents{{1, {}}, {0, {"副"}}}));
 
+    // Written back the same way, a part of speech where it changes
+    for (const char* text : {"2", "4,0", "(副)1,(形動)0", "(名)2,(代)2,0", "(名;形動)0,(副)1", "1,(副)0"})
+        CHECK(format_pitch_accents(*parse_pitch_accents(text)) == text);
+    CHECK(format_pitch_accents({}).empty());
+
     CHECK(!parse_pitch_accents(""));
     CHECK(!parse_pitch_accents("a"));
     CHECK(!parse_pitch_accents("(名)"));

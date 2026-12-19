@@ -5,12 +5,17 @@
 #include <utility>
 #include <vector>
 
+#include "core/pitch_accent.h"
 #include "core/settings.h"
 
 // What goes on a card, as the user left it in the card window
 struct CardContent {
     std::string word;       // The dictionary form, e.g. 悩む
     std::string reading;    // e.g. なやむ
+    // Where the reading's pitch falls, e.g. {2}: drawn on the card
+    // (pitch_accent_html()). An accent past the reading's last mora, as
+    // after the reading was edited, is left out.
+    std::vector<PitchAccent> pitch_accents;
     // One sense a line, its glosses separated by ';', e.g.
     // "1. prey; catch; kill". A "1. " in front of a line is dropped: the
     // glossary numbers them itself. A line like "[Noun] [Suru verb]" gives
@@ -41,7 +46,8 @@ struct CardContent {
 // - the sentence, with the highlight in a bigger teal span
 // - the word and its reading as 悩む【なやむ】 when they share a field,
 //   followed by the word's audio as [sound:...] when it's there too, like
-//   the template's {audio}
+//   the template's {audio}, and the pitch accent drawn, like its
+//   {pitch-accents}
 // - the meanings as Yomitan's glossary, laid out like Jitendex's: in a
 //   left-aligned "yomitan-glossary" div, the senses numbered ①②③ under
 //   their parts of speech, each gloss on a line of its own, followed by
@@ -53,6 +59,15 @@ struct CardContent {
 // escaped, so <, > and & show as they are. Fields with nothing in them
 // are left out.
 std::vector<std::pair<std::string, std::string>> format_card(const CardContent& card, const AnkiSettings& settings);
+
+// reading drawn with where its pitch goes, once for each accent, as the
+// app's lookups draw it: each mora in a span with a brick-red line over it
+// if it's said high and under it if low, a stroke on its left where that
+// changes, and after an odaka word a short low stub with no kana; then the
+// downstep and what it's for, smaller, e.g. "なやむ [2]". Inline styles
+// only, so it looks the same on any note type. Accents past the reading's
+// last mora are left out; empty if that's all of them.
+std::string pitch_accent_html(std::string_view reading, const std::vector<PitchAccent>& accents);
 
 // A dictionary's entry for a word as the HTML a card's meaning gets, the
 // way Yomitan writes it:

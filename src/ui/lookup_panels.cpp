@@ -255,6 +255,7 @@ void LookupPanels::fill(CardDraft& draft) const {
         const WordForm& form = entry.forms.front();
         draft.word = form.word.empty() ? form.reading : form.word;
         draft.reading = form.reading;
+        draft.pitch_accents = entry.pitch_accents;
         draft.meaning = meanings(entry);
         draft.glossary_html = entry.glossary_html;
     }

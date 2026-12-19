@@ -620,9 +620,12 @@ target_compile_options(anki_fields_test PRIVATE -Wall -Wextra)
 target_include_directories(anki_fields_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
 add_test(NAME anki_fields COMMAND anki_fields_test)
 
-add_executable(card_format_test tests/card_format_test.cpp src/core/card_format.cpp src/core/anki_fields.cpp)
+# With what the pitch accent's drawing splits a reading into morae with
+add_executable(card_format_test tests/card_format_test.cpp src/core/card_format.cpp src/core/anki_fields.cpp
+               src/core/pitch_accent.cpp src/core/atomic_write.cpp src/core/config_dir.cpp)
 target_compile_options(card_format_test PRIVATE -Wall -Wextra)
 target_include_directories(card_format_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(card_format_test PRIVATE ZLIB::ZLIB nlohmann_json::nlohmann_json)
 add_test(NAME card_format COMMAND card_format_test)
 
 # Without a connection: what it gets from the sources is made up here

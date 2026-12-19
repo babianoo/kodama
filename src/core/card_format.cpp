@@ -142,6 +142,42 @@ std::string card_glossary(std::string_view dictionary, std::string_view definiti
     return html + "</div>";
 }
 
+// The pitch line: the app's light theme's brick red (src/ui/theme.cpp),
+// which reads on Anki's dark background too
+static constexpr const char* PITCH_LINE = "0.08em solid #a63a2c";
+// Each mora's box: as tall as its kana, so the lines sit close over and
+// under them
+static constexpr const char* MORA_STYLE = "display: inline-block; line-height: 1.15;";
+
+std::string pitch_accent_html(std::string_view reading, const std::vector<PitchAccent>& accents){
+    const std::vector<std::string> morae = split_morae(reading);
+    std::string html;
+    for (const PitchAccent& accent : accents){
+        const std::vector<bool> high = pitch_pattern(morae.size(), accent.downstep);
+        if (high.empty()) continue;
+        // Odaka: one more, low, with no kana, where a particle would drop
+        const bool stub = static_cast<size_t>(accent.downstep) == morae.size();
+        std::string diagram;
+        for (size_t m = 0; m < morae.size() + (stub ? 1 : 0); ++m){
+            const bool is_high = m < morae.size() && high[m];
+            std::string style = std::format("{} border-{}: {};", MORA_STYLE, is_high ? "top" : "bottom", PITCH_LINE);
+            if (m > 0 && high[m - 1] != is_high) style += std::format(" border-left: {};", PITCH_LINE);
+            // An en space for the stub: half a mora wide
+            diagram += std::format("<span style=\"{}\">{}</span>", style, m < morae.size() ? escape(morae[m]) : "&#8194;");
+        }
+        std::string after = std::format("&nbsp;[{}]", accent.downstep);
+        if (!accent.parts_of_speech.empty()){
+            after += "&nbsp;";
+            for (size_t i = 0; i < accent.parts_of_speech.size(); ++i)
+                after += (i > 0 ? "・" : "") + escape(accent.parts_of_speech[i]);
+        }
+        if (!html.empty()) html += "&ensp;";
+        html += std::format("<span style=\"white-space: nowrap;\">{}<span style=\"font-size: 0.7em;\">{}</span></span>",
+                            diagram, after);
+    }
+    return html.empty() ? "" : "<span class=\"kodama-pitch\">" + html + "</span>";
+}
+
 std::vector<std::pair<std::string, std::string>> format_card(const CardContent& card, const AnkiSettings& settings){
     std::vector<std::pair<std::string, std::string>> fields;
     for (size_t p = 0; p < CARD_PART_COUNT; ++p){
@@ -167,13 +203,20 @@ std::vector<std::pair<std::string, std::string>> format_card(const CardContent& 
         }
         // Right after them, like the template's {audio}
         if (here(CardPart::WordAudio) && !card.word_audio_file.empty()) head += "[sound:" + card.word_audio_file + "]";
+        // Then the template's " {pitch-accents}"; a word written in kana is
+        // its own reading
+        if (here(CardPart::PitchAccent)){
+            const std::string pitch = pitch_accent_html(card.reading.empty() ? card.word : card.reading,
+                                                        card.pitch_accents);
+            if (!pitch.empty()) head += (head.empty() ? "" : " ") + pitch;
+        }
         append(html, head, "<br>");
 
         const std::string gloss = !here(CardPart::Meaning) ? ""
                                 : card.glossary_html.empty() ? glossary(card.meaning) : card.glossary_html;
         if (!gloss.empty()){
-            // After the word and its audio, the rest of the template's
-            // "{audio} {pitch-accents}<br>", which has no pitch accents
+            // After the word, its audio and pitch accent, the rest of the
+            // template's "{audio} {pitch-accents}<br>"
             if (!head.empty()) html += " <br>";
             else if (!html.empty()) html += "<br>";
             html += gloss + AFTER_GLOSSARY;

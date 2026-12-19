@@ -133,9 +133,7 @@ std::optional<std::vector<PitchAccent>> parse_pitch_accents(std::string_view tex
     }
 }
 
-// accents written back the way parse_pitch_accents() reads them, a part of
-// speech only where it changes, e.g. "(名)2,(代)2,0"
-static std::string format_pitch_accents(const std::vector<PitchAccent>& accents){
+std::string format_pitch_accents(const std::vector<PitchAccent>& accents){
     std::string text;
     const std::vector<std::string>* last = nullptr;
     for (const PitchAccent& accent : accents){

@@ -103,7 +103,7 @@ private:
 
     // Owned by SettingsWindow as a member, so no new/delete anywhere.
     // Closing the window only hides it, so its settings stay as they were.
-    FramedWindow win{600, 566, "Settings"};
+    FramedWindow win{600, 602, "Settings"};
 
     // Created with new in the constructor and added to win, which deletes
     // them when it dies. Both are in sidebar order: categories[i] shows

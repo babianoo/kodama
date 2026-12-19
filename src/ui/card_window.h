@@ -8,6 +8,7 @@
 
 #include "core/audio_decode.h"
 #include "core/image.h"
+#include "core/pitch_accent.h"
 #include "core/screen_frames.h"
 #include "core/word_audio.h"
 #include "ui/framed_window.h"
@@ -35,6 +36,9 @@ struct CardDraft {
     CardSource source = CardSource::Audio;
     std::string word;
     std::string reading;
+    // Where the reading's pitch falls, as the pitch accents have it. Empty
+    // if they don't have the word.
+    std::vector<PitchAccent> pitch_accents;
     std::string meaning;
     // The dictionary's own entry for the word, as the HTML the card gets
     // if meaning is left as it is: it has what plain text can't, like
@@ -71,7 +75,8 @@ struct AddedCard {
 // edited (the word big, with its reading beside it, and when Settings >
 // Anki has a source for it, the word's audio to hear and whether the card
 // gets it, fetched as the window opens and when the word or reading is
-// edited), formatted like the
+// edited), where the reading's pitch falls (drawn on the card from the
+// reading as it's typed), formatted like the
 // user's Yomitan cards when added (see format_card()), whether it gets the
 // audio (drawn small, and played to check it), and the screenshot with a
 // rectangle to crop it to, which starts where the last card's crop was.
@@ -115,6 +120,9 @@ private:
     Fl_Button* word_play_btn = nullptr;
     Fl_Check_Button* word_audio_check = nullptr;
     Fl_Box* word_audio_info = nullptr;
+    // Where the reading's pitch falls, written as Kanjium's list writes it
+    // (parse_pitch_accents()), e.g. "2" or "0,2"; empty for none
+    ClipboardInput* pitch_input = nullptr;
     ClipboardInput* meaning_input = nullptr;
     ClipboardInput* sentence_input = nullptr;
     ClipboardInput* highlight_input = nullptr;

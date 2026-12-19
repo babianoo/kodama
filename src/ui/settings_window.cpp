@@ -20,6 +20,7 @@
 #include "core/controller_combo.h"
 #include "core/dictionary_files.h"
 #include "core/kodama_note_type.h"
+#include "core/pitch_accent.h"
 #include "core/recorder.h"
 #include "core/settings.h"
 #include "core/transcriber.h"
@@ -1435,6 +1436,15 @@ static std::vector<TextSpan> credit_spans(const DictionaryInfo* info, const std:
         heading("In its own words");
         spans.push_back({frequency->attribution + "\n\n", CREDIT_SMALL});
     }
+
+    heading("Kanjium");
+    line("Where a word's pitch falls, shown in lookups and drawn on cards, comes from Kanjium's list of pitch "
+         "accents, used under the Creative Commons Attribution-ShareAlike 4.0 licence. Kodama comes with it, "
+         "packed into one file under the same licence.");
+    // As Kanjium asks to be credited
+    const std::shared_ptr<const PitchAccents> pitch = current_pitch_accents();
+    if (pitch && !pitch->info().attribution.empty()) spans.push_back({pitch->info().attribution + '\n', CREDIT_SMALL});
+    link("github.com/mifunetoshiro/kanjium\ncreativecommons.org/licenses/by-sa/4.0");
 
     heading("jisho.org");
     line("Without the dictionary file, or when it has nothing for a search, such as one in English, words are "

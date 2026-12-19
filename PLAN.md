@@ -210,7 +210,12 @@ timestamps are still to do.
   beside it, e.g. なやむ [2] (src/ui/wrapped_text.h's TextStyle::pitch).
   The line covers the word alone, except that an odaka word ends in a
   step down to a short low stub, where a particle would drop, so it
-  doesn't look heiban (橋 [2] against 端 [0]). Not yet put on cards.
+  doesn't look heiban (橋 [2] against 端 [0]). Cards get the same
+  drawing in a "Pitch accent" field (CardPart::PitchAccent), as spans
+  with borders and inline styles (pitch_accent_html() in
+  src/core/card_format.h); the card window's Pitch box has the downsteps
+  to edit. A Kodama note type from before gets the field only when the
+  user says, as with word audio (add_kodama_fields()).
 - Ignore selections that are only punctuation or spaces.
 
 Done when: selecting a word shows its reading and meaning. **This is the
@@ -313,6 +318,8 @@ writes the parts of speech as a `[Noun]` line above their senses), then
 `[sound:...]` and `<img alt="snapshot">`, in whichever fields the
 settings say. Jisho has no pitch accents, word audio, conjugations or
 example sentences, so those parts of a Yomitan template stay empty.
+(Pitch accents and word audio have since come from Kanjium and the
+user's word audio sources, see phase 5 and below.)
 
 **Even loudness (December 2026).** The buffer records what the computer
 plays, so a clip was as loud as the player's volume: measured with

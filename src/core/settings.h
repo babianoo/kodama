@@ -131,6 +131,10 @@ struct AnkiSettings {
     // that goes nowhere. By default, the Kodama note type's.
     std::string word_field = "Word";
     std::string reading_field = "Reading";
+    // The reading drawn with where its pitch goes. A file saved before
+    // there were pitch accents has it empty unless its note type is the
+    // Kodama one (convert()).
+    std::string pitch_accent_field = "Pitch accent";
     // The word said on its own. A file saved before there was word audio
     // has it empty unless its note type is the Kodama one (convert()).
     std::string word_audio_field = "Word audio";

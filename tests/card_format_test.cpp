@@ -20,7 +20,7 @@ static std::string field(const std::vector<std::pair<std::string, std::string>>&
 }
 
 static const CardContent CARD{
-    .word = "悩む", .reading = "なやむ", .meaning = "[Godan verb with 'mu' ending] [Intransitive verb]\n1. to be worried; to be troubled\n2. to suffer (from)",
+    .word = "悩む", .reading = "なやむ", .pitch_accents = {}, .meaning = "[Godan verb with 'mu' ending] [Intransitive verb]\n1. to be worried; to be troubled\n2. to suffer (from)",
     .glossary_html = {},
     .sentence = "私だってもうちょっと悩んでたかも", .highlight = "悩んでた",
     .audio_file = "kodama_1.wav", .picture_file = "kodama_1.jpg", .word_audio_file = {},
@@ -184,6 +184,70 @@ static void test_word_audio(){
     CHECK(field(format_card(card, s), "Back").find("[sound:") == std::string::npos);
 }
 
+// The reading drawn with its pitch: a span a mora, a line over the high
+// ones and under the low ones, a stroke where it changes
+static void test_pitch_accent(){
+    const std::string mora = "display: inline-block; line-height: 1.15;";
+    const std::string line = "0.08em solid #a63a2c";
+    const std::string over = mora + " border-top: " + line + ";", under = mora + " border-bottom: " + line + ";";
+    const std::string turn = " border-left: " + line + ";";
+    CHECK(pitch_accent_html("なやむ", {{2, {}}}) ==
+          "<span class=\"kodama-pitch\"><span style=\"white-space: nowrap;\">"
+          "<span style=\"" + under + "\">な</span>"
+          "<span style=\"" + over + turn + "\">や</span>"
+          "<span style=\"" + under + turn + "\">む</span>"
+          "<span style=\"font-size: 0.7em;\">&nbsp;[2]</span></span></span>");
+
+    // Odaka: a low stub after it, with no kana; heiban: none
+    const std::string odaka = pitch_accent_html("はし", {{2, {}}});
+    CHECK(odaka.find("<span style=\"" + under + turn + "\">&#8194;</span>") != std::string::npos);
+    const std::string heiban = pitch_accent_html("はし", {{0, {}}});
+    CHECK(heiban.find("&#8194;") == std::string::npos);
+    CHECK(heiban.find("<span style=\"" + over + turn + "\">し</span>") != std::string::npos);
+    // Atamadaka: high, then low
+    CHECK(pitch_accent_html("はし", {{1, {}}}).find("<span style=\"" + over + "\">は</span>"
+                                                   "<span style=\"" + under + turn + "\">し</span>") != std::string::npos);
+    // A mora is the kana with its small one
+    CHECK(pitch_accent_html("きょうだい", {{1, {}}}).find(">きょ</span>") != std::string::npos);
+
+    // Several, each with what it's for
+    const std::string two = pitch_accent_html("かさかさ", {{1, {"副"}}, {0, {"名", "形動"}}});
+    CHECK(two.find("&nbsp;[1]&nbsp;副</span></span>&ensp;<span style=\"white-space: nowrap;\">") != std::string::npos);
+    CHECK(two.find("&nbsp;[0]&nbsp;名・形動") != std::string::npos);
+    // Past the last mora, as after the reading was edited: left out
+    CHECK(pitch_accent_html("は", {{2, {}}}).empty());
+    CHECK(pitch_accent_html("はし", {{3, {}}, {0, {}}}) == heiban);
+    CHECK(pitch_accent_html("はし", {}).empty());
+    CHECK(pitch_accent_html("", {{0, {}}}).empty());
+    // Escaped
+    CHECK(pitch_accent_html("a<", {{0, {}}}).find(">&lt;</span>") != std::string::npos);
+
+    // On the card: after the word, its reading and audio when they share a
+    // field, like Yomitan's " {pitch-accents}"
+    CardContent card = CARD;
+    card.pitch_accents = {{2, {}}};
+    card.word_audio_file = "w.mp3";
+    card.glossary_html = "<div>g</div>";
+    AnkiSettings s;
+    s.word_field = s.reading_field = s.pitch_accent_field = s.word_audio_field = s.meaning_field = "Back";
+    s.sentence_field = s.audio_field = s.picture_field = "";
+    CHECK(field(format_card(card, s), "Back") == "悩む【なやむ】[sound:w.mp3] " + pitch_accent_html("なやむ", {{2, {}}})
+                                                 + " <br><div>g</div><br><br><a href=\"\"></a>");
+    // In a field of its own, by default
+    const AnkiSettings defaults;
+    CHECK(field(format_card(card, defaults), "Pitch accent") == pitch_accent_html("なやむ", {{2, {}}}));
+    // A word in kana is its own reading
+    card.word = "はし";
+    card.reading.clear();
+    CHECK(field(format_card(card, defaults), "Pitch accent") == odaka);
+    // None, and no field for it
+    card.pitch_accents.clear();
+    CHECK(field(format_card(card, defaults), "Pitch accent") == "(missing)");
+    card.pitch_accents = {{2, {}}};
+    s.pitch_accent_field = "";
+    CHECK(field(format_card(card, s), "Back").find("kodama-pitch") == std::string::npos);
+}
+
 static void test_html_to_text(){
     // A sentence as the card has it
     CHECK(html_to_text("私の<span style=\"font-size:1.3em; color: #00828a;\">予備</span>の鎧です") == "私の予備の鎧です");
@@ -209,6 +273,7 @@ int main(){
     test_details();
     test_sense_groups();
     test_word_audio();
+    test_pitch_accent();
     if (failures == 0) std::puts("All card format tests passed");
     return failures;
 }

@@ -1,6 +1,8 @@
 #include "core/kodama_note_type.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <iterator>
 #include <span>
 #include <string_view>
 
@@ -14,28 +16,25 @@ static constexpr const char* FRONT =
     "{{#Sentence}}{{Sentence}}{{/Sentence}}{{^Sentence}}{{Word}}{{/Sentence}}\n";
 
 // Laid out like the user's Yomitan cards: 悩む【なやむ】 and the word's
-// audio, the glossary (which format_card follows with Yomitan's empty
-// {url} link), then the sentence's audio with the picture next to it
-static constexpr const char* BACK =
-    "{{FrontSide}}\n"
-    "\n"
-    "<hr id=answer>\n"
-    "\n"
-    "{{Word}}{{#Reading}}【{{Reading}}】{{/Reading}}{{Word audio}}<br>\n"
-    "{{Meaning}}\n"
-    "{{#Audio}}<br>{{Audio}}{{/Audio}}\n"
-    "{{Picture}}\n";
-// The same, for a note type added before there was word audio, until the
-// field is added: Anki won't take a template with a field it hasn't got
-static constexpr const char* BACK_WITHOUT_WORD_AUDIO =
-    "{{FrontSide}}\n"
-    "\n"
-    "<hr id=answer>\n"
-    "\n"
-    "{{Word}}{{#Reading}}【{{Reading}}】{{/Reading}}<br>\n"
-    "{{Meaning}}\n"
-    "{{#Audio}}<br>{{Audio}}{{/Audio}}\n"
-    "{{Picture}}\n";
+// audio, the pitch accent drawn under them, smaller, the glossary (which
+// format_card follows with Yomitan's empty {url} link), then the
+// sentence's audio with the picture next to it. Without a field that came
+// later, for a note type added before it until the field is added: Anki
+// won't take a template with a field it hasn't got.
+static std::string back(bool word_audio, bool pitch_accent){
+    std::string text = "{{FrontSide}}\n"
+                       "\n"
+                       "<hr id=answer>\n"
+                       "\n"
+                       "{{Word}}{{#Reading}}【{{Reading}}】{{/Reading}}";
+    if (word_audio) text += "{{Word audio}}";
+    text += "<br>\n";
+    if (pitch_accent)
+        text += "{{#Pitch accent}}<div style=\"font-size: 0.7em;\">{{Pitch accent}}</div>{{/Pitch accent}}\n";
+    return text + "{{Meaning}}\n"
+                  "{{#Audio}}<br>{{Audio}}{{/Audio}}\n"
+                  "{{Picture}}\n";
+}
 
 // Anki's own Basic style, in a Japanese font and as big as the user's
 // Yomitan cards. The glossary is smaller and left-aligned (format_card
@@ -86,7 +85,8 @@ static constexpr const char* CSS =
     "}\n";
 
 // What the app gave the note type before, so one still like that can be
-// told from one the user changed
+// told from one the user changed. back() for each of the fields it may
+// have is too.
 static constexpr const char* OLD_BACKS[] = {
     "{{FrontSide}}\n"
     "\n"
@@ -96,7 +96,6 @@ static constexpr const char* OLD_BACKS[] = {
     "{{Meaning}}\n"
     "{{#Audio}}<br>{{Audio}}{{/Audio}}\n"
     "{{#Picture}}<div>{{Picture}}</div>{{/Picture}}\n",
-    BACK_WITHOUT_WORD_AUDIO,
 };
 static constexpr const char* OLD_CSS[] = {
     ".card {\n"
@@ -127,39 +126,62 @@ static bool is_one_of(std::string_view text, std::span<const char* const> olds){
     return std::ranges::any_of(olds, [&](const char* old){ return trimmed(text) == trimmed(old); });
 }
 
-// Gives the card the back the app made for one with these fields, if its
-// back is still one the app made
-static void update_back(bool has_word_audio){
-    const char* back = has_word_audio ? BACK : BACK_WITHOUT_WORD_AUDIO;
+// Gives the card the back the app makes for a note type with these
+// fields, if its back is still one the app made
+static void update_back(const std::vector<std::string>& fields){
+    const auto has = [&](CardPart part){ return std::ranges::find(fields, kodama_field(part)) != fields.end(); };
+    const std::string wanted = back(has(CardPart::WordAudio), has(CardPart::PitchAccent));
+    std::vector<std::string> made(std::begin(OLD_BACKS), std::end(OLD_BACKS));
+    for (bool word_audio : {false, true})
+        for (bool pitch_accent : {false, true}) made.push_back(back(word_audio, pitch_accent));
+    std::vector<const char*> made_texts;
+    for (const std::string& text : made) made_texts.push_back(text.c_str());
+    const char* wanted_text = wanted.c_str();
+
     for (const AnkiCardTemplate& card : anki_model_templates(KODAMA_NOTE_TYPE)){
         // The front hasn't changed between versions, so it's kept
-        if (card.name == CARD_NAME && !is_one_of(card.back, std::span(&back, 1)) && is_one_of(card.back, OLD_BACKS))
-            anki_update_model_templates(KODAMA_NOTE_TYPE, {{.name = CARD_NAME, .front = card.front, .back = back}});
+        if (card.name == CARD_NAME && !is_one_of(card.back, std::span(&wanted_text, 1)) && is_one_of(card.back, made_texts))
+            anki_update_model_templates(KODAMA_NOTE_TYPE, {{.name = CARD_NAME, .front = card.front, .back = wanted}});
     }
 }
 
 void ensure_kodama_note_type(){
     const std::vector<std::string> names = anki_model_names();
     if (std::ranges::find(names, KODAMA_NOTE_TYPE) == names.end()){
-        anki_create_model(KODAMA_NOTE_TYPE, kodama_fields(), CSS, {{.name = CARD_NAME, .front = FRONT, .back = BACK}});
+        anki_create_model(KODAMA_NOTE_TYPE, kodama_fields(), CSS,
+                          {{.name = CARD_NAME, .front = FRONT, .back = back(true, true)}});
         return;
     }
 
     // One from an older version of the app is brought up to date, each
     // half only if it's still as the app made it
     if (is_one_of(anki_model_css(KODAMA_NOTE_TYPE), OLD_CSS)) anki_update_model_css(KODAMA_NOTE_TYPE, CSS);
-    update_back(kodama_note_type_has_word_audio());
+    update_back(anki_model_field_names(KODAMA_NOTE_TYPE));
 }
 
-bool kodama_note_type_has_word_audio(){
+std::vector<CardPart> missing_kodama_fields(std::span<const CardPart> parts){
     const std::vector<std::string> fields = anki_model_field_names(KODAMA_NOTE_TYPE);
-    return std::ranges::find(fields, KODAMA_WORD_AUDIO_FIELD) != fields.end();
+    std::vector<CardPart> missing;
+    for (CardPart part : parts)
+        if (std::ranges::find(fields, kodama_field(part)) == fields.end()) missing.push_back(part);
+    return missing;
 }
 
-void add_kodama_word_audio_field(){
-    // Where kodama_fields() has it, or last if the user took fields out
-    const std::vector<std::string> fields = anki_model_field_names(KODAMA_NOTE_TYPE);
-    const auto at = static_cast<int>(std::min(static_cast<size_t>(CardPart::WordAudio), fields.size()));
-    anki_add_model_field(KODAMA_NOTE_TYPE, KODAMA_WORD_AUDIO_FIELD, at);
-    update_back(true);
+void add_kodama_fields(std::span<const CardPart> parts){
+    std::vector<std::string> fields = anki_model_field_names(KODAMA_NOTE_TYPE);
+    const std::vector<std::string> order = kodama_fields();
+    for (CardPart part : parts){
+        const std::string name = kodama_field(part);
+        if (std::ranges::find(fields, name) != fields.end()) continue;
+        // Right after the last field before it in kodama_fields() that the
+        // note type has, or first if it has none of them
+        size_t at = 0;
+        for (size_t k = 0; k < static_cast<size_t>(part); ++k){
+            const auto found = std::ranges::find(fields, order[k]);
+            if (found != fields.end()) at = std::max(at, static_cast<size_t>(found - fields.begin()) + 1);
+        }
+        anki_add_model_field(KODAMA_NOTE_TYPE, name, static_cast<int>(at));
+        fields.insert(fields.begin() + static_cast<std::ptrdiff_t>(at), name);
+    }
+    update_back(fields);
 }

@@ -208,9 +208,10 @@ Everything is in **Settings**:
 - **Shortcuts**: the capture and stash shortcuts, from the keyboard and
   (on Windows) a game controller. On Linux, the commands to bind.
 - **Anki**: choose the deck and note type, and which field gets the word,
-  reading, meaning, sentence, audio and picture. The note type is
-  Kodama's own unless you pick another: the sentence on the front, the
-  word, meaning, audio and picture on the back, in large Japanese type. It's
+  reading, pitch accent, meaning, sentence, audio and picture. The note
+  type is Kodama's own unless you pick another: the sentence on the front,
+  the word, its pitch accent, meaning, audio and picture on the back, in
+  large Japanese type. It's
   added to Anki with your first card. With another note type, fields are
   guessed from their names. Needs Anki running with the
   [AnkiConnect](https://ankiweb.net/shared/info/2055492159) add-on.
@@ -481,6 +482,21 @@ the reading plays it, and a box leaves it off the card. A word written in
 kana is also looked for under its kanji, e.g. ちょうだい under 頂戴.
 There's no audio for single kanji readings: only for words.
 
+### Pitch accent
+
+Every word Kodama knows the pitch of is shown with it: its reading with a
+line over the morae said high and under the ones said low, and the
+number of the mora the pitch drops after, e.g. `なやむ [2]` for 悩む
+(`[0]` is flat). An *odaka* word, whose pitch drops right after its last
+mora, ends in a short step down, so 橋 `[2]` and 端 `[0]` don't look the
+same.
+
+Cards get the same drawing, in a field of their own. The card window's
+**Pitch** box has the number, to change or empty before adding the card.
+A Kodama note type made before Kodama had pitch accents has no field for
+it: the first card with one asks whether to add the field, which makes
+Anki's next sync a one-way one.
+
 ### A DeepL key
 
 The dictionary covers single words. To translate a whole line, Kodama
@@ -510,8 +526,8 @@ made by hand. So:
 - **Anki has to be open** when you press **Add card**. If it isn't,
   Kodama says so, and you can open it and press again.
 - The first card makes the **Kodama** note type in Anki: the sentence on
-  the front, and the word, reading, meaning, the line's audio and the
-  screenshot on the back.
+  the front, and the word, reading, pitch accent, meaning, the line's
+  audio and the screenshot on the back.
 - Cards are tagged `kodama`, so you can find them all with `tag:kodama`
   in Anki's browser.
 - Sync Anki as usual to get them on your phone.
@@ -854,7 +870,6 @@ The app listens to everything your computer plays, so:
   installer, not in Settings.
 - Pictures in dictionary entries (a few hundred words have one) aren't
   shown or put on cards.
-- Lookups show a word's pitch accent, but cards don't get it yet.
 - Word audio comes only from where you point it (Settings > Anki). The
   card window can play MP3, WAV and FLAC; other kinds still go on the card.
 
@@ -896,6 +911,17 @@ demand.
 Without the dictionary file, or for a search it has nothing for (in
 English, say), words are looked up on [jisho.org](https://jisho.org)
 instead.
+
+Where a word's pitch falls is from
+[Kanjium](https://github.com/mifunetoshiro/kanjium)'s list of pitch
+accents, used under the
+[Creative Commons Attribution-ShareAlike 4.0 licence](https://creativecommons.org/licenses/by-sa/4.0/).
+As Kanjium asks: the pitch accent notation, verb particle data,
+phonetics, homonyms and other additions or modifications to EDICT,
+KANJIDIC or KRADFILE were provided by Uros O. through his free database.
+Kodama packs the list into one file, `pitch_accents.kpitch`, under the
+same licence ([src/core/pitch_accent.h](src/core/pitch_accent.h)
+describes it).
 
 Only if you turn it on in Settings > Anki, a card's word audio is
 fetched from [JapanesePod101](https://www.japanesepod101.com), the way

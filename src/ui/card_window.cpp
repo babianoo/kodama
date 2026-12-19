@@ -7,6 +7,7 @@
 #include <functional>
 #include <initializer_list>
 #include <memory>
+#include <optional>
 #include <thread>
 #include <utility>
 
@@ -43,6 +44,8 @@ static constexpr int ROW_GAP = 8;
 // The word is bigger and bold, and its row a bit taller
 static constexpr int WORD_H = 36, WORD_W = 200, WORD_SIZE = 20;
 static constexpr int READING_SIZE = 16;
+// The pitch accent's box, under the word: room for a few downsteps
+static constexpr int PITCH_W = 140;
 static constexpr int PLAY_W = 36;
 // Right of the reading: the word's audio, or "Looking..." in its place
 static constexpr int WORD_AUDIO_W = 80;
@@ -208,6 +211,18 @@ CardWindow::CardWindow(SettingsStore& settings) : settings(settings){
     for (Fl_Widget* w : std::initializer_list<Fl_Widget*>{word_audio_info, word_play_btn, word_audio_check}) w->hide();
     y += WORD_H + ROW_GAP;
 
+    // Where the reading's pitch falls, and what that's written as
+    label(y, PILL_H, "Pitch");
+    pitch_input = new ClipboardInput(field_x, y, PITCH_W, PILL_H);
+    pitch_input->tooltip("Where the reading's pitch falls, drawn on the card: 0 for flat, or the mora it drops "
+                         "after, e.g. 2 for なやむ. Several with commas, e.g. 0,2. Empty for none.");
+    auto* pitch_hint = new Fl_Box(field_x + PITCH_W + ROW_GAP, y, field_w - PITCH_W - ROW_GAP, PILL_H,
+                                  "0 flat, n drops after the nth mora");
+    pitch_hint->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_CLIP);
+    pitch_hint->labelsize(13);
+    pitch_hint->labelcolor(DIM);
+    y += PILL_H + ROW_GAP;
+
     meaning_input = add_field("Meaning", 4);
     sentence_input = add_field("Sentence", 2);
     highlight_input = add_field("Highlight", 1);
@@ -311,6 +326,7 @@ void CardWindow::open(CardDraft new_draft, std::function<void(const AddedCard&)>
     on_added = std::move(new_on_added);
     word_input->value(draft.word.c_str());
     reading_input->value(draft.reading.c_str());
+    pitch_input->value(format_pitch_accents(draft.pitch_accents).c_str());
     meaning_input->value(draft.meaning.c_str());
     meaning_input->tooltip(draft.glossary_html.empty() ? nullptr
         : "Left as it is, the card gets the dictionary's whole entry, with its example sentences.\n"
@@ -562,7 +578,7 @@ void CardWindow::on_add(Fl_Widget*, void* data){
 
 void CardWindow::add(){
     const AnkiSettings& anki = settings.get().anki;
-    CardContent card{.word = word_input->value(), .reading = reading_input->value(),
+    CardContent card{.word = word_input->value(), .reading = reading_input->value(), .pitch_accents = {},
                      .meaning = meaning_input->value(), .glossary_html = {}, .sentence = sentence_input->value(),
                      .highlight = highlight_input->value(), .audio_file = {}, .picture_file = {},
                      .word_audio_file = {}};
@@ -570,6 +586,19 @@ void CardWindow::add(){
     // entry. Edited, it gets what's typed: the entry can't be edited as
     // text.
     if (card.meaning == draft.meaning) card.glossary_html = draft.glossary_html;
+    // Where the pitch falls, as typed: spaces after the commas are fine
+    std::string pitch = pitch_input->value();
+    std::erase(pitch, ' ');
+    if (!pitch.empty()){
+        const std::optional<std::vector<PitchAccent>> accents = parse_pitch_accents(pitch);
+        if (!accents){
+            fl_alert("Kodama can't draw the pitch accent \"%s\".\n\n"
+                     "Write 0 for a flat word, or the mora the pitch drops after, e.g. 2 for なやむ. Several are "
+                     "separated with commas, e.g. 0,2. Leave it empty for none.", pitch_input->value());
+            return;
+        }
+        card.pitch_accents = merge_pitch_accents(*accents);
+    }
 
     // Named by the time, so they don't replace another card's in Anki's
     // media folder
@@ -587,24 +616,41 @@ void CardWindow::add(){
         // below waits
         const std::shared_ptr<const WordAudioResult> held = word_audio;
         const WordAudio* word_audio_file = anki.word_audio_field.empty() ? nullptr : word_audio_for_card();
-        // The app's own note type, added before there was word audio, has
-        // no field for it until the user says, since adding one means a
-        // one-way sync
-        if (word_audio_file && anki.note_type == KODAMA_NOTE_TYPE && anki.word_audio_field == KODAMA_WORD_AUDIO_FIELD
-            && !kodama_note_type_has_word_audio()){
+        // The app's own note type, added before there was word audio or
+        // pitch accent, has no field for them until the user says, since
+        // adding one means a one-way sync
+        std::vector<CardPart> wanted;
+        if (word_audio_file && anki.word_audio_field == KODAMA_WORD_AUDIO_FIELD) wanted.push_back(CardPart::WordAudio);
+        if (!card.pitch_accents.empty() && anki.pitch_accent_field == KODAMA_PITCH_ACCENT_FIELD)
+            wanted.push_back(CardPart::PitchAccent);
+        const std::vector<CardPart> missing = anki.note_type == KODAMA_NOTE_TYPE && !wanted.empty()
+            ? missing_kodama_fields(wanted) : std::vector<CardPart>{};
+        if (!missing.empty()){
+            const bool both = missing.size() > 1;
+            const char* what = both ? "the word's audio and its pitch accent"
+                             : missing.front() == CardPart::WordAudio ? "the word's audio" : "the word's pitch accent";
+            const char* had = both ? "word audio and pitch accents"
+                            : missing.front() == CardPart::WordAudio ? "word audio" : "pitch accents";
+            const std::string question = std::format(
+                "The Kodama note type in Anki has no field for {} yet: it was added before Kodama had {}.\n\n"
+                "Adding {} changes the note type, so Anki's next sync will be a one-way sync, which replaces "
+                "either this collection or the one on AnkiWeb. If another device has reviews this computer "
+                "hasn't, sync that one first.\n\n"
+                "Add {} now? If not, this card goes without {}. Settings > Anki can leave {} off the cards.",
+                what, had, both ? "the fields" : "the field", both ? "them" : "it", what, both ? "them" : "it");
             win.cursor(FL_CURSOR_DEFAULT);
-            const int choice = fl_choice("%s", "Not now", "Add the Field", nullptr,
-                "The Kodama note type in Anki has no field for the word's audio yet: it was added before Kodama "
-                "had word audio.\n\n"
-                "Adding the field changes the note type, so Anki's next sync will be a one-way sync, which "
-                "replaces either this collection or the one on AnkiWeb. If another device has reviews this "
-                "computer hasn't, sync that one first.\n\n"
-                "Add the field now? If not, this card goes without the word's audio. Settings > Anki can turn "
-                "word audio off.");
+            const int choice = fl_choice("%s", "Not now", both ? "Add the Fields" : "Add the Field", nullptr,
+                                         question.c_str());
             win.cursor(FL_CURSOR_WAIT);
             Fl::flush();
-            if (choice == 1) add_kodama_word_audio_field();
-            else word_audio_file = nullptr;
+            if (choice == 1){
+                add_kodama_fields(missing);
+            } else {
+                for (CardPart part : missing){
+                    if (part == CardPart::WordAudio) word_audio_file = nullptr;
+                    if (part == CardPart::PitchAccent) card.pitch_accents.clear();
+                }
+            }
         }
 
         // Stored first, so the note can show them. If the note is then

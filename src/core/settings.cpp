@@ -44,16 +44,18 @@ static void convert(json& j){
         }
     }
 
-    // Saved before cards had word audio. The default field is the Kodama
-    // note type's, which another note type is unlikely to have, so with
-    // another one the word's audio goes nowhere until a field is chosen.
+    // Saved before cards had word audio, or the pitch accent. The default
+    // field is the Kodama note type's, which another note type is unlikely
+    // to have, so with another one the part goes nowhere until a field is
+    // chosen.
     const auto anki = j.find("anki");
-    if (anki != j.end() && anki->is_object() && !anki->contains("word_audio_field")){
+    if (anki != j.end() && anki->is_object()){
         const auto note_type = anki->find("note_type");
         const bool kodama = note_type == anki->end() || !note_type->is_string()
                          || note_type->get<std::string>() == AnkiSettings{}.note_type
                          || note_type->get<std::string>().empty();
-        if (!kodama) (*anki)["word_audio_field"] = "";
+        for (const char* field : {"word_audio_field", "pitch_accent_field"})
+            if (!kodama && !anki->contains(field)) (*anki)[field] = "";
     }
 }
 
@@ -74,8 +76,8 @@ static void from_json(const json& j, Api& api){
 // _WITH_DEFAULT: a key the file doesn't have keeps the field's default
 // instead of throwing.
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(AnkiSettings, deck, note_type, word_field, reading_field,
-                                                word_audio_field, meaning_field, sentence_field, audio_field,
-                                                picture_field, picture_quality, crop_x, crop_y, crop_w, crop_h,
+                                                pitch_accent_field, word_audio_field, meaning_field, sentence_field,
+                                                audio_field, picture_field, picture_quality, crop_x, crop_y, crop_w, crop_h,
                                                 screen_card_audio, even_loudness, word_audio_url, word_audio_jpod101)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ApiSettings, auto_translate, deepl_key, last_api)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(BufferSettings, enabled, seconds, selection_seconds, shortcut,
@@ -161,6 +163,7 @@ void sanitize(Settings& settings){
         anki.note_type = defaults.note_type;
         anki.word_field = defaults.word_field;
         anki.reading_field = defaults.reading_field;
+        anki.pitch_accent_field = defaults.pitch_accent_field;
         anki.word_audio_field = defaults.word_audio_field;
         anki.meaning_field = defaults.meaning_field;
         anki.sentence_field = defaults.sentence_field;
