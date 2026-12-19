@@ -68,7 +68,9 @@ UpdateNotice::UpdateNotice(int center_x, int y) : Fl_Group(center_x, y, 0, H), c
     link = new TextButton(center_x, y, 0, H, true);
     link->label("See what's new");
     link->labelsize(TEXT_SIZE);
-    link->labelcolor(DENIM);
+    // Denim, and in the dark theme a lighter blue: denim on the pill's
+    // dark tint is hard to read
+    link->labelcolor(ICON);
     link->callback(on_link, this);
 
     close = new TextButton(center_x, y, CLOSE_W, H, false);
