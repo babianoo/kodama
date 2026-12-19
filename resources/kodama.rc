@@ -1,10 +1,39 @@
 // Windows only. Builds the app icon into kodama.exe, so Explorer, the
-// Start menu and a pinned taskbar button show it. src/main.cpp also loads
-// it by this name for the windows' title bars and taskbar buttons.
-// Made by logo/make_logo.ps1.
+// Start menu and a pinned taskbar button show it, and the fonts and the
+// version below. src/main.cpp also loads the icon by this name for the
+// windows' title bars and taskbar buttons. Made by logo/make_logo.ps1.
 APP_ICON ICON "app_icon.ico"
 
 // The app's fonts (fonts/OFL.txt), so the .exe is still one file.
 // src/ui/theme.cpp loads them by these names.
 FONT_REGULAR RCDATA "fonts/IBMPlexSansJP-Regular.ttf"
 FONT_BOLD RCDATA "fonts/IBMPlexSansJP-Bold.ttf"
+
+// The version, which Explorer shows in the .exe's Properties > Details:
+// KODAMA_VERSION and its numbers, made at build time from git describe
+// (cmake/version.cmake)
+#include "kodama_version.h"
+
+1 VERSIONINFO
+FILEVERSION KODAMA_VERSION_NUMBERS
+PRODUCTVERSION KODAMA_VERSION_NUMBERS
+FILEOS 0x40004
+FILETYPE 0x1
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        // US English, Unicode
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "Kodama"
+            VALUE "FileVersion", KODAMA_VERSION
+            VALUE "ProductName", "Kodama"
+            VALUE "ProductVersion", KODAMA_VERSION
+            VALUE "OriginalFilename", "kodama.exe"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

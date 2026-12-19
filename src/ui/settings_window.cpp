@@ -25,6 +25,8 @@
 #include "core/settings.h"
 #include "core/transcriber.h"
 #include "core/whisper_models.h"
+// Made at build time from git describe (cmake/version.cmake)
+#include "kodama_version.h"
 #include "ui/capturer.h"
 #include "ui/category_button.h"
 #include "ui/clipboard_input.h"
@@ -1300,14 +1302,25 @@ static const TextStyle CREDIT{FL_HELVETICA, 13};
 static const TextStyle CREDIT_HEADING{FL_HELVETICA_BOLD, 13};
 static const TextStyle CREDIT_SMALL{FL_HELVETICA, 12, DIM};
 
-// The dictionary's name, then a line with its age (or an update's
-// progress) and the button that looks for a newer one. Under them, filling
+// Kodama's version, then the dictionary's name, then a line with its age
+// (or an update's progress) and the button that looks for a newer one. The
+// frequency list's the same. Under them, filling
 // the rest of the page, where it's from and under which licences, in a
 // scroll since it's longer than the page.
 void SettingsWindow::add_sources(int x, int w){
     const int left = x + MARGIN, right = x + w - MARGIN;
     // Lines up with the first category in the sidebar, like the General page
     int y = TOP + (CATEGORY_H - 20) / 2;
+
+    // Which Kodama this is, laid out like the dictionary under it
+    Fl_Box* version_label = new Fl_Box(left, y, LABEL_W, 20, "Kodama");
+    version_label->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    Fl_Box* version = new Fl_Box(left + LABEL_W, y, right - left - LABEL_W, 20, KODAMA_VERSION);
+    version->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_CLIP);
+    set_tip({version_label, version},
+            "This version of Kodama. After a release's number, e.g. 0.4.2-5-g75bc9bd, it was built 5 changes "
+            "later, at change 75bc9bd. \"dirty\" at the end: built with changes not yet saved as one.");
+    y += 20 + GROUP_GAP;
 
     Fl_Box* label = new Fl_Box(left, y, LABEL_W, 20, "Dictionary");
     label->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);

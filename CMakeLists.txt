@@ -292,8 +292,9 @@ add_executable(kodama
 # it with --capture) doesn't open a console window. main() stays the entry
 # point with MinGW.
 set_target_properties(kodama PROPERTIES WIN32_EXECUTABLE ON)
-# The version a crash report names (src/core/crash_report.cpp), from git
-# describe on every build
+# The version Settings > Sources and a crash report name
+# (src/core/crash_report.cpp), and on Windows the .exe's properties
+# (resources/kodama.rc), from git describe on every build
 set(VERSION_HEADER ${CMAKE_BINARY_DIR}/generated/kodama_version.h)
 add_custom_target(kodama_version
     COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DOUT=${VERSION_HEADER} -P ${CMAKE_SOURCE_DIR}/cmake/version.cmake
@@ -316,9 +317,9 @@ if(WIN32)
     target_link_libraries(kodama PRIVATE dwmapi)
     # The minidump a crash report writes next to it
     target_link_libraries(kodama PRIVATE dbghelp)
-    # Built again when a font changes
+    # Built again when a font or the version changes
     set_source_files_properties(resources/kodama.rc PROPERTIES
-        OBJECT_DEPENDS "${FONT_FILES};${CMAKE_SOURCE_DIR}/resources/app_icon.ico")
+        OBJECT_DEPENDS "${FONT_FILES};${CMAKE_SOURCE_DIR}/resources/app_icon.ico;${VERSION_HEADER}")
 else()
     pkg_check_modules(FONTCONFIG QUIET IMPORTED_TARGET fontconfig)
     if(FONTCONFIG_FOUND)

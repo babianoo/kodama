@@ -537,6 +537,12 @@ made by hand. So:
 
 ## Troubleshooting
 
+When reporting a problem, say which Kodama you have: its version is at
+the top of Settings > Sources, e.g. `0.4.2`, and on Windows in
+`kodama.exe`'s Properties > Details too. A version like
+`0.4.2-5-g75bc9bd` is a build made 5 changes after 0.4.2; one ending in
+`-dirty` was built with changes not yet committed.
+
 **Kodama closes when you open Settings, or when it starts transcribing:**
 
 - Update your graphics drivers (see [Installing](#installing)). That's
