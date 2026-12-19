@@ -21,6 +21,7 @@
 //    "main_window": {"saved": true, "x": 510, "y": 244},
 //    "screen_text": {"areas": {"fate.exe": {"x": 0.1, ...}}},
 //    "speech": {"whisper_model": "small", "use_gpu": true},
+//    "updates": {"check": true},
 //    "windows": {"settings": {"saved": true, "x": 640, "y": 300}, ...}, "version": 2}
 //
 // The field names are the JSON keys, so renaming one changes the file
@@ -203,6 +204,14 @@ struct DictionarySettings {
     std::int64_t update_declined = 0;
 };
 
+// Telling the user a newer Kodama is out. On the Sources page, under the
+// version.
+struct UpdateSettings {
+    // Whether the app asks GitHub at start whether a newer release is out,
+    // and says so in the main window. Nothing is sent but the request.
+    bool check = true;
+};
+
 // Where a window was last closed, so it opens there again. Not a category
 // of the settings window: it has nothing to choose.
 struct WindowPlace {
@@ -238,6 +247,7 @@ struct Settings {
     WindowPlace main_window;
     ScreenTextSettings screen_text;
     SpeechSettings speech;
+    UpdateSettings updates;
     WindowPlaces windows;
 };
 

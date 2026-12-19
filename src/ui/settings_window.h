@@ -178,7 +178,10 @@ private:
     Fl_Box* anki_status = nullptr;
     // The lists have been asked from Anki since the window was opened
     bool anki_listed = false;
-    // On the Sources page: the dictionary's name, then its age or how an
+    // On the Sources page, under the version: whether the app asks GitHub
+    // at start whether a newer one is out
+    Fl_Check_Button* update_check = nullptr;
+    // Also there: the dictionary's name, then its age or how an
     // update is going, with the progress in the age's place
     Fl_Box* dictionary_name = nullptr;
     Fl_Box* dictionary_status = nullptr;
@@ -214,6 +217,7 @@ private:
     static void on_auto_translate(Fl_Widget* w, void* data);
     static void on_dark_mode(Fl_Widget* w, void* data);
     static void on_keep_stashed(Fl_Widget* w, void* data);
+    static void on_update_check(Fl_Widget* w, void* data);
     static void on_model_chosen(Fl_Widget* w, void* data);
     static void on_model_action(Fl_Widget* w, void* data);
     static void on_mic_chosen(Fl_Widget* w, void* data);

@@ -340,7 +340,8 @@ Page tips(){
     p.para("The last seconds of audio and the screenshots are only kept in memory, unless you stash a line or make "
            "a card. Turning speech into text and reading the screen run on your computer. What leaves it: words "
            "looked up on jisho.org, text sent to DeepL, word audio once you turn it on, and the cards you add to "
-           "your own Anki.");
+           "your own Anki. And at each start, Kodama asks GitHub whether a newer version is out, sending nothing "
+           "but the request; Settings > Sources turns that off.");
     return p;
 }
 

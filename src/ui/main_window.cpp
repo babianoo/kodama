@@ -42,7 +42,10 @@
 #include "ui/stash_window.h"
 #include "ui/theme.h"
 #include "ui/smooth_scroll.h"
+#include "ui/update_notice.h"
 #include "ui/wrapped_text.h"
+
+#include "kodama_version.h"
 
 // Makes and shows a window. If that fails, says why in a dialog and the app
 // goes on, rather than closing with nothing said: an exception out of an
@@ -89,6 +92,8 @@ static constexpr const char* GREETINGS[] = {
 static constexpr int HINTS_H = 22, HINTS_GAP = 14;
 // The line along the bottom
 static constexpr int STATUS_H = 20;
+// Between the update notice and the status line under it
+static constexpr int NOTICE_GAP = 6;
 
 // An icon button with a count on its corner in cognac, like a mail app's
 // unread badge. Nothing is drawn while the count is 0.
@@ -217,6 +222,11 @@ MainWindow::MainWindow(SettingsStore& settings, HistoryStore& history, ModelDown
     // Along the bottom, always
     status_line = new StatusLine(MARGIN + 4, win.h() - MARGIN - STATUS_H, win.w() - 2 * MARGIN - 8, STATUS_H);
 
+    // Over it in the middle, once a newer Kodama is found: show() asks.
+    // The results make room for it.
+    update_notice = new UpdateNotice(win.w() / 2, status_line->y() - NOTICE_GAP - UpdateNotice::H);
+    update_notice->on_visibility_change([this]{ place_results(); });
+
     // Fills the space under the bar, same width, down to the status line
     const int results_y = bar_y + search_bar->h() + MARGIN;
     results = new SmoothScroll(bar_x, results_y, bar_w, results_bottom() - results_y);
@@ -262,6 +272,8 @@ MainWindow::MainWindow(SettingsStore& settings, HistoryStore& history, ModelDown
     settings_listener = settings.add_listener([this]{
         refresh_hints();
         refresh_status();
+        // Turned off: one already shown goes too
+        if (!this->settings.get().updates.check) update_notice->dismiss();
     });
     dictionary_listener = dictionary.add_listener([this]{ refresh_status(); });
     refresh_hints();
@@ -486,6 +498,11 @@ void MainWindow::show(int argc, char** argv){
     if (saved.saved) win.place(saved.x, saved.y);
     win.show(argc, argv);
     clipboard_init();    // Needs the display, which show() opens
+
+    // Whether a newer Kodama is out, in the background: the window is
+    // usable meanwhile, and nothing shows if it can't be found out
+    if (settings.get().updates.check)
+        update_notice->check(KODAMA_VERSION, [this]{ return settings.get().updates.check; });
 }
 
 void MainWindow::on_search(Fl_Widget*, void* data){
@@ -639,7 +656,7 @@ void MainWindow::move_bar_to_top(){
 }
 
 int MainWindow::results_bottom() const {
-    return status_line->y() - MARGIN;
+    return (update_notice->visible() ? update_notice->y() : status_line->y()) - MARGIN;
 }
 
 void MainWindow::place_results(){

@@ -212,6 +212,7 @@ add_executable(kodama
     src/core/frame_recorder.cpp
     src/core/frequency_list.cpp
     src/core/jisho.cpp
+    src/core/kodama_release.cpp
     src/core/local_time.cpp
     src/core/lookup_text.cpp
     src/core/loudness.cpp
@@ -284,6 +285,7 @@ add_executable(kodama
     src/ui/stash_window.cpp
     src/ui/subtitle_track.cpp
     src/ui/theme.cpp
+    src/ui/update_notice.cpp
     src/ui/waveform.cpp
     src/ui/window_place.cpp
     src/ui/wrapped_text.cpp
@@ -696,3 +698,11 @@ target_compile_options(dictionary_test PRIVATE -Wall -Wextra)
 target_include_directories(dictionary_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(dictionary_test PRIVATE ZLIB::ZLIB CURL::libcurl nlohmann_json::nlohmann_json)
 add_test(NAME dictionary COMMAND dictionary_test)
+
+# Reading GitHub's latest release and comparing versions. http.cpp only for
+# the fetch the test doesn't make.
+add_executable(kodama_release_test tests/kodama_release_test.cpp src/core/kodama_release.cpp src/core/http.cpp)
+target_compile_options(kodama_release_test PRIVATE -Wall -Wextra)
+target_include_directories(kodama_release_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(kodama_release_test PRIVATE CURL::libcurl nlohmann_json::nlohmann_json)
+add_test(NAME kodama_release COMMAND kodama_release_test)

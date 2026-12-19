@@ -31,6 +31,7 @@ class SmoothScroll;
 class StashStore;
 class StashWindow;
 class StatusLine;
+class UpdateNotice;
 class WrappedText;
 class Fl_Box;
 class Fl_Button;
@@ -87,6 +88,8 @@ private:
     KeyHints* key_hints = nullptr;
     // Along the bottom: whether it's listening, and the dictionary's age
     StatusLine* status_line = nullptr;
+    // Above it, once GitHub says a newer Kodama is out, until it's closed
+    UpdateNotice* update_notice = nullptr;
     // Placeholder until the results UI is designed: one block of text in
     // a scroll. results_text is results' only child.
     SmoothScroll* results = nullptr;
@@ -188,7 +191,8 @@ private:
     // Shows whether it's listening, and the dictionary's age
     void refresh_status();
     void move_bar_to_top();
-    // Where the results end: above the status line
+    // Where the results end: above the status line, and above the update
+    // notice while it's shown
     int results_bottom() const;
     // Fills the space under the search bar, which grows with long text
     void place_results();

@@ -1302,7 +1302,8 @@ static const TextStyle CREDIT{FL_HELVETICA, 13};
 static const TextStyle CREDIT_HEADING{FL_HELVETICA_BOLD, 13};
 static const TextStyle CREDIT_SMALL{FL_HELVETICA, 12, DIM};
 
-// Kodama's version, then the dictionary's name, then a line with its age
+// Kodama's version and whether to hear of a newer one, then the
+// dictionary's name, then a line with its age
 // (or an update's progress) and the button that looks for a newer one. The
 // frequency list's the same. Under them, filling
 // the rest of the page, where it's from and under which licences, in a
@@ -1320,6 +1321,17 @@ void SettingsWindow::add_sources(int x, int w){
     set_tip({version_label, version},
             "This version of Kodama. After a release's number, e.g. 0.4.2-5-g75bc9bd, it was built 5 changes "
             "later, at change 75bc9bd. \"dirty\" at the end: built with changes not yet saved as one.");
+    y += 20 + 6;
+
+    // Under it, whether to hear of the next one
+    update_check = new Fl_Check_Button(left + LABEL_W, y, right - left - LABEL_W, 20,
+                                       "Tell me when a new version is out");
+    update_check->value(settings.get().updates.check);
+    update_check->clear_visible_focus();
+    update_check->callback(on_update_check, this);
+    set_tip({update_check}, "At each start, asks GitHub whether a newer Kodama has been released, and says so in the "
+                            "main window. Nothing is sent but the request: no ID, nothing about you or your use.\n"
+                            "It's the one thing Kodama asks the internet at every start, whatever you do.");
     y += 20 + GROUP_GAP;
 
     Fl_Box* label = new Fl_Box(left, y, LABEL_W, 20, "Dictionary");
@@ -1377,6 +1389,13 @@ void SettingsWindow::add_sources(int x, int w){
     credits = new WrappedText(left, y, credits_scroll->content_w());
     credits->color(FL_BACKGROUND_COLOR);
     credits_scroll->end();
+}
+
+void SettingsWindow::on_update_check(Fl_Widget*, void* data){
+    SettingsWindow* self = static_cast<SettingsWindow*>(data);
+    const bool on = self->update_check->value();
+    // The main window's listener takes a notice already shown away
+    self->settings.update([on](Settings& s){ s.updates.check = on; });
 }
 
 void SettingsWindow::on_dictionary_action(Fl_Widget*, void* data){

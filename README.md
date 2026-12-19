@@ -83,7 +83,8 @@ Windows 10 or 11, 64-bit.
 5. Leave **Start Kodama now** ticked and press **Finish**. Then go on with
    [Setting it up](#setting-it-up).
 
-It goes into `%LOCALAPPDATA%\Programs\Kodama`. To update, run a newer
+It goes into `%LOCALAPPDATA%\Programs\Kodama`. Kodama says in its main
+window when a new version is out, with a link to it. To update, run a newer
 installer: it installs over the old version, quitting Kodama first if
 it's running, and keeps your settings. To change whether it starts at
 sign-in, run the installer again and tick or untick it.
@@ -221,8 +222,9 @@ Everything is in **Settings**:
   a Yomitan local audio server's), and from JapanesePod101 if you tick it.
   Both are off until you set them. The card window then has a button to
   hear it beside the reading, and a box to leave it off.
-- **Sources**: the dictionary's age, with a button to get the latest one,
-  the frequency list, and the credits.
+- **Sources**: Kodama's version and whether to be told when a new one is
+  out, the dictionary's age, with a button to get the latest one, the
+  frequency list, and the credits.
 
 Hover over a setting for more on what it does.
 
@@ -842,6 +844,12 @@ The app listens to everything your computer plays, so:
   window opens. Both are off until you turn them on.
 - When the dictionary is over 30 days old, the app asks jitendex.org
   whether there's a newer one, which sends nothing but the request.
+- At each start, the app asks GitHub whether a newer Kodama has been
+  released, and if so says so in the main window, with a link to the
+  release. It's the only request Kodama makes every time it starts,
+  and it sends nothing but the request: no ID, nothing about you or how
+  you use it. Nothing is downloaded or installed. Untick **Tell me when a
+  new version is out** in Settings > Sources to turn it off.
 - The one exception: with a DeepL key, each transcript and each text read
   on the screen is sent to DeepL to translate, without asking. Settings >
   General turns that off.

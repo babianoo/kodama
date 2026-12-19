@@ -19,8 +19,8 @@ public:
     long status;
 };
 
-// Thrown by http_download when it's stopped, so a cancel isn't reported
-// as a failure
+// Thrown by http_download and http_get when they're stopped, so a cancel
+// isn't reported as a failure
 class DownloadCancelled : public std::runtime_error {
 public:
     DownloadCancelled() : std::runtime_error("Download cancelled") {}
@@ -38,7 +38,9 @@ void http_global_init();
 // header lines, e.g. "Content-Type: application/json".
 // Redirects are only followed to HTTPS, and http_post doesn't follow them.
 // Throw HttpError on a non-2xx status, std::runtime_error on network failure.
-std::string http_get(const std::string& url);
+// Requesting stop on stop makes http_get throw DownloadCancelled within a
+// tenth of a second, also while it's still connecting.
+std::string http_get(const std::string& url, std::stop_token stop = {});
 std::string http_post(const std::string& url, const std::string& body,
                       const std::vector<std::string>& headers = {});
 

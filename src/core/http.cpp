@@ -97,8 +97,48 @@ static void check_response(CURL* curl, CURLcode res, const std::string& url){
         throw HttpError(status, std::format("{} answered with an error (HTTP {}).", host, status));
 }
 
-// Sends the request set up on curl and returns the body.
-static std::string perform(CURL* curl, const std::string& url, bool follow_redirects){
+// curl_multi_cleanup, the multi interface's own cleanup function
+using CurlMulti = std::unique_ptr<CURLM, decltype(&curl_multi_cleanup)>;
+
+// How often a request that can be stopped looks whether it's been
+static constexpr int STOP_POLL_MS = 100;
+
+// Like curl_easy_perform, but gives up with CURLE_ABORTED_BY_CALLBACK
+// within STOP_POLL_MS of a stop being requested, in every phase of the
+// request. A progress callback can't do that: curl doesn't call it while
+// it's still looking up the server or connecting, which can take until
+// the timeout.
+static CURLcode perform_stoppable(CURL* curl, const std::stop_token& stop){
+    CurlMulti multi(curl_multi_init(), curl_multi_cleanup);
+    if (!multi) throw std::runtime_error("curl_multi_init failed");
+    if (curl_multi_add_handle(multi.get(), curl) != CURLM_OK) throw std::runtime_error("curl_multi_add_handle failed");
+
+    CURLcode res = CURLE_ABORTED_BY_CALLBACK;
+    int running = 1;
+    while (!stop.stop_requested()){
+        if (curl_multi_perform(multi.get(), &running) != CURLM_OK){
+            res = CURLE_FAILED_INIT;
+            break;
+        }
+        if (!running){
+            // Done, one way or the other: its result says which
+            int left = 0;
+            while (CURLMsg* msg = curl_multi_info_read(multi.get(), &left))
+                if (msg->msg == CURLMSG_DONE && msg->easy_handle == curl) res = msg->data.result;
+            break;
+        }
+        // Until there's something to do, or STOP_POLL_MS goes by
+        curl_multi_poll(multi.get(), nullptr, 0, STOP_POLL_MS, nullptr);
+    }
+    // Before multi goes, so curl can be cleaned up on its own
+    curl_multi_remove_handle(multi.get(), curl);
+    return res;
+}
+
+// Sends the request set up on curl and returns the body. Throws
+// DownloadCancelled if a stop is requested on stop meanwhile.
+static std::string perform(CURL* curl, const std::string& url, bool follow_redirects,
+                           const std::stop_token& stop = {}){
     std::string body;
 
     set_common_options(curl, url, follow_redirects);
@@ -106,7 +146,8 @@ static std::string perform(CURL* curl, const std::string& url, bool follow_redir
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_callback);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &body);
 
-    CURLcode res = curl_easy_perform(curl);
+    CURLcode res = stop.stop_possible() ? perform_stoppable(curl, stop) : curl_easy_perform(curl);
+    if (res == CURLE_ABORTED_BY_CALLBACK && stop.stop_requested()) throw DownloadCancelled();
     check_response(curl, res, url);
     return body;
 }
@@ -152,9 +193,9 @@ static int on_transfer_info(void* d, curl_off_t total, curl_off_t received, curl
     return 0;
 }
 
-std::string http_get(const std::string& url){
+std::string http_get(const std::string& url, std::stop_token stop){
     CurlHandle curl = make_handle();
-    return perform(curl.get(), url, true);
+    return perform(curl.get(), url, true, stop);
 }
 
 std::string http_post(const std::string& url, const std::string& body,
