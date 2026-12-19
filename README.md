@@ -56,6 +56,17 @@ There's no macOS version, and none planned for now: recording what the
 computer plays, the global shortcuts and the screenshots are written
 for Windows and Linux only.
 
+> [!IMPORTANT]
+> Keep your graphics drivers up to date. Kodama uses your graphics card
+> (through Vulkan) to turn speech into text, and old drivers can make it
+> close as soon as it looks for the card, e.g. when you open Settings.
+> On Windows, get the latest driver from
+> [NVIDIA](https://www.nvidia.com/en-us/drivers/),
+> [AMD](https://www.amd.com/en/support/download/drivers.html) or
+> [Intel](https://www.intel.com/content/www/us/en/support/detect.html);
+> Windows Update's are often older. On Linux, update your system: Mesa
+> brings the drivers for AMD and Intel.
+
 ### Windows
 
 Windows 10 or 11, 64-bit.
@@ -508,6 +519,14 @@ made by hand. So:
   You can choose to "Add anyway".
 
 ## Troubleshooting
+
+**Kodama closes when you open Settings, or when it starts transcribing:**
+
+- Update your graphics drivers (see [Installing](#installing)). That's
+  the usual cause: Kodama talks to the graphics card at those moments.
+- If it still closes, the next time Kodama starts it offers to show a
+  report of what went wrong. Please attach it to an
+  [issue](https://github.com/babianoo/kodama/issues).
 
 **"Anki isn't answering"** when adding a card, or no decks to choose in
 Settings > Anki:
