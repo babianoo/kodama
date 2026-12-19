@@ -15,6 +15,7 @@
 #include "core/dictionary_files.h"
 #include "core/frequency_list.h"
 #include "core/jisho.h"
+#include "core/pitch_accent.h"
 #include "core/structured_content.h"
 
 using json = nlohmann::json;
@@ -333,6 +334,24 @@ void add_frequencies(const FrequencyList& list, std::vector<WordEntry>& entries)
     }
 }
 
+void add_pitch_accents(const PitchAccents& list, std::vector<WordEntry>& entries){
+    for (WordEntry& entry : entries){
+        if (entry.forms.empty()) continue;
+        const std::string& reading = entry.forms.front().reading;
+        // The first spelling the list has, of those read that way: it may
+        // know the word by another than the dictionary's first
+        for (const WordForm& form : entry.forms){
+            if (form.reading != reading) continue;
+            // A word written in kana is its own reading
+            const std::vector<PitchAccent> accents = list.find(form.word.empty() ? form.reading : form.word, reading);
+            if (accents.empty()) continue;
+            entry.pitch_accents = merge_pitch_accents(accents);
+            entry.pitch_source = list.info().title;
+            break;
+        }
+    }
+}
+
 WordLookup look_up_word(std::string_view text, bool from_start){
     WordLookup found;
     if (const std::shared_ptr<const Dictionary> dictionary = current_dictionary())
@@ -342,5 +361,6 @@ WordLookup look_up_word(std::string_view text, bool from_start){
         if (!found.entries.empty()) found.matched = text;
     }
     if (const std::shared_ptr<const FrequencyList> list = current_frequencies()) add_frequencies(*list, found.entries);
+    if (const std::shared_ptr<const PitchAccents> list = current_pitch_accents()) add_pitch_accents(*list, found.entries);
     return found;
 }

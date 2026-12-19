@@ -854,7 +854,7 @@ The app listens to everything your computer plays, so:
   installer, not in Settings.
 - Pictures in dictionary entries (a few hundred words have one) aren't
   shown or put on cards.
-- Cards have no pitch accent: the dictionary has none.
+- Lookups show a word's pitch accent, but cards don't get it yet.
 - Word audio comes only from where you point it (Settings > Anki). The
   card window can play MP3, WAV and FLAC; other kinds still go on the card.
 

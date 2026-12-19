@@ -192,6 +192,38 @@ std::vector<bool> pitch_pattern(size_t morae, int downstep){
     return high;
 }
 
+std::vector<PitchAccent> merge_pitch_accents(const std::vector<PitchAccent>& accents){
+    std::vector<PitchAccent> merged;
+    for (const PitchAccent& accent : accents){
+        const auto same = std::ranges::find(merged, accent.downstep, &PitchAccent::downstep);
+        if (same == merged.end()){
+            merged.push_back(accent);
+            continue;
+        }
+        // For any already, or now
+        if (same->parts_of_speech.empty()) continue;
+        if (accent.parts_of_speech.empty()){
+            same->parts_of_speech.clear();
+            continue;
+        }
+        for (const std::string& part : accent.parts_of_speech)
+            if (std::ranges::find(same->parts_of_speech, part) == same->parts_of_speech.end())
+                same->parts_of_speech.push_back(part);
+    }
+    return merged;
+}
+
+std::string marked_reading(std::string_view reading, int downstep){
+    const std::vector<std::string> morae = split_morae(reading);
+    if (downstep <= 0 || static_cast<size_t>(downstep) > morae.size()) return std::string(reading);
+    std::string marked;
+    for (size_t i = 0; i < morae.size(); ++i){
+        marked += morae[i];
+        if (i + 1 == static_cast<size_t>(downstep)) marked += PITCH_DROP_MARK;
+    }
+    return marked;
+}
+
 // ---- Reading ----
 
 PitchAccents::PitchAccents(const fs::path& file){

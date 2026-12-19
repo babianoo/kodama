@@ -218,6 +218,7 @@ add_executable(kodama
     src/core/media_encoding.cpp
     src/core/ocr_models.cpp
     src/core/ocr_text.cpp
+    src/core/pitch_accent.cpp
     src/core/text_reader.cpp
     src/core/verified_download.cpp
     src/core/config_dir.cpp
@@ -684,9 +685,9 @@ add_test(NAME pitch_accent COMMAND pitch_accent_test)
 
 # With what looks words up in it too
 add_executable(dictionary_test tests/dictionary_test.cpp ${DICTIONARY_SOURCES}
-               src/core/anki_fields.cpp src/core/card_format.cpp src/core/config_dir.cpp src/core/deinflect.cpp
-               src/core/dictionary_files.cpp src/core/frequency_list.cpp src/core/jisho.cpp
-               src/core/structured_content.cpp src/core/word_lookup.cpp)
+               src/core/anki_fields.cpp src/core/atomic_write.cpp src/core/card_format.cpp src/core/config_dir.cpp
+               src/core/deinflect.cpp src/core/dictionary_files.cpp src/core/frequency_list.cpp src/core/jisho.cpp
+               src/core/pitch_accent.cpp src/core/structured_content.cpp src/core/word_lookup.cpp)
 target_compile_options(dictionary_test PRIVATE -Wall -Wextra)
 target_include_directories(dictionary_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(dictionary_test PRIVATE ZLIB::ZLIB CURL::libcurl nlohmann_json::nlohmann_json)

@@ -1,6 +1,7 @@
 // Tests for ZipArchive, import_dictionary(), Dictionary, look_up_in(),
-// dictionary_age_days() and the frequency list, on small made-up
-// dictionaries in Yomitan's format. No framework, like sample_ring_test.cpp.
+// dictionary_age_days(), the frequency list and pitch accents on entries,
+// on small made-up dictionaries in Yomitan's format. No framework, like
+// sample_ring_test.cpp.
 
 #include <chrono>
 #include <cstdio>
@@ -21,6 +22,7 @@
 #include "core/dictionary_files.h"
 #include "core/dictionary_import.h"
 #include "core/frequency_list.h"
+#include "core/pitch_accent.h"
 #include "core/word_lookup.h"
 #include "core/zip_archive.h"
 
@@ -529,6 +531,39 @@ static void test_frequencies(const fs::path& folder){
     CHECK(THROWS(FrequencyList(folder / "missing.kfreq")));
 }
 
+// Pitch accents on entries, from a small accents.txt like Kanjium's
+static void test_pitch_accents(const fs::path& folder){
+    write_file(folder / "accents.txt", "悩む\tなやむ\t2\n"
+                                       "かさかさ\t\t(副)1,(形動)0\n"
+                                       "舐める\tなめる\t2\n"
+                                       "乙\tきのと\t0\n"
+                                       "何\tなに\t(名)1,(代)1,0\n");
+    const fs::path file = folder / "made" / "test.kpitch";
+    PitchInfo source;
+    source.title = "Kanjium";
+    import_pitch_accents(folder / "accents.txt", file, source);
+    const PitchAccents list(file);
+
+    using Accents = std::vector<PitchAccent>;
+    std::vector<WordEntry> entries(6);
+    entries[0].forms = {{"悩む", "なやむ"}};
+    entries[1].forms = {{"", "かさかさ"}};
+    // The list knows it by its second spelling
+    entries[2].forms = {{"嘗める", "なめる"}, {"舐める", "なめる"}};
+    // But not by another reading
+    entries[3].forms = {{"乙", "おつ"}, {"乙", "きのと"}};
+    entries[4].forms = {{"書く", "かく"}};
+    // Merged
+    entries[5].forms = {{"何", "なに"}};
+    add_pitch_accents(list, entries);
+    CHECK(entries[0].pitch_source == "Kanjium" && entries[0].pitch_accents == Accents({{2, {}}}));
+    CHECK(entries[1].pitch_accents == Accents({{1, {"副"}}, {0, {"形動"}}}));
+    CHECK(entries[2].pitch_accents == Accents({{2, {}}}));
+    CHECK(entries[3].pitch_accents.empty() && entries[3].pitch_source.empty());
+    CHECK(entries[4].pitch_accents.empty() && entries[4].pitch_source.empty());
+    CHECK(entries[5].pitch_accents == Accents({{1, {"名", "代"}}, {0, {"代"}}}));
+}
+
 int main(){
     const fs::path folder = fs::temp_directory_path() / std::format("kodama_dictionary_test_{}",
         std::chrono::steady_clock::now().time_since_epoch().count());
@@ -539,6 +574,7 @@ int main(){
         test_lookup(folder);
         test_age();
         test_frequencies(folder);
+        test_pitch_accents(folder);
     } catch (const std::exception& e){
         std::fprintf(stderr, "Threw: %s\n", e.what());
         ++failures;

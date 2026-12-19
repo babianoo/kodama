@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+#include "core/pitch_accent.h"
+
 // A word as a dictionary has it, whichever one it came from: jisho.org
 // (jisho.h) or the dictionary file on this computer (word_lookup.h).
 
@@ -39,6 +41,12 @@ struct WordEntry {
     // Both empty if there's no list or it doesn't have the word.
     std::string frequency_source;
     std::vector<std::string> frequencies;
+    // Where its first form's pitch falls, from the pitch accents
+    // (pitch_accent.h) if the app has them: their name, "Kanjium", and the
+    // accents for that form's reading, merged (merge_pitch_accents()).
+    // Both empty if there are none or they don't have the word.
+    std::string pitch_source;
+    std::vector<PitchAccent> pitch_accents;
     // Not a match for what was looked up, but another word read the same
     // way as the best match, e.g. 溜める after 貯める. Listed after the
     // matches, under their own heading.

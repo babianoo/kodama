@@ -123,6 +123,18 @@ std::vector<std::string> split_morae(std::string_view reading);
 // Empty if downstep is below 0 or past the last mora, or morae is 0.
 std::vector<bool> pitch_pattern(size_t morae, int downstep);
 
+// accents with those of the same downstep made one, in the order each
+// downstep first comes, their parts of speech together; one with none
+// stays with none, as it's for any. So "(名)2,(代)2,0" is 2 as a noun or
+// pronoun, then 0 as a pronoun.
+std::vector<PitchAccent> merge_pitch_accents(const std::vector<PitchAccent>& accents);
+
+// Where reading's pitch falls, as Japanese dictionaries mark it: a ＼
+// after the mora it falls after, e.g. なや＼む for 2 and は＼し for 1.
+// reading as it is for 0, or for a downstep past its last mora.
+inline constexpr const char* PITCH_DROP_MARK = "＼";
+std::string marked_reading(std::string_view reading, int downstep);
+
 // ---- The app's pitch accents ----
 
 inline constexpr const char* PITCH_FILE_NAME = "pitch_accents.kpitch";

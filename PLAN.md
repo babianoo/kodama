@@ -204,8 +204,9 @@ timestamps are still to do.
   Not done: pictures in entries. Word audio: see phase 7.
   Pitch accent: Kanjium's accents.txt (CC BY-SA 4.0) is shipped as
   `pitch_accents.kpitch`, made at build time (src/core/pitch_accent.h,
-  tested, with the morae and high/low pattern of a downstep). Not yet
-  shown beside words or put on cards.
+  tested, with the morae and high/low pattern of a downstep). Lookups
+  show it in the reading's place, with a ＼ where the pitch falls and the
+  downstep, e.g. なや＼む [2] (the font has no ꜜ). Not yet put on cards.
 - Ignore selections that are only punctuation or spaces.
 
 Done when: selecting a word shows its reading and meaning. **This is the

@@ -39,14 +39,30 @@ static std::string join(const std::vector<std::string>& parts, std::string_view 
     return joined;
 }
 
+// The reading with where its pitch falls, for each accent: the reading
+// marked (marked_reading()), its downstep and what it's for, e.g.
+//   なや＼む [2]
+//   か＼さかさ [1] 副  かさかさ [0] 形動
+static std::string pitch_text(const std::string& reading, const std::vector<PitchAccent>& accents){
+    std::string text;
+    for (const PitchAccent& accent : accents){
+        if (!text.empty()) text += "  ";
+        text += std::format("{} [{}]", marked_reading(reading, accent.downstep), accent.downstep);
+        if (!accent.parts_of_speech.empty()) text += ' ' + join(accent.parts_of_speech, "・");
+    }
+    return text;
+}
+
 // The results, styled a bit like jisho.org:
 //
-//   兄弟  きょうだい  [common]  JPDBv2㋕ <rank>   (big bold word, grey reading)
+//   兄弟  きょ＼うだい [1]  [common]  JPDBv2㋕ <rank>   (big bold word, grey reading)
 //       1. brothers and sisters; siblings  Noun
 //       Other forms: 兄弟 (けいてい)
 //
 // and after them, under "Same reading: きょうだい", other words read the
-// same way, each with only its first sense.
+// same way, each with only its first sense. The reading shows where its
+// pitch falls when the pitch accents have the word; a word written in kana
+// gets that after it, in the reading's place.
 std::vector<TextSpan> format_entries(const std::vector<WordEntry>& entries, std::optional<size_t> picked){
     std::vector<TextSpan> spans;
     bool headed = false;
@@ -71,11 +87,13 @@ std::vector<TextSpan> format_entries(const std::vector<WordEntry>& entries, std:
         if (!entry.forms.empty()){
             // Kana-only words have just the reading, which then is the word
             const WordForm& main = entry.forms.front();
+            const std::string pitch = pitch_text(main.reading, entry.pitch_accents);
             if (main.word.empty()){
                 add(main.reading, WORD);
+                if (!pitch.empty()) add("  " + pitch, READING);
             } else {
                 add(main.word, WORD);
-                add("  " + main.reading, READING);
+                add("  " + (pitch.empty() ? main.reading : pitch), READING);
             }
         }
         if (entry.is_common){

@@ -12,6 +12,7 @@
 
 class Dictionary;
 class FrequencyList;
+class PitchAccents;
 
 // Looking a word up: in the dictionary file on this computer if there is
 // one, which also finds a word from an inflected form of it, and on
@@ -61,10 +62,16 @@ void reload_dictionary();
 // Yomitan shows a frequency dictionary's beside a word
 void add_frequencies(const FrequencyList& list, std::vector<WordEntry>& entries);
 
+// Fills in each entry's pitch accents from list, for its first form's
+// reading. If the list doesn't have the first spelling, the next one read
+// the same way it has, e.g. a word Jitendex writes first in kana.
+void add_pitch_accents(const PitchAccents& list, std::vector<WordEntry>& entries);
+
 // Looks text up in current_dictionary(), like look_up_in(). If there's no
 // dictionary, or it has nothing, on jisho.org instead, which also takes
 // English and romaji. Either way, with frequencies from
-// current_frequencies() if there's a list. Blocks while that runs, so not on the UI
+// current_frequencies() if there's a list, and pitch accents from
+// current_pitch_accents() if the app has them. Blocks while that runs, so not on the UI
 // thread. Throws std::runtime_error if jisho.org was needed and couldn't
 // be reached, or what look_up_in() throws.
 WordLookup look_up_word(std::string_view text, bool from_start);
