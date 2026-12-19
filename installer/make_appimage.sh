@@ -39,6 +39,7 @@ cmake -S "$root" -B "$build" -G Ninja \
     -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON
 cmake --build "$build" -j "$(nproc)" --target kodama dictionary
 [ -f "$build/jitendex.kdict" ] || { echo "No dictionary was built: see CMake's warnings above" >&2; exit 1; }
+[ -f "$build/pitch_accents.kpitch" ] || { echo "No pitch accents were built: see CMake's warnings above" >&2; exit 1; }
 
 appdir=$build/AppDir
 rm -rf "$appdir"

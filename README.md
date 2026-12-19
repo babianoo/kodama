@@ -705,7 +705,8 @@ cmake -B build-dist -G Ninja -DCMAKE_BUILD_TYPE=Release -DKODAMA_STATIC=ON -DCMA
 cmake --build build-dist -j --target kodama dictionary
 ```
 
-Hand out `kodama.exe`, `onnxruntime.dll` and `jitendex.kdict` from
+Hand out `kodama.exe`, `onnxruntime.dll`, `jitendex.kdict` and
+`pitch_accents.kpitch` from
 `build-dist` together in one folder, with Kodama's `LICENSE.txt` and
 `THIRD-PARTY-NOTICES.txt` (the build copies both next to the `.exe`),
 onnxruntime's `LICENSE` and `ThirdPartyNotices.txt`, and the font's
@@ -784,6 +785,16 @@ that isn't Kodama's code, and it's under its own licence (see
   on jisho.org until it has downloaded the dictionary itself.
 - On Windows, the vcpkg triplet needs `zlib` too, and a build with
   `--target kodama` needs `--target dictionary` as well.
+
+Configuring also fetches [Kanjium](https://github.com/mifunetoshiro/kanjium)'s
+list of pitch accents (`accents.txt`, about 3 MB, CC BY-SA 4.0) from a fixed
+commit, checked against its SHA-1, and the build converts it to
+`pitch_accents.kpitch` next to the program. Hand it out with the program
+too. `--target dictionary` builds it as well; it's fetched only once.
+
+- `-DKODAMA_PITCH_ACCENTS_TXT=<file>` converts an `accents.txt` you
+  already have instead.
+- `-DKODAMA_PITCH_ACCENTS=OFF` builds none.
 
 ### Tests
 

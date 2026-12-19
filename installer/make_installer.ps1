@@ -1,6 +1,6 @@
 # Makes the Windows installer, Kodama-Setup-<version>.exe, from a release
-# build (README.md, "Building"): build-dist with kodama.exe and
-# jitendex.kdict built. Needs Inno Setup 6 or newer (scoop install
+# build (README.md, "Building"): build-dist with kodama.exe,
+# jitendex.kdict and pitch_accents.kpitch built. Needs Inno Setup 6 or newer (scoop install
 # extras/inno-setup).
 #
 #   powershell -ExecutionPolicy Bypass -File installer\make_installer.ps1
@@ -30,7 +30,7 @@ function Copy-Required([string]$path, [string]$to){
     Copy-Item $path $to
 }
 
-foreach ($file in 'kodama.exe', 'jitendex.kdict'){
+foreach ($file in 'kodama.exe', 'jitendex.kdict', 'pitch_accents.kpitch'){
     if (-not (Test-Path "$BuildDir\$file")){
         throw "No $file in ${BuildDir}: build it first with: cmake --build $BuildDir -j --target kodama dictionary"
     }
@@ -44,6 +44,7 @@ New-Item -ItemType Directory -Force $files, $fallback, "$files\licenses" | Out-N
 
 Copy-Required "$BuildDir\kodama.exe" $files
 Copy-Required "$BuildDir\jitendex.kdict" $files
+Copy-Required "$BuildDir\pitch_accents.kpitch" $files
 # Kodama's own licence and its third-party notices, from the source rather
 # than the build, so they're always the current ones
 Copy-Required "$PSScriptRoot\..\LICENSE" "$files\LICENSE.txt"

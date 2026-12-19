@@ -201,7 +201,11 @@ timestamps are still to do.
   The dictionary's licences (CC BY-SA 4.0; JMdict's asks for updates and
   credits on a screen of their own) are why the app checks its age at
   every start (src/ui/dictionary_updater.h) and has Settings > Sources.
-  Not done: pictures in entries, pitch accent. Word audio: see phase 7.
+  Not done: pictures in entries. Word audio: see phase 7.
+  Pitch accent: Kanjium's accents.txt (CC BY-SA 4.0) is shipped as
+  `pitch_accents.kpitch`, made at build time (src/core/pitch_accent.h,
+  tested, with the morae and high/low pattern of a downstep). Not yet
+  shown beside words or put on cards.
 - Ignore selections that are only punctuation or spaces.
 
 Done when: selecting a word shows its reading and meaning. **This is the

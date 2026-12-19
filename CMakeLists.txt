@@ -487,6 +487,64 @@ if(KODAMA_DICTIONARY)
     endif()
 endif()
 
+# --- The pitch accents the app ships with ---
+# Kanjium's accents.txt (CC BY-SA 4.0), converted to the app's own file and
+# put next to the program, like the dictionary. It's taken from a fixed
+# commit, checked against its SHA-1, and fetched once: Kanjium hardly
+# changes. Without it the app shows words without their accents. Built
+# with the dictionary target too, so building that builds everything a
+# release ships.
+#   -DKODAMA_PITCH_ACCENTS=OFF     builds no pitch accent file
+#   -DKODAMA_PITCH_ACCENTS_TXT=<file>  converts that accents.txt instead
+option(KODAMA_PITCH_ACCENTS "Build the pitch accent file the app ships with" ON)
+set(KODAMA_PITCH_ACCENTS_TXT "" CACHE FILEPATH "Kanjium's accents.txt to convert instead of fetching it")
+set(PITCH_COMMIT "9ebca4589565c696e7c39e089e2e928ad65f678c")
+set(PITCH_URL "https://raw.githubusercontent.com/mifunetoshiro/kanjium/${PITCH_COMMIT}/data/source_files/raw/accents.txt")
+set(PITCH_SHA1 "f7e3ac32739e97372d98698e191bff8b6738b609")
+
+# Converts accents.txt: tools/make_pitch_accents.cpp says how
+add_executable(make_pitch_accents tools/make_pitch_accents.cpp src/core/pitch_accent.cpp src/core/atomic_write.cpp
+               src/core/config_dir.cpp)
+target_compile_options(make_pitch_accents PRIVATE -Wall -Wextra)
+target_include_directories(make_pitch_accents PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(make_pitch_accents PRIVATE ZLIB::ZLIB nlohmann_json::nlohmann_json)
+
+if(KODAMA_PITCH_ACCENTS)
+    set(PITCH_TXT "${KODAMA_PITCH_ACCENTS_TXT}")
+    if(NOT PITCH_TXT)
+        set(PITCH_TXT "${CMAKE_BINARY_DIR}/kanjium-accents-${PITCH_COMMIT}.txt")
+        if(NOT EXISTS "${PITCH_TXT}")
+            message(STATUS "Fetching the pitch accents (about 3 MB): ${PITCH_URL}")
+            file(DOWNLOAD "${PITCH_URL}" "${PITCH_TXT}.part" STATUS PITCH_STATUS TLS_VERIFY ON
+                 EXPECTED_HASH SHA1=${PITCH_SHA1})
+            list(GET PITCH_STATUS 0 PITCH_ERROR)
+            if(PITCH_ERROR EQUAL 0)
+                file(RENAME "${PITCH_TXT}.part" "${PITCH_TXT}")
+            else()
+                file(REMOVE "${PITCH_TXT}.part")
+                list(GET PITCH_STATUS 1 PITCH_ERROR_TEXT)
+                message(WARNING "Couldn't fetch the pitch accents (${PITCH_ERROR_TEXT})")
+            endif()
+        endif()
+    endif()
+
+    if(EXISTS "${PITCH_TXT}")
+        set(PITCH_FILE "${CMAKE_BINARY_DIR}/pitch_accents.kpitch")
+        add_custom_command(
+            OUTPUT "${PITCH_FILE}"
+            COMMAND make_pitch_accents "${PITCH_TXT}" "${PITCH_FILE}" "${PITCH_COMMIT}"
+            DEPENDS make_pitch_accents "${PITCH_TXT}"
+            COMMENT "Converting the pitch accents"
+            VERBATIM)
+        add_custom_target(pitch_accents ALL DEPENDS "${PITCH_FILE}")
+        if(TARGET dictionary)
+            add_dependencies(dictionary pitch_accents)
+        endif()
+    else()
+        message(WARNING "No accents.txt: the app is built without pitch accents")
+    endif()
+endif()
+
 # --- Installing, the Unix way: cmake --install build --prefix <folder> ---
 # The program in bin, and in share/kodama beside that what it looks for
 # there (src/core/dictionary_files.cpp, src/ui/theme.cpp): the dictionary
@@ -498,6 +556,9 @@ if(NOT WIN32)
     install(TARGETS kodama RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     if(DICTIONARY_FILE)
         install(FILES "${DICTIONARY_FILE}" DESTINATION ${CMAKE_INSTALL_DATADIR}/kodama)
+    endif()
+    if(PITCH_FILE)
+        install(FILES "${PITCH_FILE}" DESTINATION ${CMAKE_INSTALL_DATADIR}/kodama)
     endif()
     if(FONTCONFIG_FOUND)
         install(FILES ${FONT_FILES} DESTINATION ${CMAKE_INSTALL_DATADIR}/kodama/fonts)
@@ -613,6 +674,13 @@ add_executable(deinflect_test tests/deinflect_test.cpp src/core/deinflect.cpp)
 target_compile_options(deinflect_test PRIVATE -Wall -Wextra)
 target_include_directories(deinflect_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
 add_test(NAME deinflect COMMAND deinflect_test)
+
+add_executable(pitch_accent_test tests/pitch_accent_test.cpp src/core/pitch_accent.cpp src/core/atomic_write.cpp
+               src/core/config_dir.cpp)
+target_compile_options(pitch_accent_test PRIVATE -Wall -Wextra)
+target_include_directories(pitch_accent_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(pitch_accent_test PRIVATE ZLIB::ZLIB nlohmann_json::nlohmann_json)
+add_test(NAME pitch_accent COMMAND pitch_accent_test)
 
 # With what looks words up in it too
 add_executable(dictionary_test tests/dictionary_test.cpp ${DICTIONARY_SOURCES}

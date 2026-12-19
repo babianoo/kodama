@@ -16,7 +16,7 @@ Contents
   Part 1. Built into kodama.exe / kodama on every platform
   Part 2. Built into the Windows kodama.exe from MSYS2's packages
   Part 3. Files shipped next to the program
-  Part 4. The dictionary (data, not code)
+  Part 4. The dictionary and pitch accents (data, not code)
   Part 5. Downloaded by the app when you use it (not shipped)
   Appendix. Apache License 2.0, GNU LGPL 2.1, GNU LGPL 3.0
 
@@ -1189,7 +1189,7 @@ in the Windows install), and in the source as resources/fonts/OFL.txt.
 
 
 #
-Part 4. The dictionary (data, not code)
+Part 4. The dictionary and pitch accents (data, not code)
 #
 
 ==============================================================================
@@ -1217,6 +1217,24 @@ Jitendex is built from:
 
 The JMdict licence asks that software using the data keeps it up to date:
 Kodama offers a newer Jitendex when the one it has is over 30 days old.
+
+==============================================================================
+Kanjium pitch accents (pitch_accents.kpitch), Creative Commons
+Attribution-ShareAlike 4.0
+==============================================================================
+
+The pitch accents shipped with Kodama, pitch_accents.kpitch, are Kanjium's
+list of pitch accents (data/source_files/raw/accents.txt in
+https://github.com/mifunetoshiro/kanjium, commit
+9ebca4589565c696e7c39e089e2e928ad65f678c), used under the Creative Commons
+Attribution-ShareAlike 4.0 International licence,
+https://creativecommons.org/licenses/by-sa/4.0/. As Kanjium asks: the pitch
+accent notation, verb particle data, phonetics, homonyms and other
+additions or modifications to EDICT, KANJIDIC or KRADFILE were provided by
+Uros O. through his free database. Kodama sorts the list and packs it into
+this one file, leaving out one accent that falls past its word's last
+mora. pitch_accents.kpitch is under the same licence: you may copy, share
+and adapt it on the same terms. It isn't under Kodama's GPL.
 
 
 #
