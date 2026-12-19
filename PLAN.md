@@ -213,9 +213,10 @@ timestamps are still to do.
   doesn't look heiban (橋 [2] against 端 [0]). Cards get the same
   drawing in a "Pitch accent" field (CardPart::PitchAccent), as spans
   with borders and inline styles (pitch_accent_html() in
-  src/core/card_format.h); the card window's Pitch box has the downsteps
-  to edit. A Kodama note type from before gets the field only when the
-  user says, as with word audio (add_kodama_fields()).
+  src/core/card_format.h); the card window's Pitch row shows it drawn on
+  the reading as it's typed, with an On the card box. A Kodama note type
+  from before gets the field only when the user says, as with word audio
+  (add_kodama_fields()).
 - Ignore selections that are only punctuation or spaces.
 
 Done when: selecting a word shows its reading and meaning. **This is the

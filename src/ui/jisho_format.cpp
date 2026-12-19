@@ -42,15 +42,14 @@ static std::string join(const std::vector<std::string>& parts, std::string_view 
     return joined;
 }
 
-// The reading drawn with where its pitch goes, once for each accent: each
-// mora with a line over it if it's said high and under it if low
-// (TextStyle::pitch), then the downstep and what it's for, e.g.
+// Each mora with a line over it if it's said high and under it if low,
+// then the downstep and what it's for, e.g.
 //   なやむ [2]                    な low, や high, む low
 //   かさかさ [1] 副  かさかさ [0] 形動
 // The line covers the word alone, except after an odaka word, which ends
 // in a step down to a short low stub with no kana: 橋 [2] drops after し,
-// 端 [0] ends high. Empty if there are no accents.
-static std::vector<TextSpan> pitch_spans(const std::string& reading, const std::vector<PitchAccent>& accents){
+// 端 [0] ends high.
+std::vector<TextSpan> format_pitch(const std::string& reading, const std::vector<PitchAccent>& accents){
     std::vector<TextSpan> spans;
     const std::vector<std::string> morae = split_morae(reading);
     for (const PitchAccent& accent : accents){
@@ -88,7 +87,7 @@ static std::vector<TextSpan> pitch_spans(const std::string& reading, const std::
 //
 // and after them, under "Same reading: きょうだい", other words read the
 // same way, each with only its first sense. The reading is drawn with its
-// pitch (pitch_spans()) when the pitch accents have the word; a word
+// pitch (format_pitch()) when the pitch accents have the word; a word
 // written in kana gets that after it, in the reading's place.
 std::vector<TextSpan> format_entries(const std::vector<WordEntry>& entries, std::optional<size_t> picked){
     std::vector<TextSpan> spans;
@@ -114,7 +113,7 @@ std::vector<TextSpan> format_entries(const std::vector<WordEntry>& entries, std:
         if (!entry.forms.empty()){
             // Kana-only words have just the reading, which then is the word
             const WordForm& main = entry.forms.front();
-            const std::vector<TextSpan> pitch = pitch_spans(main.reading, entry.pitch_accents);
+            const std::vector<TextSpan> pitch = format_pitch(main.reading, entry.pitch_accents);
             add(main.word.empty() ? main.reading : main.word, WORD);
             if (!pitch.empty()){
                 add("  ", READING);

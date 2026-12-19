@@ -7,7 +7,6 @@
 #include <functional>
 #include <initializer_list>
 #include <memory>
-#include <optional>
 #include <thread>
 #include <utility>
 
@@ -33,9 +32,11 @@
 #include "ui/clipboard_input.h"
 #include "ui/crop_view.h"
 #include "ui/frame_strip.h"
+#include "ui/jisho_format.h"
 #include "ui/settings_store.h"
 #include "ui/theme.h"
 #include "ui/window_place.h"
+#include "ui/wrapped_text.h"
 
 static constexpr int MARGIN = 16;
 // The labels' column, left of the fields
@@ -44,8 +45,12 @@ static constexpr int ROW_GAP = 8;
 // The word is bigger and bold, and its row a bit taller
 static constexpr int WORD_H = 36, WORD_W = 200, WORD_SIZE = 20;
 static constexpr int READING_SIZE = 16;
-// The pitch accent's box, under the word: room for a few downsteps
-static constexpr int PITCH_W = 140;
+// The pitch accent's row, under the word: tall enough for the line over
+// and under the reading
+static constexpr int PITCH_H = 36;
+// WrappedText's own padding, left of its text, which the pitch's drawing
+// is moved left by so it lines up with the fields
+static constexpr int PITCH_PAD = 6;
 static constexpr int PLAY_W = 36;
 // Right of the reading: the word's audio, or "Looking..." in its place
 static constexpr int WORD_AUDIO_W = 80;
@@ -211,17 +216,23 @@ CardWindow::CardWindow(SettingsStore& settings) : settings(settings){
     for (Fl_Widget* w : std::initializer_list<Fl_Widget*>{word_audio_info, word_play_btn, word_audio_check}) w->hide();
     y += WORD_H + ROW_GAP;
 
-    // Where the reading's pitch falls, and what that's written as
-    label(y, PILL_H, "Pitch");
-    pitch_input = new ClipboardInput(field_x, y, PITCH_W, PILL_H);
-    pitch_input->tooltip("Where the reading's pitch falls, drawn on the card: 0 for flat, or the mora it drops "
-                         "after, e.g. 2 for なやむ. Several with commas, e.g. 0,2. Empty for none.");
-    auto* pitch_hint = new Fl_Box(field_x + PITCH_W + ROW_GAP, y, field_w - PITCH_W - ROW_GAP, PILL_H,
-                                  "0 flat, n drops after the nth mora");
-    pitch_hint->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_CLIP);
-    pitch_hint->labelsize(13);
-    pitch_hint->labelcolor(DIM);
-    y += PILL_H + ROW_GAP;
+    // The reading drawn with where its pitch falls, as the lookups draw it,
+    // and the box to tick, like the audio's; or "None" in their place
+    label(y, PITCH_H, "Pitch");
+    const int pitch_check_x = field_right - CHECK_W;
+    pitch_info = new Fl_Box(field_x, y, pitch_check_x - field_x, PITCH_H);
+    pitch_info->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    pitch_info->labelcolor(DIM);
+    // Moved down to the middle of the row once it's as tall as its text
+    pitch_view = new WrappedText(field_x - PITCH_PAD, y, pitch_check_x - field_x);
+    pitch_view->color(win.color());
+    pitch_view->tooltip("Where the reading's pitch falls, from Kanjium: a line over the morae said high and under "
+                        "the ones said low. The number is the mora the pitch drops after, 0 for none.");
+    pitch_check = new Fl_Check_Button(pitch_check_x + 12, y + (PITCH_H - PILL_H) / 2, CHECK_W - 12, PILL_H,
+                                      "On the card");
+    pitch_check->clear_visible_focus();
+    for (Fl_Widget* w : std::initializer_list<Fl_Widget*>{pitch_view, pitch_check}) w->hide();
+    y += PITCH_H + ROW_GAP;
 
     meaning_input = add_field("Meaning", 4);
     sentence_input = add_field("Sentence", 2);
@@ -326,7 +337,9 @@ void CardWindow::open(CardDraft new_draft, std::function<void(const AddedCard&)>
     on_added = std::move(new_on_added);
     word_input->value(draft.word.c_str());
     reading_input->value(draft.reading.c_str());
-    pitch_input->value(format_pitch_accents(draft.pitch_accents).c_str());
+    // On the card unless it's unticked, like the audio
+    pitch_check->value(1);
+    refresh_pitch();
     meaning_input->value(draft.meaning.c_str());
     meaning_input->tooltip(draft.glossary_html.empty() ? nullptr
         : "Left as it is, the card gets the dictionary's whole entry, with its example sentences.\n"
@@ -505,8 +518,44 @@ const WordAudio* CardWindow::word_audio_for_card() const {
 }
 
 void CardWindow::on_word_edited(Fl_Widget*, void* data){
+    // The pitch is drawn on the reading as it's typed, at once: it's quick
+    static_cast<CardWindow*>(data)->refresh_pitch();
     Fl::remove_timeout(on_word_settled, data);
     Fl::add_timeout(WORD_SETTLE, on_word_settled, data);
+}
+
+std::vector<PitchAccent> CardWindow::fitting_pitch_accents() const {
+    const std::string word = word_input->value(), reading = reading_input->value();
+    const size_t morae = split_morae(reading.empty() ? word : reading).size();
+    std::vector<PitchAccent> fitting;
+    for (const PitchAccent& accent : draft.pitch_accents)
+        if (!pitch_pattern(morae, accent.downstep).empty()) fitting.push_back(accent);
+    return fitting;
+}
+
+void CardWindow::refresh_pitch(){
+    const std::vector<PitchAccent> accents = fitting_pitch_accents();
+    if (accents.empty()){
+        pitch_view->hide();
+        pitch_check->hide();
+        pitch_info->copy_label(draft.pitch_accents.empty() ? "None" : "None for this reading");
+        pitch_info->show();
+    } else {
+        const std::string word = word_input->value(), reading = reading_input->value();
+        pitch_info->hide();
+        pitch_view->text(format_pitch(reading.empty() ? word : reading, accents));
+        // In the middle of the row, now it's as tall as its text
+        pitch_view->position(pitch_view->x(), pitch_info->y() + (pitch_info->h() - pitch_view->h()) / 2);
+        pitch_view->show();
+        pitch_check->show();
+        // Nowhere for it to go: shown, but it can't be ticked
+        const bool has_field = !settings.get().anki.pitch_accent_field.empty();
+        if (has_field) pitch_check->activate();
+        else pitch_check->deactivate();
+        pitch_check->copy_tooltip(has_field ? "Whether the card gets the reading drawn with its pitch"
+                                            : "Settings > Anki has no field for the pitch accent");
+    }
+    win.redraw();
 }
 
 void CardWindow::on_word_settled(void* data){
@@ -586,19 +635,9 @@ void CardWindow::add(){
     // entry. Edited, it gets what's typed: the entry can't be edited as
     // text.
     if (card.meaning == draft.meaning) card.glossary_html = draft.glossary_html;
-    // Where the pitch falls, as typed: spaces after the commas are fine
-    std::string pitch = pitch_input->value();
-    std::erase(pitch, ' ');
-    if (!pitch.empty()){
-        const std::optional<std::vector<PitchAccent>> accents = parse_pitch_accents(pitch);
-        if (!accents){
-            fl_alert("Kodama can't draw the pitch accent \"%s\".\n\n"
-                     "Write 0 for a flat word, or the mora the pitch drops after, e.g. 2 for なやむ. Several are "
-                     "separated with commas, e.g. 0,2. Leave it empty for none.", pitch_input->value());
-            return;
-        }
-        card.pitch_accents = merge_pitch_accents(*accents);
-    }
+    // The pitch as it's drawn, if it's ticked
+    if (pitch_check->visible() && pitch_check->active() && pitch_check->value())
+        card.pitch_accents = fitting_pitch_accents();
 
     // Named by the time, so they don't replace another card's in Anki's
     // media folder

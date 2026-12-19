@@ -26,6 +26,7 @@ class Fl_Box;
 class Fl_Button;
 class Fl_Check_Button;
 class Fl_Widget;
+class WrappedText;
 
 // Where a card's text came from: what was heard, or what was read on the
 // screen
@@ -75,8 +76,8 @@ struct AddedCard {
 // edited (the word big, with its reading beside it, and when Settings >
 // Anki has a source for it, the word's audio to hear and whether the card
 // gets it, fetched as the window opens and when the word or reading is
-// edited), where the reading's pitch falls (drawn on the card from the
-// reading as it's typed), formatted like the
+// edited), the reading drawn with where its pitch falls and whether the
+// card gets that, formatted like the
 // user's Yomitan cards when added (see format_card()), whether it gets the
 // audio (drawn small, and played to check it), and the screenshot with a
 // rectangle to crop it to, which starts where the last card's crop was.
@@ -120,9 +121,13 @@ private:
     Fl_Button* word_play_btn = nullptr;
     Fl_Check_Button* word_audio_check = nullptr;
     Fl_Box* word_audio_info = nullptr;
-    // Where the reading's pitch falls, written as Kanjium's list writes it
-    // (parse_pitch_accents()), e.g. "2" or "0,2"; empty for none
-    ClipboardInput* pitch_input = nullptr;
+    // The reading drawn with where its pitch falls, as lookups draw it,
+    // and whether the card gets it; or "None" in their place when the
+    // pitch accents don't have the word, or none of theirs fits the
+    // reading as it's typed
+    WrappedText* pitch_view = nullptr;
+    Fl_Check_Button* pitch_check = nullptr;
+    Fl_Box* pitch_info = nullptr;
     ClipboardInput* meaning_input = nullptr;
     ClipboardInput* sentence_input = nullptr;
     ClipboardInput* highlight_input = nullptr;
@@ -197,6 +202,12 @@ private:
     void save_crop();
     // Shows where the card will go, as the settings are now
     void refresh_destination();
+    // The draft's accents that fit the reading as it's typed now (a word
+    // in kana is its own reading): those an edited reading still has the
+    // morae for
+    std::vector<PitchAccent> fitting_pitch_accents() const;
+    // Draws them in pitch_view, or shows "None"
+    void refresh_pitch();
     // Fetches the audio of the word and reading as they're typed now, from
     // the sources the settings have now, unless it's been fetched already
     void fetch_word_audio();

@@ -491,8 +491,9 @@ number of the mora the pitch drops after, e.g. `なやむ [2]` for 悩む
 mora, ends in a short step down, so 橋 `[2]` and 端 `[0]` don't look the
 same.
 
-Cards get the same drawing, in a field of their own. The card window's
-**Pitch** box has the number, to change or empty before adding the card.
+Cards get the same drawing, in a field of their own. The card window
+shows it in its **Pitch** row, drawn on the reading as you type it, and
+**On the card** there leaves it off.
 A Kodama note type made before Kodama had pitch accents has no field for
 it: the first card with one asks whether to add the field, which makes
 Anki's next sync a one-way one.
