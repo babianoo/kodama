@@ -14,6 +14,7 @@ testing/
 # What the app is built with that isn't its own, which has to go with it too
 !/THIRD-PARTY-NOTICES.txt
 stuff.md
+PLAN.md
 
 .vscode
 *.7z
