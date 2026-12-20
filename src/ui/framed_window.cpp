@@ -38,6 +38,12 @@ void FramedWindow::show(){
 
 void FramedWindow::resize(int x, int y, int w, int h){
     Fl_Double_Window::resize(x, y, w, h);
+    // On Wayland the desktop answers a resize asked for by the app with
+    // the new size, which FLTK passes on to here, already that size, and
+    // then draws what's damaged. Nothing is, so nothing new is shown, and
+    // Hyprland keeps showing the window halfway there: shrunk, the old
+    // size's picture squeezed into the top of the new one.
+    if (shown()) redraw();
 }
 
 #else
