@@ -351,7 +351,7 @@ add_custom_command(TARGET kodama POST_BUILD
 # aren't ours to fix
 target_compile_options(kodama PRIVATE -Wall -Wextra)
 
-# Includes are written from src/, e.g. #include "core/anki/anki_connect.h"
+# Includes are written from src/, e.g. #include "core/anki_connect.h"
 target_include_directories(kodama PRIVATE
     ${CMAKE_SOURCE_DIR}/src
     ${FLTK_INCLUDE_DIR}

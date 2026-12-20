@@ -46,4 +46,3 @@ Packaging: `installer/make_appimage.sh` (Linux AppImage, also run by `.github/wo
 - Commit messages: `type(scope): <what the user now sees/gets>`, e.g. `feat(pitch): cards get the pitch accent drawn, in a field of their own`, `fix(update): ...`, `docs: ...`, `build: ...`, `ci: ...`.
 - Values saved to disk (e.g. `API_IDS` in `core/api.h`, settings keys) must never be renamed; old files would stop loading.
 - User-visible features and limitations are documented in README.md (and in-app in `info_window`); update them alongside behaviour changes.
-- `PLAN.md` (design notes and roadmap) is referenced by the README but gitignored, so it may not exist in a checkout.

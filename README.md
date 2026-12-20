@@ -43,8 +43,7 @@ from the microphone (Record Input in the **+** menu), and search Jisho, DeepL or
 searches are kept in a history window.
 
 It's written in C++23 with [FLTK](https://www.fltk.org/), and runs on
-Windows and Linux. [PLAN.md](PLAN.md) has the design, what's done, and
-what's still to try.
+Windows and Linux.
 
 ## Installing
 
@@ -887,8 +886,6 @@ The app listens to everything your computer plays, so:
   shown or put on cards.
 - Word audio comes only from where you point it (Settings > Anki). The
   card window can play MP3, WAV and FLAC; other kinds still go on the card.
-
-See [PLAN.md](PLAN.md) for the rest.
 
 ## Sources
 
