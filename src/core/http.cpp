@@ -51,7 +51,13 @@ static void set_common_options(CURL* curl, const std::string& url, bool follow_r
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_USERAGENT, USER_AGENT);
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, follow_redirects ? 1L : 0L);
+#if LIBCURL_VERSION_NUM >= 0x075500
     curl_easy_setopt(curl, CURLOPT_REDIR_PROTOCOLS_STR, "https");
+#else
+    // libcurl before 7.85, e.g. Ubuntu 22.04's, which the AppImage is built
+    // on, takes the protocols as flags. Newer ones deprecate it.
+    curl_easy_setopt(curl, CURLOPT_REDIR_PROTOCOLS, static_cast<long>(CURLPROTO_HTTPS));
+#endif
     curl_easy_setopt(curl, CURLOPT_MAXREDIRS, MAX_REDIRECTS);
 #ifdef _WIN32
     // Trust the certificates Windows trusts. MSYS2's libcurl otherwise looks
