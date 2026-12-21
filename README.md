@@ -90,7 +90,7 @@ sign-in, run the installer again and tick or untick it.
 
 ### Linux
 
-It runs on Ubuntu 24.04, Fedora 40, Debian 13, Arch and newer (glibc 2.39
+It runs on Ubuntu 22.04, Fedora 36, Debian 12, Arch and newer (glibc 2.35
 or newer), and needs:
 
 - PipeWire or PulseAudio, to record what the computer plays
@@ -771,9 +771,10 @@ first. Uninstalling keeps your settings, history and models (see
 one file that runs on most distributions: make it executable and run it.
 GitHub Actions makes it for each release and attaches it beside the
 Windows installer (`.github/workflows/appimage.yml`, which also lists the
-packages it needs on Ubuntu). It's built on Ubuntu 24.04, so it runs on
-systems with glibc 2.39 or newer: Ubuntu 24.04, Fedora 40, Debian 13, Arch
-and later.
+packages it needs on Ubuntu). It's built on Ubuntu 22.04, so it runs on
+systems with glibc 2.35 or newer: Ubuntu 22.04, Fedora 36, Debian 12, Arch
+and later. Ubuntu 22.04's compiler is too old for C++23, so it's built with
+GCC 14 from the toolchain PPA, with libstdc++ linked into the app.
 
 ```bash
 ONNXRUNTIME_ROOT=<onnxruntime-linux-x64 folder> installer/make_appimage.sh

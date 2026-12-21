@@ -18,8 +18,11 @@
 # the loader to start, as on Windows: GPU drivers bring it.
 #
 # An AppImage only runs on systems at least as new as the one it was built
-# on (their glibc), so the release's is built on Ubuntu 24.04, not on a
-# rolling distribution like Arch.
+# on (their glibc), so the release's is built on Ubuntu 22.04, the oldest
+# still supported, not on a rolling distribution like Arch. Its compiler is
+# newer than the system's, so the app links its C++ library (libstdc++)
+# statically: the system's older one, which linuxdeploy leaves out, would
+# lack what it needs.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -36,6 +39,7 @@ cmake -S "$root" -B "$build" -G Ninja \
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DKODAMA_GPU=ON \
     -DONNXRUNTIME_ROOT="$onnxruntime" \
+    -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc" \
     -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON
 cmake --build "$build" -j "$(nproc)" --target kodama dictionary
 [ -f "$build/jitendex.kdict" ] || { echo "No dictionary was built: see CMake's warnings above" >&2; exit 1; }
@@ -79,5 +83,10 @@ OUTPUT=$output \
 # What was packed is still in the AppDir. The AppImage catalog's test fails
 # without a PNG .DirIcon
 file -L "$appdir/.DirIcon" | grep -q 'PNG image' || { echo "The AppDir has no PNG .DirIcon" >&2; exit 1; }
+# The app has its own C++ library (see above), so it asks none of the system
+if objdump -T "$appdir/usr/bin/kodama" | grep -q GLIBCXX; then
+    echo "The app needs the system's libstdc++: it wasn't linked statically" >&2
+    exit 1
+fi
 
 echo "Made $output"
