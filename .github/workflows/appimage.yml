@@ -128,23 +128,32 @@ jobs:
     runs-on: ubuntu-24.04
     container: ubuntu:22.04
     steps:
-      # What a desktop has and the AppImage leaves out (make_appimage.sh)
+      # What a desktop has and the AppImage leaves out (make_appimage.sh):
+      # GTK's libraries bring most of them (fribidi, fontconfig, X11,
+      # Wayland, ...), as on a desktop
       - name: Install a screen and the desktop's libraries
         run: |
           apt-get update
           apt-get install -y --no-install-recommends \
-            xvfb xauth libvulkan1 libgl1 libegl1 libasound2 libdbus-1-3 \
-            libfontconfig1 libfreetype6 libharfbuzz0b libexpat1 zlib1g \
-            libx11-6 libx11-xcb1 libxcb1 libwayland-client0 libwayland-cursor0 libxkbcommon0
+            file xvfb xauth libgtk-3-0 libvulkan1 libgl1 libegl1 libasound2 libdbus-1-3
 
       - uses: actions/download-artifact@v4
         with:
           name: appimage
 
-      - name: Check it starts
+      # All of them at once, rather than the first the app stops at
+      - name: Check no library is missing
         run: |
           appimage=$(ls Kodama-*-x86_64.AppImage)
           chmod +x "$appimage"
+          "./$appimage" --appimage-extract > /dev/null
+          missing=$(find squashfs-root -type f \( -name '*.so*' -o -path '*/bin/*' \) -exec sh -c \
+            'file -L "$1" | grep -q ELF && LD_LIBRARY_PATH=squashfs-root/usr/lib ldd "$1" | grep "not found"' _ {} \; | sort -u)
+          if [ -n "$missing" ]; then echo "Missing on Ubuntu 22.04:"; echo "$missing"; exit 1; fi
+
+      - name: Check it starts
+        run: |
+          appimage=$(ls Kodama-*-x86_64.AppImage)
           set +e
           HOME=$(mktemp -d) timeout 20 xvfb-run -a "./$appimage" --appimage-extract-and-run
           code=$?
