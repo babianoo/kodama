@@ -8,6 +8,9 @@
 #include <fstream>
 #include <iterator>
 #include <stdexcept>
+#include <utility>
+
+#include "core/old_encoding.h"
 
 // ---- Text ----
 
@@ -72,12 +75,52 @@ static std::string from_utf16(std::string_view bytes, bool little){
     return out;
 }
 
-// The file's text as UTF-8, without a BOM
+// How many hiragana are in text: Japanese has them in nearly every line,
+// and text read in the wrong encoding hardly any
+static size_t count_hiragana(std::string_view text){
+    size_t count = 0;
+    for (size_t at = 0, length = 0; at < text.size(); at += length){
+        const char32_t c = decode(text, at, length);
+        if (c >= 0x3041 && c <= 0x3096) ++count;
+    }
+    return count;
+}
+
+// Whether text is UTF-8, give or take a broken character or two, which
+// aren't worth taking the whole file for something else
+static bool is_utf8(std::string_view text){
+    size_t good = 0, broken = 0;
+    for (size_t at = 0, length = 0; at < text.size(); at += length){
+        decode(text, at, length);
+        if (length > 1) ++good;
+        else if (static_cast<std::uint8_t>(text[at]) >= 0x80) ++broken;
+    }
+    return broken * 10 <= good;
+}
+
+// The file's text as UTF-8, without a BOM. Throws if it's in an encoding
+// that can't be told.
 static std::string as_utf8(std::string_view file){
     if (file.starts_with("\xEF\xBB\xBF")) return std::string(file.substr(3));
     if (file.starts_with("\xFF\xFE")) return from_utf16(file.substr(2), true);
     if (file.starts_with("\xFE\xFF")) return from_utf16(file.substr(2), false);
-    return std::string(file);
+    if (is_utf8(file)) return std::string(file);
+
+    // Many bytes are valid in both, so it's the one that reads as Japanese
+    std::string best;
+    size_t most = 0;
+    for (OldEncoding encoding : {OldEncoding::ShiftJis, OldEncoding::EucJp}){
+        std::optional<std::string> text = from_old_encoding(file, encoding);
+        if (!text) continue;
+        const size_t hiragana = count_hiragana(*text);
+        if (hiragana <= most) continue;
+        most = hiragana;
+        best = std::move(*text);
+    }
+    if (most == 0)
+        throw std::runtime_error("Kodama can't tell how its text is encoded. Open it in a text editor, save it as "
+                                 "UTF-8, then import it again.");
+    return best;
 }
 
 // Its lines, without the "\r" of a "\r\n"
@@ -168,33 +211,51 @@ static std::string clean_text(std::string_view text, bool ass, bool& drawing){
 
 // ---- SRT ----
 
+// When a cue is on screen, from its "start --> end" line. Nothing if row
+// isn't one.
+static std::optional<std::pair<double, double>> parse_cue_times(std::string_view row){
+    const size_t arrow = row.find("-->");
+    if (arrow == std::string_view::npos) return std::nullopt;
+    // After the end there can be positions, e.g. "X1:..."
+    std::string_view after = trim(row.substr(arrow + 3));
+    after = after.substr(0, after.find(' '));
+    const auto start = parse_time(row.substr(0, arrow));
+    const auto end = parse_time(after);
+    if (!start || !end) return std::nullopt;
+    return std::pair(*start, *end);
+}
+
+// Whether row is only a number, as the line above a cue's times is
+static bool is_number(std::string_view row){
+    row = trim(row);
+    return !row.empty() && std::ranges::all_of(row, [](char c){ return c >= '0' && c <= '9'; });
+}
+
 // Each cue is a number, "start --> end", then its text up to an empty
 // line. The number isn't needed: the line with "-->" is what starts one.
 static std::vector<SubtitleLine> parse_srt(std::string_view text){
     std::vector<SubtitleLine> lines;
     const std::vector<std::string_view> rows = split_lines(text);
     for (size_t i = 0; i < rows.size(); ++i){
-        const size_t arrow = rows[i].find("-->");
-        if (arrow == std::string_view::npos) continue;
-        // After the end there can be positions, e.g. "X1:..."
-        std::string_view after = trim(rows[i].substr(arrow + 3));
-        after = after.substr(0, after.find(' '));
-        const auto start = parse_time(rows[i].substr(0, arrow));
-        const auto end = parse_time(after);
-        if (!start || !end) continue;
+        const auto times = parse_cue_times(rows[i]);
+        if (!times) continue;
+
+        size_t next = i + 1;
+        while (next < rows.size() && !trim(rows[next]).empty() && !parse_cue_times(rows[next])) ++next;
+        // Stopped by the next cue's times, with no empty line in between:
+        // the line above them is its number, not this one's text
+        size_t text_end = next;
+        if (next < rows.size() && !trim(rows[next]).empty() && next > i + 1 && is_number(rows[next - 1])) --text_end;
 
         std::string body;
-        size_t j = i + 1;
-        for (; j < rows.size() && !trim(rows[j]).empty(); ++j){
-            // A cue with no empty line after it, before the next one
-            if (rows[j].find("-->") != std::string_view::npos && j + 1 < rows.size()) break;
+        for (size_t j = i + 1; j < text_end; ++j){
             if (!body.empty()) body += '\n';
             body += rows[j];
         }
-        i = j - 1;
+        i = next - 1;
         bool drawing = false;
         std::string clean = clean_text(body, false, drawing);
-        if (!clean.empty()) lines.push_back({*start, *end, std::move(clean)});
+        if (!clean.empty()) lines.push_back({times->first, times->second, std::move(clean)});
     }
     return lines;
 }
@@ -257,6 +318,14 @@ static std::vector<SubtitleLine> parse_ass(std::string_view text){
         lines.push_back({*start, *end, std::move(clean)});
     }
     return lines;
+}
+
+// ---- Showing ----
+
+std::string video_time_text(double seconds){
+    // Rounded first, so 59.96 s is "1:00.0" rather than "0:60.0"
+    const long tenths = std::lround(std::fabs(seconds) * 10);
+    return std::format("{}{}:{:02}.{}", seconds < 0 && tenths > 0 ? "-" : "", tenths / 600, tenths / 10 % 60, tenths % 10);
 }
 
 // ---- Files ----

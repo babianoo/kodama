@@ -346,6 +346,9 @@ under the waveform and kept for the next captures until you press
   the clock, so pausing the video throws it off until the next line is
   found.
 - Click a line on the subtitles to use it as the text.
+- Files in UTF-8, UTF-16, Shift-JIS and EUC-JP can be read, so older
+  Japanese ones work too. For any other, Kodama asks you to save it as
+  UTF-8.
 
 ## Using the stash
 

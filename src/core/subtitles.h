@@ -19,12 +19,17 @@ struct SubtitleLine {
 
 // The lines of an .srt or .ass (or .ssa) file's text, sorted by start.
 // Which one it is is told from the text, not the file's name. UTF-8, with
-// or without a BOM; UTF-16 with a BOM is converted. Throws if there are no
-// lines in it.
+// or without a BOM; UTF-16 with a BOM, and the Shift-JIS and EUC-JP older
+// Japanese files are in, are converted. Throws if there are no lines in
+// it, or its encoding can't be told.
 std::vector<SubtitleLine> parse_subtitles(std::string_view file);
 
 // The same for a file. Throws if it can't be read.
 std::vector<SubtitleLine> load_subtitles(const std::filesystem::path& file);
+
+// A time in the video as it's shown, to a tenth of a second, e.g.
+// "12:34.5", or "-0:03.0" before its start
+std::string video_time_text(double seconds);
 
 // The line, or the few lines in a row, of a subtitle file that say most
 // nearly what a transcript does
