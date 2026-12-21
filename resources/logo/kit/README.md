@@ -88,5 +88,6 @@ the logo-design skill's `export_variants.py` (tile `#F7F4EE`); `render_kit.py` r
 |---|---|
 | `icons/kodama.ico` | The Windows app icon: built into `kodama.exe` (`resources/kodama.rc`), and the installer's icon (`installer/kodama.iss`) |
 | `svg/kodama-logo-small.svg` | The logo on the main window's title bar, as `src/ui/logo.h` (made by `make_logo_h.py`) |
-| `svg/kodama-logo-on-dark.svg` | The Linux icon, installed as `kodama.svg` (`CMakeLists.txt`) and used by the AppImage |
+| `svg/kodama-logo-on-dark.svg` | The Linux icon, installed as `kodama.svg` (`CMakeLists.txt`) |
+| `icons/kodama-256.png` | The same as a 256 px PNG, installed as `kodama.png`: the AppImage's icon and its `.DirIcon`, which must be a PNG (`installer/make_appimage.sh`) |
 | `svg/kodama-logo.svg`, `svg/kodama-logo-on-dark.svg` | The repository's `README.md`, in light and dark mode |

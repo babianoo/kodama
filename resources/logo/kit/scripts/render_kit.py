@@ -17,6 +17,9 @@ for f in sorted(os.listdir(SVG)):
         for size in (512, 1024):
             render(os.path.join(SVG, f), os.path.join(KIT, "png", str(size), f[:-4] + ".png"), size)
 
+# the Linux icon as a PNG, 256 px: the AppImage's .DirIcon must be one (installer/make_appimage.sh)
+render(os.path.join(SVG, "kodama-logo-on-dark.svg"), os.path.join(KIT, "icons", "kodama-256.png"), 256)
+
 # favicons: the small cut
 small = os.path.join(SVG, "kodama-logo-small.svg")
 shutil.copyfile(small, os.path.join(WEB, "favicon.svg"))

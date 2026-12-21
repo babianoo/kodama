@@ -47,6 +47,11 @@ DESTDIR=$appdir cmake --install "$build"
 install -Dm644 "$onnxruntime/LICENSE" "$appdir/usr/share/licenses/kodama/onnxruntime-LICENSE.txt"
 install -Dm644 "$onnxruntime/ThirdPartyNotices.txt" \
     "$appdir/usr/share/licenses/kodama/onnxruntime-ThirdPartyNotices.txt"
+# The icon file managers show for the AppImage, which has to be a PNG: put
+# there now, as appimagetool only makes one from a PNG in the AppDir's root,
+# and linuxdeploy may put the SVG there instead
+icon=$appdir/usr/share/icons/hicolor/256x256/apps/kodama.png
+cp "$icon" "$appdir/.DirIcon"
 
 tools=$build/tools
 mkdir -p "$tools"
@@ -67,8 +72,12 @@ OUTPUT=$output \
 "$linuxdeploy" \
     --appdir "$appdir" \
     --desktop-file "$appdir/usr/share/applications/kodama.desktop" \
-    --icon-file "$appdir/usr/share/icons/hicolor/scalable/apps/kodama.svg" \
+    --icon-file "$icon" \
     --exclude-library 'libvulkan.so*' \
     --output appimage
+
+# What was packed is still in the AppDir. The AppImage catalog's test fails
+# without a PNG .DirIcon
+file -L "$appdir/.DirIcon" | grep -q 'PNG image' || { echo "The AppDir has no PNG .DirIcon" >&2; exit 1; }
 
 echo "Made $output"
