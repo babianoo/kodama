@@ -111,6 +111,9 @@ private:
     KeyHints* mode_hint = nullptr;
     // After the hints: which card was just added, until another capture
     Fl_Box* added_note = nullptr;
+    // What it says: the card's word, if any, and its deck. No deck while
+    // no card has been added from this capture.
+    std::string added_word, added_deck;
     // At the right of that row, for a stashed line only: whether adding a
     // card leaves it in the stash. Hidden once it's been taken out.
     Fl_Check_Button* keep_check = nullptr;
@@ -142,6 +145,7 @@ private:
     void add_to_anki();
     // Says card is in Anki now, after the key hints
     void show_added(const AddedCard& card);
-    // Fits the note about the card to the room keep_check leaves it
+    // Fits the note about the card to the room keep_check leaves it, and
+    // words it to fit there
     void fit_added_note();
 };

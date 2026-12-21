@@ -4,13 +4,16 @@
 #include <chrono>
 #include <format>
 #include <functional>
+#include <string>
 #include <utility>
+#include <vector>
 
 // FLTK
 #include <FL/Fl.H>
 #include <FL/Fl_Box.H>
 #include <FL/Fl_Check_Button.H>
 #include <FL/Fl_Group.H>
+#include <FL/fl_draw.H>
 
 #include "ui/audio_pane.h"
 #include "ui/bring_to_front.h"
@@ -140,7 +143,8 @@ void CaptureWindow::open(Capture new_capture, CaptureMode wanted){
     if (capture.captured_at <= 0) capture.captured_at = clock_now();
     ++opened;
     // That was another capture's card
-    added_note->copy_label("");
+    added_word.clear();
+    added_deck.clear();
     if (capture.unstash){
         keep_check->value(settings.get().general.keep_stashed);
         keep_check->show();
@@ -275,13 +279,35 @@ void CaptureWindow::add_to_anki(){
 void CaptureWindow::fit_added_note(){
     const int end = keep_check->visible() ? keep_check->x() - MARGIN : win.w() - MARGIN;
     added_note->size(std::max(0, end - added_note->x()), added_note->h());
+
+    // The longest wording that fits, so a long deck name or word doesn't
+    // cut its start off. The whole sentence is then the tooltip.
+    std::vector<std::string> wordings;
+    if (!added_deck.empty()){
+        if (added_word.empty()){
+            wordings = {std::format("Added to your {} deck.", added_deck), std::format("Added to {}.", added_deck),
+                        "Added."};
+        } else {
+            wordings = {std::format("Added. {} is in your {} deck.", added_word, added_deck),
+                        std::format("{} is in your {} deck.", added_word, added_deck),
+                        std::format("Added {} to {}.", added_word, added_deck), std::format("Added {}.", added_word),
+                        "Added."};
+        }
+    }
+    // An inside label is drawn 3 px in from each side
+    const int room = added_note->w() - 6;
+    fl_font(added_note->labelfont(), added_note->labelsize());
+    size_t chosen = 0;
+    while (chosen + 1 < wordings.size() && fl_width(wordings[chosen].c_str()) > room) ++chosen;
+    added_note->copy_label(wordings.empty() ? "" : label_text(wordings[chosen]).c_str());
+    added_note->copy_tooltip(chosen > 0 ? wordings.front().c_str() : nullptr);
     win.redraw();
 }
 
 void CaptureWindow::show_added(const AddedCard& card){
-    added_note->copy_label(card.word.empty() ? std::format("Added to your {} deck.", label_text(card.deck)).c_str()
-                           : std::format("Added. {} is in your {} deck.", label_text(card.word), label_text(card.deck)).c_str());
-    win.redraw();
+    added_word = card.word;
+    added_deck = card.deck;
+    fit_added_note();
 }
 
 void CaptureWindow::on_close(Fl_Widget*, void* data){
