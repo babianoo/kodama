@@ -8,7 +8,6 @@ see the sets below), so keep those ids when editing it; Inkscape does unless an 
 Writes into <out>:
   kodama-logo.svg            full colour master (clean: no editor data, transforms baked, 2 decimals)
   kodama-logo-flat.svg       five brand colours, no shading
-  kodama-logo-on-dark.svg    full colour with a shirt-white keyline, for dark backgrounds
   kodama-logo-ink.svg        one colour, ink, real holes (transparent inside)
   kodama-logo-black.svg      one colour, black
   kodama-logo-white.svg      one colour, white, for dark backgrounds
@@ -206,13 +205,6 @@ mono_d = pathops_d(ink)
 for name, colour in (("ink", INK), ("black", "#000000"), ("white", "#FFFFFF")):
     write(f"kodama-logo-{name}.svg", svg_doc(f'<path d="{mono_d}" fill="{colour}"/>'))
 
-# ---------- on dark: full colour with a shirt-white keyline round the silhouette ----------
-halo = pathops.Path(); halo.addPath(silhouette)
-halo.stroke(9, pathops.LineCap.ROUND_CAP, pathops.LineJoin.ROUND_JOIN, 4)
-halo.convertConicsToQuads()
-halo = op(halo, silhouette, U)
-write("kodama-logo-on-dark.svg", svg_doc(f'<path d="{pathops_d(halo)}" fill="{CREAM}"/>' + master))
-
 # ---------- small cut, for 16-32 px ----------
 # Same drawing, simplified: no shading, streaks, midribs, tiny eye or spiral; heavier outlines,
 # bigger eyes; gold leaves in one colour. Cropped tight so the mark fills the icon.
@@ -243,16 +235,11 @@ mx, my = (sp[0] + sp[2]) / 2, (sp[1] + sp[3]) / 2 + DY
 curl = f"M{fmt(mx-10)} {fmt(my-6)} Q{fmt(mx-9)} {fmt(my+10)} {fmt(mx+6)} {fmt(my+6)}"
 small.append(f'<path d="{curl}" fill="none" stroke="{INK}" stroke-width="14" stroke-linecap="round"/>')
 small.append(f'<path d="{curl}" fill="none" stroke="{CREAM}" stroke-width="6.5" stroke-linecap="round"/>')
-# a thin shirt-white keyline behind it, so it keeps its shape on dark taskbars and tabs
-key = pathops.Path(); key.addPath(small_sil)
-key.stroke(16, pathops.LineCap.ROUND_CAP, pathops.LineJoin.ROUND_JOIN, 4)
-key.convertConicsToQuads()
-key = op(key, small_sil, U)
-x0, y0, x1, y1 = key.bounds
-side = math.ceil(max(x1 - x0, y1 - y0) + 2)
+# cropped to its own outline, with a pixel's worth of room at 16 px
+x0, y0, x1, y1 = small_sil.bounds
+side = math.ceil(max(x1 - x0, y1 - y0) + 4)
 cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-small_body = f'<path d="{pathops_d(key)}" fill="{CREAM}"/>' + "".join(small)
-write("kodama-logo-small.svg", svg_doc(small_body, vb=f"{round(cx - side/2)} {round(cy - side/2)} {side} {side}"))
+write("kodama-logo-small.svg", svg_doc("".join(small), vb=f"{round(cx - side/2)} {round(cy - side/2)} {side} {side}"))
 print("silhouette bounds", [round(v, 1) for v in silhouette.bounds])
 
 print("kit written to", OUT)

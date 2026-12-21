@@ -12,8 +12,8 @@ svg = svg.replace('"', "'")                     # so it sits in a C string witho
 header = f'''#pragma once
 
 // Kodama's logo, the small cut: the denim acorn with its cognac cap, three
-// gold leaves and shirt-white eyes, in heavy ink outlines with a thin
-// shirt-white keyline, drawn to read at 16 to 32 px. Made by
+// gold leaves and shirt-white eyes, in heavy ink outlines, drawn to read
+// at 16 to 32 px. Made by
 // resources/logo/kit/scripts/make_logo_h.py from
 // resources/logo/kit/svg/kodama-logo-small.svg, the same drawing as the app
 // icon's small sizes: change it there and run that again, rather than

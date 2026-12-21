@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="resources/logo/kit/svg/kodama-logo-on-dark.svg">
-    <img src="resources/logo/kit/svg/kodama-logo.svg" width="160" alt="Kodama's logo: a little denim acorn with a cognac cap, three gold leaves for hair, oval eyes and a spiral mouth">
-  </picture>
+  <img src="resources/logo/kit/svg/kodama-logo.svg" width="160" alt="Kodama's logo: a little denim acorn with a cognac cap, three gold leaves for hair, oval eyes and a spiral mouth">
 </p>
 
 <h1 align="center">Kodama</h1>

@@ -571,10 +571,9 @@ if(NOT WIN32)
             RENAME IBMPlexSansJP-OFL.txt)
     install(FILES LICENSE THIRD-PARTY-NOTICES.txt DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/kodama)
     install(FILES resources/linux/kodama.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
-    # The logo with its shirt-white keyline, which keeps its shape on dark
-    # panels and docks as well as light ones: as an SVG, and as a 256 px PNG
-    # for what takes no SVG, like the AppImage's .DirIcon
-    install(FILES resources/logo/kit/svg/kodama-logo-on-dark.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
+    # The logo as an SVG, and as a 256 px PNG for what takes no SVG, like
+    # the AppImage's .DirIcon
+    install(FILES resources/logo/kit/svg/kodama-logo.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
             RENAME kodama.svg)
     install(FILES resources/logo/kit/icons/kodama-256.png DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps
             RENAME kodama.png)
