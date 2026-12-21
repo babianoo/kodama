@@ -37,6 +37,7 @@
 #include "ui/global_hotkey.h"
 #include "ui/history_store.h"
 #include "ui/icons.h"
+#include "ui/label_text.h"
 #include "ui/model_downloader.h"
 #include "ui/radio_button.h"
 #include "ui/settings_store.h"
@@ -129,12 +130,12 @@ static void set_items(Fl_Choice& choice, const std::vector<std::string>& labels,
         // add() reads '/', '&', '\' and more in a label as menu syntax,
         // and a device or deck name can have them. So each is added as a
         // unique placeholder (add() replaces an item with the same label),
-        // then replace() sets the text as it is. Only '&' still means
-        // something when drawn, underlining the next letter, so it's
-        // doubled.
+        // then replace() sets the text as it is. '&' and '@' still mean
+        // something when drawn, underlining the next letter and a symbol,
+        // so they're doubled.
         const int index = choice.add(std::format("item{}", i).c_str());
         std::string text;
-        for (char c : labels[i]){
+        for (char c : label_text(labels[i])){
             text += c;
             if (c == '&') text += '&';
         }
@@ -1021,7 +1022,7 @@ void SettingsWindow::refresh_buffer(){
         buffer_status->copy_label("Off. Nothing is recorded.");
         buffer_status->labelcolor(DIM);
     } else {
-        buffer_status->copy_label(std::format("Not recording: {}", capturer.error()).c_str());
+        buffer_status->copy_label(std::format("Not recording: {}", label_text(capturer.error())).c_str());
         buffer_status->labelcolor(ERROR_COLOR);
     }
     buffer_status->redraw();
@@ -1175,7 +1176,7 @@ void SettingsWindow::refresh_anki(){
         // Its first line, which says what happened; the details, under it,
         // in the tooltip
         const std::string error = e.what();
-        anki_status->copy_label(error.substr(0, error.find('\n')).c_str());
+        anki_status->copy_label(label_text(error.substr(0, error.find('\n'))).c_str());
         anki_status->copy_tooltip(error.c_str());
         anki_status->labelcolor(ERROR_COLOR);
     }
@@ -1227,7 +1228,7 @@ void SettingsWindow::on_note_type_chosen(Fl_Widget*, void* data){
         self->field_names = note_type_fields(note_type);
     } catch (const std::exception& e){
         self->field_names.clear();
-        fl_alert("Couldn't list the note type's fields:\n\n%s", e.what());
+        fl_alert("Couldn't list the note type's fields:\n\n%s", label_text(e.what()).c_str());
     }
     // The old note type's fields mean nothing in this one, so each part
     // goes where its name fits best, to be checked and changed

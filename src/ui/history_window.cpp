@@ -111,9 +111,12 @@ HistoryWindow::HistoryWindow(HistoryStore& history, SettingsStore& settings,
     table->on_activate([this](const std::string& query, Api api){ this->search(query, api); });
     table->on_delete([this](const std::string& query, Api api){
         const int row = table->selected_row();
+        const std::optional<TimeRange> range = shown_range;
         this->history.remove(query, api);
-        // The one that took its place, so Delete can be pressed again
-        table->select(row);
+        // The one that took its place, so Delete can be pressed again. Not
+        // after the range's last one: refresh() shows every search then,
+        // and pressing it again would delete one of another day.
+        if (shown_range == range) table->select(row);
     });
 
     details = new SmoothScroll(0, 0, win.w(), DETAILS_H);

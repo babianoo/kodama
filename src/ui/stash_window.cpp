@@ -22,6 +22,7 @@
 #include "core/local_time.h"
 #include "core/stash.h"
 #include "ui/fit_line.h"
+#include "ui/label_text.h"
 #include "ui/smooth_scroll.h"
 #include "ui/stash_store.h"
 #include "ui/theme.h"
@@ -365,7 +366,7 @@ void StashWindow::refresh(){
 
     if (stash.last_error().empty()) error_box->hide();
     else {
-        error_box->copy_label(std::format("The last stash didn't work. {}", stash.last_error()).c_str());
+        error_box->copy_label(std::format("The last stash didn't work. {}", label_text(stash.last_error())).c_str());
         error_box->show();
     }
     // Moves the rows with it; fit_rows() then fits them to its new height

@@ -16,6 +16,7 @@
 #include "ui/bring_to_front.h"
 #include "ui/card_window.h"
 #include "ui/key_hint.h"
+#include "ui/label_text.h"
 #include "ui/lookup_panels.h"
 #include "ui/mode_switch.h"
 #include "ui/screen_pane.h"
@@ -278,8 +279,8 @@ void CaptureWindow::fit_added_note(){
 }
 
 void CaptureWindow::show_added(const AddedCard& card){
-    added_note->copy_label(card.word.empty() ? std::format("Added to your {} deck.", card.deck).c_str()
-                           : std::format("Added. {} is in your {} deck.", card.word, card.deck).c_str());
+    added_note->copy_label(card.word.empty() ? std::format("Added to your {} deck.", label_text(card.deck)).c_str()
+                           : std::format("Added. {} is in your {} deck.", label_text(card.word), label_text(card.deck)).c_str());
     win.redraw();
 }
 

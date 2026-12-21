@@ -39,15 +39,34 @@ static bool is_filler(char32_t c){
         || c == 0x00A0;                     // No-break space
 }
 
-std::string lookup_text(std::string_view selection){
-    // The first byte past the leading filler, and the end of the last code
-    // point that isn't filler
-    size_t begin = selection.size(), end = 0;
-    for (size_t at = 0, length = 0; at < selection.size(); at += length){
-        if (is_filler(decode(selection, at, length))) continue;
-        if (begin == selection.size()) begin = at;
+static bool is_space(char32_t c){
+    return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == 0x3000 || c == 0x00A0;
+}
+
+// text without the code points around it that drop says to take off
+template <typename Drop>
+static std::string stripped(std::string_view text, const Drop& drop){
+    // The first byte past the leading ones, and the end of the last code
+    // point that stays
+    size_t begin = text.size(), end = 0;
+    for (size_t at = 0, length = 0; at < text.size(); at += length){
+        if (drop(decode(text, at, length))) continue;
+        if (begin == text.size()) begin = at;
         end = at + length;
     }
     if (begin >= end) return "";
-    return std::string(selection.substr(begin, end - begin));
+    return std::string(text.substr(begin, end - begin));
+}
+
+std::string lookup_text(std::string_view selection){
+    return stripped(selection, is_filler);
+}
+
+std::string trimmed_text(std::string_view typed){
+    return stripped(typed, is_space);
+}
+
+std::string search_text(std::string_view typed){
+    std::string word = stripped(typed, [](char32_t c){ return is_space(c) || (c >= 0x80 && is_filler(c)); });
+    return word.empty() ? trimmed_text(typed) : word;
 }

@@ -22,6 +22,7 @@
 #include "core/transcriber.h"
 #include "core/whisper_models.h"
 #include "ui/key_hint.h"
+#include "ui/label_text.h"
 #include "ui/lookup_panels.h"
 #include "ui/settings_store.h"
 #include "ui/shared_transcriber.h"
@@ -234,7 +235,7 @@ void AudioPane::open(std::vector<float> new_audio, int new_rate, int selection_s
             subtitle_track->sync(std::nullopt);
             show_sync_time();
         }
-        subtitle_info->copy_label(std::format("{} · {} lines{}", subtitles_name, subtitles.size(),
+        subtitle_info->copy_label(std::format("{} · {} lines{}", label_text(subtitles_name), subtitles.size(),
                                               video_minus_clock ? "" : " · Transcribe a line to sync them").c_str());
     }
 
@@ -485,7 +486,7 @@ void AudioPane::show_transcript(const Transcript& new_transcript){
 
     const std::optional<SubtitleMatch> match = match_subtitles(subtitles, transcript, near);
     if (!match){
-        subtitle_info->copy_label(std::format("No line in {} is like the transcript", subtitles_name).c_str());
+        subtitle_info->copy_label(std::format("No line in {} is like the transcript", label_text(subtitles_name)).c_str());
         subtitle_info->redraw();
         return show_whisper();
     }
@@ -544,7 +545,7 @@ void AudioPane::import_subtitles(){
         loaded = load_subtitles(path);
     } catch (const std::exception& e){
         // Modal: waits for OK before returning
-        fl_alert("Couldn't import the subtitles from %s:\n\n%s", utf8_string(path.filename()).c_str(), e.what());
+        fl_alert("Couldn't import the subtitles from %s:\n\n%s", label_text(utf8_string(path.filename())).c_str(), e.what());
         return;
     }
     subtitles = std::move(loaded);
@@ -557,7 +558,7 @@ void AudioPane::import_subtitles(){
     subtitle_track->lines(&subtitles);
     subtitle_track->sync(std::nullopt);
     show_sync_time();
-    subtitle_info->copy_label(std::format("{} · {} lines · Transcribe a line to sync them", subtitles_name,
+    subtitle_info->copy_label(std::format("{} · {} lines · Transcribe a line to sync them", label_text(subtitles_name),
                                           subtitles.size()).c_str());
     show_subtitle_area(true);
 
@@ -618,11 +619,7 @@ void AudioPane::show_sync_time(){
         sync_time->copy_label("not synced");
         sync_time->labelcolor(DIM);
     } else {
-        // As "12:34.5"
-        const double magnitude = std::fabs(*sync);
-        const int minutes = static_cast<int>(magnitude / 60);
-        sync_time->copy_label(std::format("{}{}:{:04.1f}", *sync < 0 ? "-" : "", minutes,
-                                          magnitude - minutes * 60).c_str());
+        sync_time->copy_label(video_time_text(*sync).c_str());
         sync_time->labelcolor(FL_FOREGROUND_COLOR);
     }
     sync_time->redraw();

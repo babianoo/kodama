@@ -76,6 +76,9 @@ if(NOT WIN32)
     # For screenshots from the desktop's screenshot portal, which saves them
     # as PNG. libpng is usually there already, since FLTK loads PNGs with it.
     find_package(PNG REQUIRED)
+    # To read subtitles in Shift-JIS or EUC-JP. It's part of glibc; Windows
+    # has functions of its own for it.
+    find_package(Iconv REQUIRED)
     # sd-bus, to talk to the portal over D-Bus. Without it the app only
     # takes screenshots with grim, so only on wlroots desktops.
     pkg_check_modules(LIBSYSTEMD QUIET IMPORTED_TARGET libsystemd)
@@ -217,8 +220,10 @@ add_executable(kodama
     src/core/lookup_text.cpp
     src/core/loudness.cpp
     src/core/media_encoding.cpp
+    src/core/mymemory.cpp
     src/core/ocr_models.cpp
     src/core/ocr_text.cpp
+    src/core/old_encoding.cpp
     src/core/pitch_accent.cpp
     src/core/text_reader.cpp
     src/core/verified_download.cpp
@@ -267,6 +272,7 @@ add_executable(kodama
     src/ui/history_window.cpp
     src/ui/jisho_format.cpp
     src/ui/key_hint.cpp
+    src/ui/label_text.cpp
     src/ui/lookup_panels.cpp
     src/ui/main_window.cpp
     src/ui/mode_switch.cpp
@@ -372,7 +378,7 @@ if(WAYLAND_CLIENT_FOUND)
     target_compile_definitions(kodama PRIVATE HAVE_WAYLAND_CLIENT)
 endif()
 if(NOT WIN32)
-    target_link_libraries(kodama PRIVATE PNG::PNG)
+    target_link_libraries(kodama PRIVATE PNG::PNG Iconv::Iconv)
 endif()
 if(LIBSYSTEMD_FOUND)
     target_link_libraries(kodama PRIVATE PkgConfig::LIBSYSTEMD)
@@ -671,9 +677,19 @@ target_include_directories(structured_content_test PRIVATE ${CMAKE_SOURCE_DIR}/s
 target_link_libraries(structured_content_test PRIVATE nlohmann_json::nlohmann_json)
 add_test(NAME structured_content COMMAND structured_content_test)
 
-add_executable(subtitles_test tests/subtitles_test.cpp src/core/subtitles.cpp)
+# Nothing is sent: MyMemory's answers are made up
+add_executable(mymemory_test tests/mymemory_test.cpp src/core/mymemory.cpp src/core/http.cpp)
+target_compile_options(mymemory_test PRIVATE -Wall -Wextra)
+target_include_directories(mymemory_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(mymemory_test PRIVATE CURL::libcurl nlohmann_json::nlohmann_json)
+add_test(NAME mymemory COMMAND mymemory_test)
+
+add_executable(subtitles_test tests/subtitles_test.cpp src/core/subtitles.cpp src/core/old_encoding.cpp)
 target_compile_options(subtitles_test PRIVATE -Wall -Wextra)
 target_include_directories(subtitles_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+if(NOT WIN32)
+    target_link_libraries(subtitles_test PRIVATE Iconv::Iconv)
+endif()
 add_test(NAME subtitles COMMAND subtitles_test)
 
 add_executable(transcript_test tests/transcript_test.cpp src/core/transcript.cpp)

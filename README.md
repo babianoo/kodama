@@ -346,6 +346,9 @@ under the waveform and kept for the next captures until you press
   the clock, so pausing the video throws it off until the next line is
   found.
 - Click a line on the subtitles to use it as the text.
+- Files in UTF-8, UTF-16, Shift-JIS and EUC-JP can be read, so older
+  Japanese ones work too. For any other, Kodama asks you to save it as
+  UTF-8.
 
 ## Using the stash
 
@@ -515,8 +518,12 @@ free one is enough for watching:
 
 Every line is then translated as soon as it's there. To make the quota
 last, untick **Translate automatically** and press Translate (Ctrl+T)
-only when you need it. Without a key, MyMemory on the main window still
-translates searches, with no key, but less well.
+only when you need it.
+
+Without a key, [MyMemory](https://mymemory.translated.net) in the main
+window's **+** menu still translates what you type there, but less well.
+It allows a few thousand characters a day for free. It only translates
+from Japanese, and the capture window doesn't use it.
 
 ### How cards get into Anki
 
@@ -533,6 +540,8 @@ made by hand. So:
 - Cards are tagged `kodama`, so you can find them all with `tag:kodama`
   in Anki's browser.
 - Sync Anki as usual to get them on your phone.
+- A Kodama card needs its word, since Anki doesn't take a card whose first
+  field is empty: look one up, or type it in **Word**.
 - The app points out *duplicate* cards if it spots one in your deck.
   You can choose to "Add anyway".
 
