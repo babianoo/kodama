@@ -540,6 +540,8 @@ made by hand. So:
 - Cards are tagged `kodama`, so you can find them all with `tag:kodama`
   in Anki's browser.
 - Sync Anki as usual to get them on your phone.
+- A Kodama card needs its word, since Anki doesn't take a card whose first
+  field is empty: look one up, or type it in **Word**.
 - The app points out *duplicate* cards if it spots one in your deck.
   You can choose to "Add anyway".
 

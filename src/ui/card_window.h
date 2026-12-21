@@ -103,6 +103,8 @@ public:
 
 private:
     SettingsStore& settings;
+    // From settings.add_listener
+    int settings_listener = -1;
 
     // Owned by CardWindow as a member, so no new/delete anywhere. Closing
     // it (or Escape) hides it.
@@ -200,7 +202,8 @@ private:
     void restore_crop();
     // Remembers the crop for the next card
     void save_crop();
-    // Shows where the card will go, as the settings are now
+    // Shows where the card will go, as the settings are now, or what's
+    // missing for it
     void refresh_destination();
     // The draft's accents that fit the reading as it's typed now (a word
     // in kana is its own reading): those an edited reading still has the

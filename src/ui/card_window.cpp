@@ -24,6 +24,7 @@
 #include "core/clip_player.h"
 #include "core/kodama_note_type.h"
 #include "core/local_time.h"
+#include "core/lookup_text.h"
 #include "core/loudness.h"
 #include "core/media_encoding.h"
 #include "core/settings.h"
@@ -33,6 +34,7 @@
 #include "ui/crop_view.h"
 #include "ui/frame_strip.h"
 #include "ui/jisho_format.h"
+#include "ui/label_text.h"
 #include "ui/settings_store.h"
 #include "ui/theme.h"
 #include "ui/window_place.h"
@@ -116,6 +118,19 @@ static std::string duplicate_question(const AnkiNote& note, const AnkiSettings& 
         return std::format("You already have a card for {}.\n\n{}", html_to_text(value), ADD_TOO);
     return std::format("Anki already has a card like this one: the first field of its note is the same.\n\n{}",
                        ADD_TOO);
+}
+
+// The name of the note type's first field if note has nothing for it, which
+// Anki refuses. Empty if it has something. Throws like anki_connect.h.
+static std::string empty_first_field(const AnkiNote& note){
+    const std::vector<std::string> names = anki_model_field_names(note.model);
+    if (names.empty()) return {};
+    for (const auto& [name, html] : note.fields){
+        if (name != names.front()) continue;
+        // A picture counts too, though it has no text
+        if (html.find("<img") != std::string::npos || !trimmed_text(html_to_text(html)).empty()) return {};
+    }
+    return names.front();
 }
 
 // Behind all the rest, the size of the window, drawing nothing: it has the
@@ -320,9 +335,17 @@ CardWindow::CardWindow(SettingsStore& settings) : settings(settings){
     win.add_title_bar();
     win.callback(on_close, this);
     remember_place(win, settings, &WindowPlaces::card);
+
+    // E.g. the deck chosen while the card waits, as the window says to
+    settings_listener = settings.add_listener([this]{
+        if (!win.shown()) return;
+        refresh_destination();
+        refresh_pitch();
+    });
 }
 
 CardWindow::~CardWindow(){
+    settings.remove_listener(settings_listener);
     Fl::remove_timeout(on_play_tick, this);
     Fl::remove_timeout(on_word_settled, this);
 }
@@ -382,8 +405,15 @@ void CardWindow::refresh_destination(){
         destination->copy_label("Choose a deck and note type in Settings > Anki first.");
         destination->labelcolor(ERROR_RED);
         add_btn->deactivate();
+    } else if (anki.note_type == KODAMA_NOTE_TYPE && anki.word_field == kodama_field(CardPart::Word)
+               && trimmed_text(word_input->value()).empty()){
+        // Said before it's pressed. add() checks it for every note type.
+        destination->copy_label("Type the card's word first: Anki needs one.");
+        destination->labelcolor(ERROR_RED);
+        add_btn->activate();
     } else {
-        destination->copy_label(std::format("Goes to {}, as a {} card", anki.deck, anki.note_type).c_str());
+        destination->copy_label(std::format("Goes to {}, as a {} card", label_text(anki.deck),
+                                            label_text(anki.note_type)).c_str());
         destination->labelcolor(DIM);
         add_btn->activate();
     }
@@ -520,6 +550,7 @@ const WordAudio* CardWindow::word_audio_for_card() const {
 void CardWindow::on_word_edited(Fl_Widget*, void* data){
     // The pitch is drawn on the reading as it's typed, at once: it's quick
     static_cast<CardWindow*>(data)->refresh_pitch();
+    static_cast<CardWindow*>(data)->refresh_destination();
     Fl::remove_timeout(on_word_settled, data);
     Fl::add_timeout(WORD_SETTLE, on_word_settled, data);
 }
@@ -692,28 +723,42 @@ void CardWindow::add(){
             }
         }
 
+        // Named by what it is, so a word's audio is stored once
+        if (word_audio_file) card.word_audio_file = word_audio_filename(*word_audio_file);
+        if (!anki.audio_field.empty() && !draft.audio.empty() && audio_check->value())
+            card.audio_file = std::format("{}_{}.wav", TAG, stamp);
+        if (!anki.picture_field.empty() && !screenshot.empty()) card.picture_file = std::format("{}_{}.jpg", TAG, stamp);
+        const AnkiNote note{.deck = anki.deck, .model = anki.note_type, .fields = format_card(card, anki), .tags = {TAG}};
+
+        // Anki takes no note whose first field is empty, e.g. the Kodama
+        // note type's without a word. Said here, with what to do, since
+        // Anki only says that the note is empty.
+        if (const std::string first = empty_first_field(note); !first.empty()){
+            win.cursor(FL_CURSOR_DEFAULT);
+            const bool is_word = first == anki.word_field;
+            fl_alert("%s", label_text(is_word
+                ? std::format("Anki needs the card's word: it's the first field of the {} note type, which can't be "
+                              "empty.\n\nType it in Word, then add the card again.", anki.note_type)
+                : std::format("Nothing on this card goes in {}, the first field of the {} note type, and Anki doesn't "
+                              "take a card where that's empty.\n\nSettings > Anki says what goes in each field.",
+                              first, anki.note_type)).c_str());
+            if (is_word) word_input->take_focus();
+            return;
+        }
+
         // Stored first, so the note can show them. If the note is then
         // refused, they stay in the media folder unused until Anki's Check
         // Media removes them.
-        if (word_audio_file){
-            // Named by what it is, so a word's audio is stored once
-            card.word_audio_file = word_audio_filename(*word_audio_file);
-            anki_store_media(card.word_audio_file, word_audio_file->data);
-        }
-        if (!anki.audio_field.empty() && !draft.audio.empty() && audio_check->value()){
-            card.audio_file = std::format("{}_{}.wav", TAG, stamp);
-            anki_store_media(card.audio_file, encode_wav(draft.audio, draft.rate));
-        }
-        if (!anki.picture_field.empty() && !screenshot.empty()){
-            card.picture_file = std::format("{}_{}.jpg", TAG, stamp);
+        if (!card.word_audio_file.empty()) anki_store_media(card.word_audio_file, word_audio_file->data);
+        if (!card.audio_file.empty()) anki_store_media(card.audio_file, encode_wav(draft.audio, draft.rate));
+        if (!card.picture_file.empty()){
             const Image picture = shrink_to_height(crop(screenshot, crop_view->crop()), PICTURE_MAX_H);
             anki_store_media(card.picture_file, encode_jpeg(picture, anki.picture_quality));
         }
-        const AnkiNote note{.deck = anki.deck, .model = anki.note_type, .fields = format_card(card, anki), .tags = {TAG}};
         try {
             anki_add_note(note);
         } catch (const AnkiDuplicateError&){
-            const std::string question = duplicate_question(note, anki);
+            const std::string question = label_text(duplicate_question(note, anki));
             win.cursor(FL_CURSOR_DEFAULT);
             // Cancel leaves the window as it is, like an error does
             if (fl_choice("%s", "Cancel", "Add Anyway", nullptr, question.c_str()) != 1) return;
@@ -726,7 +771,7 @@ void CardWindow::add(){
         win.cursor(FL_CURSOR_DEFAULT);
         // Modal: waits for OK before returning. The window stays, so
         // nothing typed is lost.
-        fl_alert("Couldn't add the card. It's still here, as you left it.\n\n%s", e.what());
+        fl_alert("Couldn't add the card. It's still here, as you left it.\n\n%s", label_text(e.what()).c_str());
         return;
     }
     const AddedCard added_card{.word = card.word, .deck = anki.deck};
