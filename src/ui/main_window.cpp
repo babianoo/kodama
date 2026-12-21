@@ -20,6 +20,8 @@
 #include <FL/fl_draw.H>
 
 #include "core/deepl.h"
+#include "core/lookup_text.h"
+#include "core/mymemory.h"
 #include "core/recorder.h"
 #include "core/settings.h"
 #include "core/whisper_models.h"
@@ -508,13 +510,11 @@ void MainWindow::remember_api(){
 
 void MainWindow::search(){
     // Without the spaces and line breaks around it, so "兄弟 " and "兄弟"
-    // are one search in the history
-    std::string keyword = search_bar->text();
-    keyword.erase(keyword.find_last_not_of(" \t\r\n") + 1);
-    keyword.erase(0, keyword.find_first_not_of(" \t\r\n"));
-    if (keyword.empty()) return;
-
+    // are one search in the history. A word is also looked up without the
+    // punctuation around it, e.g. 食べる。 copied from a sentence.
     const Api api = search_bar->api();
+    std::string keyword = api == Api::Jisho ? search_text(search_bar->text()) : trimmed_text(search_bar->text());
+    if (keyword.empty()) return;
 
     // Translated before: shown from the history, without asking DeepL,
     // so it doesn't use up the monthly quota. Works without a key too.
@@ -537,11 +537,6 @@ void MainWindow::search(){
     search_bar->collapse();
     move_bar_to_top();
 
-    if (api == Api::MyMemory){
-        show_text("MyMemory isn't connected yet. Pick Jisho or DeepL in the + menu.");
-        return;
-    }
-
     const unsigned id = ++latest_search;
 
     if (cached){
@@ -552,7 +547,7 @@ void MainWindow::search(){
     }
 
     // Not the keyword itself: a long paragraph would fill the results area
-    show_text(api == Api::DeepL ? "Translating..." : "Searching...");
+    show_text(api == Api::Jisho ? "Searching..." : "Translating...");
 
     // The request can take seconds, and FLTK only redraws between
     // callbacks, so doing it here would freeze the window. The thread gets
@@ -561,6 +556,7 @@ void MainWindow::search(){
         auto* result = new SearchResult{.win = this, .id = id, .keyword = keyword, .api = api};
         try {
             if (api == Api::DeepL) result->translation = deepl_translate(keyword, deepl_key);
+            else if (api == Api::MyMemory) result->translation = mymemory_translate(keyword);
             // The whole of what's typed, not just its start
             else result->entries = look_up_word(keyword, false).entries;
         } catch (const std::exception& e){
@@ -643,8 +639,8 @@ void MainWindow::show_result(const SearchResult& result){
 
     if (!result.error.empty()){
         // Not the keyword for a translation: it can be a whole paragraph
-        show_text(result.api == Api::DeepL ? std::format("Couldn't translate it.\n\n{}", result.error)
-                                           : std::format("Couldn't look up {}.\n\n{}", result.keyword, result.error));
+        show_text(result.api == Api::Jisho ? std::format("Couldn't look up {}.\n\n{}", result.keyword, result.error)
+                                           : std::format("Couldn't translate it.\n\n{}", result.error));
     } else if (result.translation){
         show_text(*result.translation);
         history.add(result.keyword, result.api, result.translation);

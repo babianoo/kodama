@@ -515,8 +515,12 @@ free one is enough for watching:
 
 Every line is then translated as soon as it's there. To make the quota
 last, untick **Translate automatically** and press Translate (Ctrl+T)
-only when you need it. Without a key, MyMemory on the main window still
-translates searches, with no key, but less well.
+only when you need it.
+
+Without a key, [MyMemory](https://mymemory.translated.net) in the main
+window's **+** menu still translates what you type there, but less well.
+It allows a few thousand characters a day for free. It only translates
+from Japanese, and the capture window doesn't use it.
 
 ### How cards get into Anki
 

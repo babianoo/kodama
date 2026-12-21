@@ -264,6 +264,7 @@ Page searching(){
     p.bullet("The + at the bar's left picks how to search. Jisho looks words up in the dictionary that comes with "
              "Kodama, and on jisho.org when it has nothing, e.g. for English.");
     p.bullet("DeepL translates the whole text, with your key from Settings > General.");
+    p.bullet("MyMemory translates Japanese text without a key, but less well, and only so much a day.");
     p.bullet("Record Input, also under +, records you through the microphone and puts what you said in the bar. "
              "Click the red button to stop. Check the text before searching: whisper can get words wrong.");
     p.end_list();
@@ -339,8 +340,8 @@ Page tips(){
     p.heading("What stays on your computer");
     p.para("The last seconds of audio and the screenshots are only kept in memory, unless you stash a line or make "
            "a card. Turning speech into text and reading the screen run on your computer. What leaves it: words "
-           "looked up on jisho.org, text sent to DeepL, word audio once you turn it on, and the cards you add to "
-           "your own Anki. And at each start, Kodama asks GitHub whether a newer version is out, sending nothing "
+           "looked up on jisho.org, text sent to DeepL or MyMemory, word audio once you turn it on, and the cards "
+           "you add to your own Anki. And at each start, Kodama asks GitHub whether a newer version is out, sending nothing "
            "but the request; Settings > Sources turns that off.");
     return p;
 }

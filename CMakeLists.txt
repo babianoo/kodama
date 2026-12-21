@@ -217,6 +217,7 @@ add_executable(kodama
     src/core/lookup_text.cpp
     src/core/loudness.cpp
     src/core/media_encoding.cpp
+    src/core/mymemory.cpp
     src/core/ocr_models.cpp
     src/core/ocr_text.cpp
     src/core/pitch_accent.cpp
@@ -670,6 +671,13 @@ target_compile_options(structured_content_test PRIVATE -Wall -Wextra)
 target_include_directories(structured_content_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(structured_content_test PRIVATE nlohmann_json::nlohmann_json)
 add_test(NAME structured_content COMMAND structured_content_test)
+
+# Nothing is sent: MyMemory's answers are made up
+add_executable(mymemory_test tests/mymemory_test.cpp src/core/mymemory.cpp src/core/http.cpp)
+target_compile_options(mymemory_test PRIVATE -Wall -Wextra)
+target_include_directories(mymemory_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(mymemory_test PRIVATE CURL::libcurl nlohmann_json::nlohmann_json)
+add_test(NAME mymemory COMMAND mymemory_test)
 
 add_executable(subtitles_test tests/subtitles_test.cpp src/core/subtitles.cpp)
 target_compile_options(subtitles_test PRIVATE -Wall -Wextra)
