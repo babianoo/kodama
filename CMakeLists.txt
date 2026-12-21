@@ -321,7 +321,7 @@ if(WIN32)
     target_link_libraries(kodama PRIVATE dbghelp)
     # Built again when a font or the version changes
     set_source_files_properties(resources/kodama.rc PROPERTIES
-        OBJECT_DEPENDS "${FONT_FILES};${CMAKE_SOURCE_DIR}/resources/app_icon.ico;${VERSION_HEADER}")
+        OBJECT_DEPENDS "${FONT_FILES};${CMAKE_SOURCE_DIR}/resources/logo/kit/icons/kodama.ico;${VERSION_HEADER}")
 else()
     pkg_check_modules(FONTCONFIG QUIET IMPORTED_TARGET fontconfig)
     if(FONTCONFIG_FOUND)
@@ -571,7 +571,9 @@ if(NOT WIN32)
             RENAME IBMPlexSansJP-OFL.txt)
     install(FILES LICENSE THIRD-PARTY-NOTICES.txt DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/kodama)
     install(FILES resources/linux/kodama.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
-    install(FILES resources/logo/logo.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
+    # The logo with its shirt-white keyline, which keeps its shape on dark
+    # panels and docks as well as light ones
+    install(FILES resources/logo/kit/svg/kodama-logo-on-dark.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
             RENAME kodama.svg)
 endif()
 

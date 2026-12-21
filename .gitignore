@@ -4,6 +4,8 @@ build/
 build-dist/
 build-appimage/
 testing/
+# The Python environment the logo kit is rebuilt with (resources/logo/kit/README.md)
+/.venv/
 # Left by whisper.cpp's CMake linker check (cc -Wl,-v) in the folder
 # CMake is run from
 /a.exe
