@@ -77,7 +77,7 @@ void FramedWindow::resize(int x, int y, int w, int h){
 
 // The logo on the main window's bar's left, as the system's bar has the app icon: its
 // size, and how far in from the window's edge. Bigger than the system's
-// 16, so the face and its leaves read.
+// 16, so the face and its sideways look read.
 static constexpr int LOGO = 22;
 static constexpr int LOGO_X = 10;
 // Each button's width: narrower than the system's 46, so the two glyphs
@@ -125,15 +125,17 @@ Fl_SVG_Image* glyph_image(Glyph glyph, Fl_Color color){
     return image.get();
 }
 
-// The logo, made the first time it's asked for and kept for the program's
-// life. SVG, so it's sharp at any display scale.
+// The logo in the theme's colors, made the first time it's asked for and
+// kept for the program's life. SVG, so it's sharp at any display scale.
 Fl_SVG_Image* logo_image(){
-    static Fl_SVG_Image* image = []{
-        auto* made = new Fl_SVG_Image(nullptr, LOGO_SMALL);
+    static const auto make = [](const char* svg){
+        auto* made = new Fl_SVG_Image(nullptr, svg);
         made->scale(LOGO, LOGO);
         return made;
-    }();
-    return image;
+    };
+    static Fl_SVG_Image* const day = make(LOGO_SMALL);
+    static Fl_SVG_Image* const night = make(LOGO_SMALL_NIGHT);
+    return dark_theme() ? night : day;
 }
 
 } // namespace

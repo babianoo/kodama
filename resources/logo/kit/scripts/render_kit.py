@@ -13,7 +13,7 @@ def render(src, dst, size):
 
 # transparent PNGs of every logo version
 for f in sorted(os.listdir(SVG)):
-    if f.endswith(".svg") and f != "kodama-logo-square.svg":
+    if f.endswith(".svg"):
         for size in (512, 1024):
             render(os.path.join(SVG, f), os.path.join(KIT, "png", str(size), f[:-4] + ".png"), size)
 
@@ -36,8 +36,8 @@ tile = os.path.join(WEB, "kodama-logo-app-icon.svg")
 render(tile, os.path.join(WEB, "icon-192.png"), 192)
 render(tile, os.path.join(WEB, "icon-512.png"), 512)
 
-# Apple touch icon: a full square, iOS rounds it itself
+# Apple touch icon and the maskable icon: a full square, which the system rounds itself
 t = open(tile, encoding="utf-8").read().replace(' rx="57.6"', "")
 sq = os.path.join(KIT, "_apple.svg"); open(sq, "w", encoding="utf-8").write(t)
-render(sq, os.path.join(WEB, "apple-touch-icon.png"), 180); os.remove(sq)
+render(sq, os.path.join(WEB, "apple-touch-icon.png"), 180); render(sq, os.path.join(WEB, "maskable-512.png"), 512); os.remove(sq)
 print("rendered")
