@@ -6,27 +6,71 @@ Nothing here is built yet.
 
 ## Short answer
 - **Order: shared groundwork, then Chinese, Spanish, Korean.** Each one reuses what the last one built. Chinese needs the least, Korean the most.
-- **Speech needs almost nothing.** Every whisper model the app offers is multilingual.
-- **The dictionary importer already reads other languages' files.** Lookup and meanings need work after that.
-- **Screen reading covers Chinese and Spanish, but not Korean,** which needs a second recognition model.
+- **Speech needs almost nothing.** Every whisper model the app offers is multilingual, and it heard clearly read sentences well: 0.9 to 6.9% of the letters wrong with the default model, not counting two lines it repeated.
+- **The dictionary importer already reads other languages' files,** the full ones too. Lookup and meanings need work after that.
+- **Spanish needs no grammar rules of its own.** The dictionary lists nearly every form: 99.6% of the words in real sentences were found whole.
+- **Korean does.** About a fifth of its verbs and adjectives weren't found.
+- **Screen reading covers Chinese and Spanish, but not Korean,** which needs a second recognition model. That model works well.
 - **The font is the first thing a user would see break.** It has no Hangul, and lacks characters as common as 你 and 这.
 
 ## How it was checked
 - **Kodama's own code** (`src/core/`) was compiled into a small test program and given Spanish, Korean and Chinese text.
-- **Dictionaries:** the sample output that comes with [wty](https://crates.io/crates/wty) 0.8.2 (Wiktionary in Yomitan's format) was imported with `import_dictionary()`. The samples are tiny: 133 rows for Spanish, 79 for Korean, 3 for Chinese. The other lookups used short word lists written by hand.
-- **OCR:** the character list was read out of PP-OCRv6 small as [RapidOCR](https://pypi.org/project/rapidocr/) 3.10.1 packages it. That's the same model as the app's, but not the same file: its SHA-1 differs from the one in `ocr_models.h`. No pictures were read.
+- **Dictionaries**, all put through `import_dictionary()`:
+  - the full Spanish, Korean and Chinese ones from [wty](https://github.com/yomidevs/wiktionary-to-yomitan) (Wiktionary in Yomitan's format), of 2026-12-13
+  - all 125,405 entries of CC-CEDICT, of 2026-11-11, from [Ubuntu's package](http://archive.ubuntu.com/ubuntu/pool/universe/c/cc-cedict/). A script turned them into Yomitan's format, so the ready-made Yomitan build itself wasn't tried.
+  - short lists written by hand, to see what happens to a word the dictionary hasn't got
+- **Sentences to look words up in:** the transcripts of [FLEURS](https://huggingface.co/datasets/google/fleurs), which are from Wikipedia-like articles. Korean results were compared with what [Kiwi](https://pypi.org/project/kiwipiepy/), a Korean analyser, says the word is. It makes mistakes too, so those numbers are rough.
+- **OCR:** 30 pictures per language, read with the app's own `TextReader` and the exact model files it downloads. They're 1280x720 photographs with one or two white, black-edged subtitle lines drawn on, slightly blurred and saved as JPEG. **They aren't real screenshots.**
+- **Speech:** 20 FLEURS clips per language of 3 to 12 s, through the app's own `Transcriber` on the CPU. It's people **reading aloud** in a quiet room: easier than a show, with no music and no shouting.
 - **Font:** the characters in `IBMPlexSansJP-Regular.ttf` were counted.
 
 What's marked *from the code* below was read, not run.
 
 ## What works already
-- **Speech.** `"ja"` is only passed in three places: `audio_pane.cpp`, `stash_transcriber.cpp` and `main_window.cpp`. How accurate whisper is in the other languages wasn't tested.
-- **Importing.** All three sample dictionaries were read unchanged.
+- **Speech.** `"ja"` is only passed in three places: `audio_pane.cpp`, `stash_transcriber.cpp` and `main_window.cpp`.
+- **Importing.** Every dictionary was read unchanged, and none is too big (see [Size and speed](#size-and-speed)).
 - **Inflected forms the dictionary lists.** wty writes them as rows that point at the dictionary form, which is what Jitendex does for other spellings, so the importer takes them as redirects:
   - `vivieron`, `vivía`, `viviendo` → `vivir`
   - `읽었어요`, `읽습니다` → `읽다`
-- **Finding a word at the start of a selection.** `中国人都喜欢` finds `中国人`, and `학교에서` finds `학교`.
+  - `fue` → both `ir` and `ser`
+- **Finding a word at the start of a selection.** `中国人都喜欢` finds `中国人`, and `학교에서` finds `학교`. Stepping through 150 Chinese sentences word by word, there was no place where CC-CEDICT had nothing.
 - **OCR for Chinese and Spanish.** All but 1 of the 3,666 common simplified characters checked are in the model's list, and every Spanish letter. `¡` isn't.
+
+### Size and speed
+
+| Dictionary | Zip | Kodama's file | Rows | Import | Memory | Opening |
+|---|---|---|---|---|---|---|
+| CC-CEDICT | – | 6.8 MB | 203,426 | 4 s | 15 MB | 0.06 s |
+| wty Spanish | 22.4 MB | 28.3 MB | 1,489,591 | 34 s | **89 MB** | 0.3 s |
+| wty Korean | 7.6 MB | 9.6 MB | 434,249 | 9 s | 27 MB | 0.1 s |
+| wty Chinese | 21.5 MB | 26.6 MB | 349,061 | 21 s | 24 MB | 0.1 s |
+
+A lookup takes about 1 ms, 5 ms at worst. Importing Spanish takes 571 MB of memory while it runs. So only the language in use should be kept open.
+
+### Reading the screen
+
+| | Letters wrong | Read exactly | Two lines glued together |
+|---|---|---|---|
+| **Chinese** | 0.1% | 29 of 30 | (written without spaces) |
+| **Spanish** | 0.0% | 30 of 30 | 6 of 30 |
+| **Korean**, with its own model | 1.0% | 22 of 30 | 25 of 27 |
+| **Korean**, with today's model | Nothing usable, e.g. `合。` | | |
+
+Spaces aren't counted. In half of the Chinese and Spanish pictures, the windows of a building behind the text were read as a few characters too (`美啤派`). Selecting the text's part of the screen avoids that. The Korean model didn't do it.
+
+### Speech
+
+| | small | large-v3-turbo-q5_0 (the app's default) |
+|---|---|---|
+| **Spanish** | 1.8% of letters wrong, 19 of 20 right or close | 0.9%, 19 of 20 |
+| **Korean** | 7.7%, 13 of 20 | 4.2%, 17 of 20 |
+| **Chinese** | 11.1%, 13 of 20 | 6.9%, 15 of 20 |
+
+*Close* is at most 10% wrong, as in [transcription-tests.md](transcription-tests.md), but by letters or characters rather than by sound. So a Chinese word written with another character of the same sound counts as wrong here, and so does `10` for `diez`. Simplified and traditional count as the same.
+
+**The default model repeated the line in 2 of the 60 clips,** one Spanish (twice) and one Chinese (five times). Those two are left out of its percentages: with them, it's 5.2% for Spanish and 25.5% for Chinese. It's the "Repeats" problem the Japanese tests found, and the shortened window (`audio_context()`) causes it: with the full 30-second window, both clips came out once, in 2 to 3 times the time.
+
+**Chinese comes out in a mix of scripts.** With `small`, 11 of 20 clips had traditional characters in them, though the speakers are from the mainland. With the default model, none did. Starting whisper off with a sentence in the wanted script settles it: `以下是普通话的句子。` gave simplified in all 20, and `以下是普通話的句子。` gave traditional in all 20, though one kept a few simplified characters. Either way, it made about as many mistakes as before.
 
 ## What breaks
 
@@ -47,22 +91,33 @@ What's marked *from the code* below was read, not run.
 | **A short word after `?` or `!`** (`tidy_line()`) | Kept | `¿Qué? Sí` loses `Sí` | `가자! 응` loses `응` |
 | **Words whisper is unsure of** (`make_transcript()`) | Not tested | Only `ón` of `canción`, `ma` of `mañana` | Not tested |
 
-### Lookup, with only dictionary forms in the list
-This is what happens to a form the dictionary doesn't list.
+### Lookup, in the full dictionaries
 
-| Selected | Wanted | Found |
+**Chinese: the wrong entry often comes first.** CC-CEDICT lists surnames and old variants before the everyday word, and a card gets the first entry. `和` gives "old variant of 和", then "surname He", then "and". This happens to 111 of 463 very common characters.
+
+**Spanish: nearly everything is there.**
+
+| | Found whole | Cut short |
 |---|---|---|
-| `Hola` | `hola` | Nothing: capitals count |
-| `comamos` | `comer` | Nothing |
-| `dámelo` | `dar` | Nothing |
-| `canciones` | `canción` | `can` |
-| `desayuno` | Nothing, as it wasn't in the list | `des` |
-| `갔어요` | `가다` | Nothing |
-| `들었어` | `듣다` | Nothing |
-| `먹었어요` | `먹다` | `먹` |
-| `예뻐요` | `예쁘다` | `예` |
+| 1,395 different words | 99.6% | 6 words: `km` → `k`, `cacahuates` → `cacahuate` |
+| 67 words with a capital, at the start of a sentence | 6; **61 in lower case** | The rest |
 
-Trying ever less of the text is right for Japanese, Chinese and Korean particles. In Spanish it cuts words in half.
+`Hola` even finds the letter `H`. Of 30 spoken forms with a pronoun on the end, like `ayúdame`:
+- 26 give the verb, but after an entry that only says it's the imperative of `ayudar` with `me`
+- 2 give it first: `dámelo`, and `contártelo` by luck, cut down to `contá`
+- 2 give something else: `dímelo` → the letter `d`, `díselo` → `diésel`
+
+**Korean: verbs are the weak spot.**
+
+| In written sentences | Right word first | Right word lower down | Something else, or nothing |
+|---|---|---|---|
+| 879 nouns and adverbs | 86%, and 7% a longer word that starts with it | | 7% |
+| 162 nouns with `하다` or the like | 91% | | 9% |
+| 241 verbs and adjectives | **68%** | 10% | **22%** |
+
+Of 40 spoken forms, 28 give the right word first, 8 lower down, and 4 nothing: `했잖아`, `했는데`, `왔구나` and `봤거든`. Those are everyday endings. Most of the nouns that fail aren't in Wiktionary, like `시가지` and `정확도`.
+
+**A word the dictionary hasn't got is cut short until something fits,** e.g. `desayuno` → `des` with a list that lacks it. That's right for Japanese, Chinese and Korean particles, but in Spanish it cuts words in half.
 
 ## The plan
 
@@ -75,13 +130,15 @@ Japanese has to behave exactly as before.
 - **A switch in the main window,** also in Settings.
 - **Dictionaries and fonts are downloaded when a language is first picked,** as the OCR models are now. Only Japanese is shipped, so the installer doesn't grow.
 - **jisho.org is only asked for Japanese.**
+- **A repeated line is transcribed again with the full window.** This helps Japanese too, so it can be done on its own, before anything else here.
 
 *Done when:* all the tests pass unchanged, and settings, history and stash files from before load as they did.
 
 ### 2. Chinese
 - Dictionary: [CC-CEDICT for Yomitan](https://github.com/MarvNC/cc-cedict-yomitan), built daily.
+- Surnames, variants and "see ..." entries go after the everyday word.
 - A Chinese font, checked for pinyin's tone marks too.
-- A choice of simplified or traditional, which whisper is nudged towards with its prompt.
+- A choice of simplified or traditional, which whisper follows when its prompt is written in it (see [Speech](#speech)).
 - No "Same reading" list: too many Chinese words share a reading for it to help.
 - Subtitles in GB18030 and Big5.
 
@@ -92,16 +149,17 @@ Japanese has to behave exactly as before.
 - Lookup tries whole words only, and ignores capitals. `¿` and `¡` are taken off with the other punctuation.
 - `join_lines()` and `match_subtitles()` put a space between lines, and `tidy_line()` keeps short words.
 - `make_transcript()` treats accented letters as letters.
-- Rules for pronouns on the end of a verb, like `dámelo`.
+- An entry that only says a word is a combined or inflected form goes after the verb it's from.
+- No `deinflect()`: at most a rule for two pronouns at once, like `dímelo`.
 - Subtitles in Windows-1252.
 
 *Done when:* everything Spanish in the tables above comes out right, each with a test.
 
 ### 4. Korean
-- Dictionary: wty's Korean–English one. [KRDICT](https://github.com/Samuihasu/krdict-yomichan) is written for learners and may be better, once its licence is confirmed.
+- Dictionary: wty's Korean–English one. [KRDICT](https://github.com/Samuihasu/krdict-yomichan) is written for learners, and its licence allows it. Worth comparing on the nouns wty lacks.
 - A Korean font.
-- PaddleOCR's Korean recognition model, PP-OCRv5 mobile. It's for reading only: finding the lines stays with the model there is. `TextReader` then has to change models with the language.
-- A Korean `deinflect()` for endings the dictionary doesn't list. It has to take syllables apart into letters: 갔 is 가 + ㅆ.
+- PaddleOCR's [Korean recognition model](https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx), PP-OCRv5 mobile (13.4 MB, Apache 2.0). `TextReader` takes its files as they are. It's for reading only: finding the lines stays with the model there is. `TextReader` then has to change models with the language.
+- A Korean `deinflect()` for endings the dictionary doesn't list. It has to take syllables apart into letters: 갔 is 가 + ㅆ. The spoken endings above come first, and 있다, 않다 and 하다 with any ending.
 - Subtitles in CP949.
 - Spaces between lines come from the Spanish step.
 
@@ -119,12 +177,13 @@ Four questions say what any new language takes:
 ### Left out for now
 Searching by pinyin, colours for tones, frequency lists, word audio, Cantonese, and an interface in other languages.
 
+## Licences
+- **CC-CEDICT:** CC BY-SA 4.0, as the file itself says. The pages that say 3.0, like the Yomitan build's, look out of date.
+- **wty:** CC BY-SA 4.0.
+- **KRDICT:** [its own policy](https://krdict.korean.go.kr/eng/kboardPolicy/copyRightTermsInfo) says Creative Commons Attribution – Share Alike, commercial use included, without saying which version. Sounds and pictures have terms of their own.
+- **The Korean OCR model:** Apache 2.0.
+
 ## Still to check
-- **Chinese:** the real CC-CEDICT file wasn't imported.
-- **Spanish:** how much memory the full dictionary takes. Every word and row is kept in memory, at 40 bytes a row before the text, and Spanish verbs have a great many forms.
-- **Korean:** the OCR model on real screenshots.
-- **All three:** about 20 real clips each through whisper, scored as in [transcription-tests.md](transcription-tests.md).
-- **Licences:**
-  - wty's release script marks its dictionaries CC BY-SA 4.0.
-  - The CC-CEDICT build says CC BY-SA 3.0, while Wikipedia says 4.0. The file itself should settle it.
-  - KRDICT's own terms couldn't be read. The Yomitan build only says "Attribution - Share Alike", with no version.
+- **Real shows.** Both the clips and the pictures here were easier than what people will use Kodama on. About 20 lines from a show per language, scored as in [transcription-tests.md](transcription-tests.md), and a few real screenshots.
+- **KRDICT against wty,** for the Korean nouns that weren't found.
+- **The fonts to use,** and how big they are to download.
