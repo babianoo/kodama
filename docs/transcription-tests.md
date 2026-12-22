@@ -210,6 +210,10 @@ Whisper leaves out stammers (わっ… わかった, こっ… これは) and la
 ### 5. Repeats
 Once in a while a line gets repeated at the end, e.g. 一人だけ走ってばかり twice (clip 23, app's default model). The learner sees it right away.
 
+**Since 2026-12-22**, the app transcribes such a line again with the full window. It does when a line of 10 letters or more is repeated and there's more text than can be said in the time. That was tried on other recordings, not on clip 23 itself:
+- **Lines said once:** 2 of 80 read-aloud clips in Japanese, Spanish, Korean and Chinese were repeated (none of the 20 in Japanese). Both now come out once.
+- **Lines really said twice in a row:** the 8 that whisper wrote twice are left alone. The full window would have dropped the second time in 3 of the 6 tried.
+
 ## Speed
 
 ### CPU

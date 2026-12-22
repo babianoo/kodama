@@ -121,3 +121,36 @@ Transcript make_transcript(std::span<const TranscriptToken> tokens, float unsure
     }
     return transcript;
 }
+
+bool has_invented_repeat(std::string_view text, double seconds){
+    std::u32string letters;
+    size_t bytes = 0;
+    for (size_t i = 0, length = 1; i < text.size(); i += length){
+        char32_t c = decode(text, i, length);
+        if (is_filler(c)) continue;
+        if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+        letters += c;
+        bytes += length;
+    }
+    if (static_cast<double>(bytes) <= REPEATED_BYTES_PER_SECOND * seconds) return false;
+
+    // Whether part is something of that many letters, over and over
+    const auto made_of = [](std::u32string_view part, size_t length){
+        return part.substr(length) == part.substr(0, part.size() - length);
+    };
+    for (size_t line = REPEATED_LETTERS; line * 2 <= letters.size(); ++line){
+        // A line that's there again right after itself is as many letters in
+        // a row that are each the same as the one that far on
+        size_t same = 0;
+        for (size_t i = 0; i + line < letters.size(); ++i){
+            same = letters[i] == letters[i + line] ? same + 1 : 0;
+            if (same < line) continue;
+            // Unless it's a shorter one many times, e.g. はい five times
+            const std::u32string_view twice = std::u32string_view(letters).substr(i + 1 - line, line * 2);
+            bool shorter = false;
+            for (size_t length = 1; length < REPEATED_LETTERS && !shorter; ++length) shorter = made_of(twice, length);
+            if (!shorter) return true;
+        }
+    }
+    return false;
+}

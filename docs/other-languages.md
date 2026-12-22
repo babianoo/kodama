@@ -68,7 +68,7 @@ Spaces aren't counted. In half of the Chinese and Spanish pictures, the windows 
 
 *Close* is at most 10% wrong, as in [transcription-tests.md](transcription-tests.md), but by letters or characters rather than by sound. So a Chinese word written with another character of the same sound counts as wrong here, and so does `10` for `diez`. Simplified and traditional count as the same.
 
-**The default model repeated the line in 2 of the 60 clips,** one Spanish (twice) and one Chinese (five times). Those two are left out of its percentages: with them, it's 5.2% for Spanish and 25.5% for Chinese. It's the "Repeats" problem the Japanese tests found, and the shortened window (`audio_context()`) causes it: with the full 30-second window, both clips came out once, in 2 to 3 times the time.
+**The default model repeated the line in 2 of the 60 clips,** one Spanish (twice) and one Chinese (five times). Those two are left out of its percentages: with them, it's 5.2% for Spanish and 25.5% for Chinese. It's the "Repeats" problem the Japanese tests found, and the shortened window (`audio_context()`) causes it: with the full 30-second window, both clips came out once, in 2 to 3 times the time. The app now does that by itself for such a line.
 
 **Chinese comes out in a mix of scripts.** With `small`, 11 of 20 clips had traditional characters in them, though the speakers are from the mainland. With the default model, none did. Starting whisper off with a sentence in the wanted script settles it: `以下是普通话的句子。` gave simplified in all 20, and `以下是普通話的句子。` gave traditional in all 20, though one kept a few simplified characters. Either way, it made about as many mistakes as before.
 
@@ -130,7 +130,6 @@ Japanese has to behave exactly as before.
 - **A switch in the main window,** also in Settings.
 - **Dictionaries and fonts are downloaded when a language is first picked,** as the OCR models are now. Only Japanese is shipped, so the installer doesn't grow.
 - **jisho.org is only asked for Japanese.**
-- **A repeated line is transcribed again with the full window.** This helps Japanese too, so it can be done on its own, before anything else here.
 
 *Done when:* all the tests pass unchanged, and settings, history and stash files from before load as they did.
 

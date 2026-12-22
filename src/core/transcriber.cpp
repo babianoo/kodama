@@ -207,34 +207,49 @@ Transcript Transcriber::transcribe(const WhisperModel& wanted, bool gpu, std::sp
     // Only the text is used
     params.no_timestamps = true;
     params.suppress_blank = true;
-    params.audio_ctx = audio_context(ctx.get(), samples.size());
     // Tokens that aren't speech, like (音楽) ("music"), which it otherwise
     // gives for a recording of room noise
     params.suppress_nst = true;
     params.abort_callback = stop_requested;
     params.abort_callback_user_data = &stop;
 
-    if (whisper_full(ctx.get(), params, samples.data(), static_cast<int>(samples.size())) != 0){
-        // An abort fails it like an error does, and logs "failed to encode"
-        if (stop.stop_requested()) throw TranscriptionCancelled();
-        throw std::runtime_error("Whisper couldn't transcribe the audio.");
-    }
-    // It may have finished just as the stop came: the text is kept anyway,
-    // since it's done
-
-    // Token by token, with how sure it was of each. Together they're the
-    // segments' text: it's made of the same tokens.
-    std::vector<TranscriptToken> tokens;
-    const whisper_token eot = whisper_token_eot(ctx.get());
-    const int segments = whisper_full_n_segments(ctx.get());
-    for (int i = 0; i < segments; ++i){
-        const int count = whisper_full_n_tokens(ctx.get(), i);
-        for (int j = 0; j < count; ++j){
-            // Special tokens, like [_BEG_], which the segments' text leaves
-            // out too
-            if (whisper_full_get_token_id(ctx.get(), i, j) >= eot) continue;
-            tokens.push_back({whisper_full_get_token_text(ctx.get(), i, j), whisper_full_get_token_p(ctx.get(), i, j)});
+    // What it hears when it looks at that much audio (audio_context())
+    const auto heard = [&](int window){
+        params.audio_ctx = window;
+        if (whisper_full(ctx.get(), params, samples.data(), static_cast<int>(samples.size())) != 0){
+            // An abort fails it like an error does, and logs "failed to encode"
+            if (stop.stop_requested()) throw TranscriptionCancelled();
+            throw std::runtime_error("Whisper couldn't transcribe the audio.");
         }
-    }
-    return make_transcript(tokens);
+        // It may have finished just as the stop came: the text is kept anyway,
+        // since it's done
+
+        // Token by token, with how sure it was of each. Together they're the
+        // segments' text: it's made of the same tokens.
+        std::vector<TranscriptToken> tokens;
+        const whisper_token eot = whisper_token_eot(ctx.get());
+        const int segments = whisper_full_n_segments(ctx.get());
+        for (int i = 0; i < segments; ++i){
+            const int count = whisper_full_n_tokens(ctx.get(), i);
+            for (int j = 0; j < count; ++j){
+                // Special tokens, like [_BEG_], which the segments' text leaves
+                // out too
+                if (whisper_full_get_token_id(ctx.get(), i, j) >= eot) continue;
+                tokens.push_back({whisper_full_get_token_text(ctx.get(), i, j), whisper_full_get_token_p(ctx.get(), i, j)});
+            }
+        }
+        return make_transcript(tokens);
+    };
+
+    const int window = audio_context(ctx.get(), samples.size());
+    const int full = whisper_model_n_audio_ctx(ctx.get());
+    Transcript transcript = heard(window);
+    // With the shorter window it now and then writes a line that was said
+    // once two or more times over. With the full one it doesn't, or less, but
+    // that takes 2 to 3 times as long, so only such a line is heard again.
+    // Not one that really was said twice: the full window often leaves out
+    // the second time.
+    const double seconds = static_cast<double>(samples.size()) / SAMPLE_RATE;
+    if (window < full && has_invented_repeat(transcript.text, seconds)) transcript = heard(full);
+    return transcript;
 }
