@@ -6,12 +6,17 @@ Things to add or improve, none of them started or promised. Take one out when it
 The first feedback from someone new to the app, who tried the beta on a show. *Today* is what the app does now, from the code.
 
 ### New features
-- **Live subtitles.** Kodama keeps transcribing while the show plays, in a window that can stay on a second monitor, so any line can be translated or looked up right away without capturing it first.
+- **Live subtitles.** Kodama keeps transcribing while the show plays, so any line can be translated or looked up right away without capturing it first.
+  - *Why:* it would open Kodama to beginners too. They don't understand as much yet, but hearing a word a few times while seeing what it means makes it stick.
+  - *Where:* in a window, or in an overlay on the video. The tester would rather have the window on a second monitor, to listen more than read, so offer both.
   - *Today:* nothing like it. Whisper only runs on a selection, when asked, or on a stashed line.
   - *To work out:* where one line ends and the next starts (whisper.cpp comes with voice detection, which the app doesn't use yet), and how to keep up. The default model takes 0.9 s a line on a GTX 1050 Ti but 4.4 s on a desktop CPU ([tests](transcription-tests.md)), so it may need a GPU. Translating every line would also use up a DeepL key's quota faster.
 - **Transcribe as soon as the capture opens.** A setting so the capture shortcut transcribes the selection by itself, without pressing Enter.
   - *Today:* only stashed lines can do this (Settings > Recording > Transcribe stashed lines right away).
-  - *To work out:* it depends on the next point, or it often transcribes the wrong part.
+  - *To work out:* it depends on selecting the line by itself (the first improvement below), or it often transcribes the wrong part.
+- **The capture shortcut as an overlay.** Instead of opening the capture window with its waveform, the shortcut shows the line's transcript at the bottom of the screen, like a subtitle, with the translation if that's on. It's a smaller step than live subtitles, since it's one line at a time, and could use the same overlay.
+  - *Today:* the shortcut always opens the capture window, in front of the video.
+  - *To work out:* how to get from the overlay to a lookup or a card (a click could open the capture window on that line), keeping the overlay out of the screenshots for cards and screen reading, games in exclusive fullscreen, which other windows can't be drawn over, and Wayland, where an ordinary window can't put itself on top. It needs automatic transcription, above.
 
 ### Improvements
 - **Select the line, not the last 8 seconds.** A capture starts with a fixed length selected at the end, and a stashed line is transcribed from only that part, so a longer or earlier line is cut off or missed. Voice detection could find where the speech starts and ends.
@@ -23,3 +28,9 @@ The first feedback from someone new to the app, who tried the beta on a show. *T
   - *Today:* the main window shows the shortcuts until the first search, and the help window explains the rest.
 - **Translating without a DeepL account.** DeepL asks for billing details, an address among them, even for the free plan, which put the tester off. The capture window could offer MyMemory when there's no key.
   - *Today:* MyMemory is only in the main window. It translates less well, and allows a few thousand characters a day.
+- **Say that cards need the Anki desktop app.** Whether it had to be downloaded, or the web version would do, had to be asked. The README and Settings > Anki could say it: AnkiConnect is an add-on for the desktop app, so AnkiWeb alone isn't enough, but cards synced from the desktop can be reviewed there or on a phone. Everything but cards works without Anki.
+  - *Today:* the README says Anki has to be open with AnkiConnect, but not that it means the desktop app.
+
+### For fun
+- **A sombrero for the logo.** Typing "spanish" in the settings, or something like it, swaps the acorn's cap for a sombrero in the app's icon.
+  - *To work out:* only the icons of a running Kodama can change (its windows, the taskbar, the title bar's logo). The one on the `.exe` and its shortcuts is built in. It needs a drawing of its own for the light and the dark theme, and a small one that still reads at 16 px.
