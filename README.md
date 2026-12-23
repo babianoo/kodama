@@ -473,13 +473,13 @@ desktop CPU.
 
 ### What it takes from your computer
 
-Left running with the default settings, about 1% of one CPU core and 110 MB
-of memory, and it writes nothing to disk. After your first capture it stays
-at 220 to 330 MB. Transcribing on the CPU uses up to 4 cores until it's done, and
-the default model takes about 1 GB of memory, freed 5 minutes after you last
-used it. If Kodama is too heavy on a slow laptop, take screenshots less
-often in Settings > Recording. The measurements, per setting and model, are
-in [docs/performance.md](docs/performance.md).
+Left running with the default settings, about 1% of one CPU core and 90 MB
+of memory, and it writes nothing to disk. Transcribing on the CPU uses up to
+4 cores until it's done, and the default model takes about 900 MB of memory.
+5 minutes after you last used them, the models are freed, and Kodama is back
+to about 125 MB. If Kodama is too heavy on a slow laptop, take screenshots
+less often in Settings > Recording. The measurements, per setting and model,
+are in [docs/performance.md](docs/performance.md).
 
 ### Read the text when there is some
 
