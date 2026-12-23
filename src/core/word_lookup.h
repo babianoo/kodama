@@ -5,9 +5,6 @@
 #include <string_view>
 #include <vector>
 
-// JSON
-#include <nlohmann/json_fwd.hpp>
-
 #include "core/language.h"
 #include "core/word_entry.h"
 
@@ -26,6 +23,12 @@ struct WordLookup {
     // all of it, or its start when only that is a word (see look_up_in()).
     // Empty if nothing was found.
     std::string matched;
+    // The text isn't a word of the language: it's English, and the entries
+    // are words that mean it, the likeliest first
+    bool by_meaning = false;
+    // Nothing was found, but the text could still be an English word: the
+    // dictionary file is from before those were listed (lacks_english())
+    bool english_unknown = false;
 };
 
 // Looks text up in dictionary: as it's written, and as every dictionary
@@ -48,16 +51,13 @@ struct WordLookup {
 // imperative of ayudar combined with me") comes after that word, and one for
 // a letter's name or an obsolete word after those.
 //
+// There, without from_start, a text that isn't found is taken for an English
+// word, and gives the words that mean it: "hello" gives hola. A selection is
+// from something said in the language, so it never is.
+//
 // Throws std::runtime_error if the dictionary file can't be read any more.
 WordLookup look_up_in(const Dictionary& dictionary, std::string_view text, bool from_start,
                       Language language = Language::Japanese);
-
-// A row's definitions (Dictionary::definitions()) as plain senses, for
-// showing in the app and editing on a card: each sense's glosses and its
-// parts of speech. Jitendex and wty mark those up, which is what's read here;
-// from another dictionary's structured content, each definition is one
-// sense holding its text.
-std::vector<WordSense> plain_senses(const nlohmann::json& definitions);
 
 // The dictionary lookups in language use: the one shipped next to the program, or the
 // newer of it and the one the user updated to, in

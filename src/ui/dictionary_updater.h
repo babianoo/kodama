@@ -63,7 +63,8 @@ public:
     // be reached: the app may just be offline.
     void check_at_start();
     // Looks for a newer dictionary and installs it without asking: the
-    // user pressed the button. Does nothing while busy.
+    // user pressed the button. Also the same one again, if
+    // installed_lacks_english(). Does nothing while busy.
     void update();
     // Stops what's running. It stays busy until its thread has stopped.
     void cancel();
@@ -75,6 +76,9 @@ public:
     // when there's no dictionary.
     const std::optional<DictionaryInfo>& installed() const { return installed_; }
     const std::filesystem::path& installed_path() const { return installed_path_; }
+    // Whether the installed one is from before English words were listed in
+    // it (lacks_english()), so that update() is worth pressing
+    bool installed_lacks_english() const { return installed_lacks_english_; }
 
     // listener is called on the UI thread whenever any of the above
     // changes. Returns an id for remove_listener; remove a listener before
@@ -94,6 +98,7 @@ private:
         bool looked = false;
         std::optional<DictionaryInfo> installed{};
         std::filesystem::path installed_path{};
+        bool installed_lacks_english = false;
         // A newer one to ask the user about
         std::optional<DictionaryRelease> offer{};
     };
@@ -107,6 +112,7 @@ private:
     State state_;
     std::optional<DictionaryInfo> installed_;
     std::filesystem::path installed_path_;
+    bool installed_lacks_english_ = false;
     // Joinable while busy. A jthread requests stop and joins when it dies,
     // which is what the destructor relies on.
     std::jthread thread;

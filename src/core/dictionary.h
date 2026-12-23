@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 // JSON
@@ -25,6 +26,8 @@
 //   - the rows' definitions, as the JSON the dictionary has them in. Many
 //     rows share one (every spelling of a word has the same), so each is
 //     kept once, in blocks of about 64 KiB that are compressed together.
+//   - in some, the English words its definitions give as a meaning, sorted,
+//     each with the rows that do: see find_english()
 // All but the definitions are loaded when the file is opened; a lookup
 // then reads and unpacks the one block its definitions are in.
 //
@@ -82,6 +85,10 @@ struct DictionaryRow {
     std::uint32_t index = 0;
 };
 
+// English phrases, sorted, each with the indexes of the rows that have it as
+// a meaning, the likeliest word for it first. english_index.h makes them.
+using EnglishPhrases = std::vector<std::pair<std::string, std::vector<std::uint32_t>>>;
+
 class Dictionary {
 public:
     // Loads the file's lists. Throws std::runtime_error if it can't be
@@ -100,6 +107,15 @@ public:
     // Empty if there are none. Safe to call from several threads at once,
     // like definitions().
     std::vector<DictionaryRow> find(std::string_view key) const;
+
+    // The rows whose definitions give phrase as a meaning, e.g. hola's for
+    // "hello", the likeliest word for it first. phrase is as
+    // english_phrase() (english_index.h) has it. Empty if there are none,
+    // or if the file doesn't list them.
+    std::vector<DictionaryRow> find_english(std::string_view phrase) const;
+    // Whether the file lists its English meanings. Japanese ones don't:
+    // jisho.org takes English. Nor does one made before they were listed.
+    bool has_english() const { return !english_rows.empty(); }
 
     // The row's definitions: the list a term bank row has, of text and
     // structured content (render_definitions() takes it as it is). An
@@ -122,11 +138,18 @@ private:
     std::string rows;       // ROW_SIZE bytes each
     std::string text;       // Tags, rules and redirects, each ending in a 0
     std::string blocks;     // 16 bytes per block of definitions: where it is
+    // The English meanings, laid out like the keys. All empty if the file
+    // has none.
+    std::string english, english_ends, english_rows, english_list;
 
     size_t key_count() const { return key_ends.size() / 4; }
     std::string_view key(size_t i) const;
     std::string_view text_at(std::uint32_t offset) const;
     DictionaryRow row(std::uint32_t index) const;
+    // The rows of wanted in one of the two sorted lists, given as its four
+    // sections
+    std::vector<DictionaryRow> find_in(std::string_view bytes, std::string_view ends, std::string_view starts,
+                                       std::string_view list, std::string_view wanted) const;
 };
 
 // Writes a dictionary file. Rows are added in the zip's order, then
@@ -141,12 +164,13 @@ public:
 
     // definitions is the row's definition list as JSON text. For a row
     // that is listed under another spelling, redirect is that spelling and
-    // definitions is ignored.
-    void add_row(std::string_view term, std::string_view reading, std::string_view tags, std::string_view rules,
-                 int score, int sequence, std::string_view definitions, std::string_view redirect = {});
+    // definitions is ignored. Returns the row's index.
+    std::uint32_t add_row(std::string_view term, std::string_view reading, std::string_view tags, std::string_view rules,
+                          int score, int sequence, std::string_view definitions, std::string_view redirect = {});
 
-    // Writes the rest. The file isn't a dictionary until this returns.
-    void finish(const DictionaryInfo& info);
+    // Writes the rest, with the English meanings if they're given. The file
+    // isn't a dictionary until this returns.
+    void finish(const DictionaryInfo& info, const EnglishPhrases* english = nullptr);
 
 private:
     struct Row {

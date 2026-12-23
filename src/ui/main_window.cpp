@@ -70,6 +70,8 @@ static constexpr int ICON_BTN_GAP = 6;
 static constexpr double RECORD_TICK = 0.1;
 // The greeting above the search bar, and the gap between them
 static constexpr int GREETING_SIZE = 28, GREETING_H = 40, GREETING_GAP = 14;
+// The line over words found by what they mean
+static const TextStyle BY_MEANING{FL_HELVETICA_BOLD, 13, DIM};
 // What the greeting says: one of these, picked at random on startup
 static constexpr const char* GREETINGS[] = {
     "おかえり。",
@@ -668,7 +670,7 @@ void MainWindow::search(){
             if (api == Api::DeepL) result->translation = deepl_translate(keyword, language, deepl_key);
             else if (api == Api::MyMemory) result->translation = mymemory_translate(keyword, language);
             // The whole of what's typed, not just its start
-            else result->entries = look_up_word(keyword, false, language).entries;
+            else result->lookup = look_up_word(keyword, false, language);
         } catch (const std::exception& e){
             result->error = e.what();
         }
@@ -754,13 +756,23 @@ void MainWindow::show_result(const SearchResult& result){
     } else if (result.translation){
         show_text(*result.translation);
         history.add(result.keyword, result.api, result.language, result.translation);
-    } else if (result.entries.empty()){
+    } else if (result.lookup.entries.empty()){
         // Not in the history: most likely a typo, and nothing to look at
         // again
-        show_text(std::format("Nothing found for {}. Check how it's written, or try the word's dictionary form.",
-                              result.keyword));
+        const char* const name = language_info(result.language).name;
+        std::string text = std::format("Nothing found for {} in {}. Check how it's written, or try the word's dictionary "
+                                       "form.", result.keyword, name);
+        if (result.lookup.english_unknown)
+            text += std::format("\n\nIf it's an English word: your {} dictionary is from before Kodama could look those "
+                                "up. Settings > Sources can download it again.", name);
+        show_text(text);
     } else {
-        show_text(format_entries(result.entries));
+        std::vector<TextSpan> spans = format_entries(result.lookup.entries);
+        // Not what was typed, so it's said how they were found
+        if (result.lookup.by_meaning)
+            spans.insert(spans.begin(), TextSpan{std::format("{} words that mean \"{}\"\n\n",
+                                                             language_info(result.language).name, result.keyword), BY_MEANING});
+        show_text(spans);
         history.add(result.keyword, result.api, result.language);
     }
 }

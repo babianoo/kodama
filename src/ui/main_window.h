@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "core/api.h"
-#include "core/jisho.h"
+#include "core/word_lookup.h"
 #include "ui/framed_window.h"
 
 // Only pointers and references to these are stored here, so the full
@@ -65,7 +65,7 @@ private:
         std::string keyword;
         Api api;
         Language language;
-        std::vector<WordEntry> entries{};          // Jisho
+        WordLookup lookup{};                       // Jisho
         std::optional<std::string> translation{};   // DeepL
         std::string error{};    // Non-empty if the search failed
     };

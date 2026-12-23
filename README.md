@@ -602,6 +602,10 @@ What's different in Spanish:
 - The word people mean comes first: a name after the word it's also written
   like (*Como* after como), and an entry that only says which form of a verb
   something is after the verb.
+- The search bar takes English too, offline: `hello` lists hola and other
+  words that mean it, the likeliest first. A word that's also Spanish, like
+  `red` (net), is looked up as Spanish. A dictionary downloaded before
+  Kodama could do this has to be downloaded again, in Settings > Sources.
 - Cards have no reading or pitch accent, and there's no frequency list or
   word audio. jisho.org isn't asked, so without the dictionary nothing can
   be looked up.
@@ -1017,7 +1021,8 @@ Spanish. Its definitions, examples and word forms are from the English
 [Kaikki](https://kaikki.org) turns Wiktionary's pages into data, and
 [wty](https://github.com/yomidevs/wiktionary-to-yomitan) turns that into a
 dictionary for Yomitan, under the same licence. Kodama keeps it as
-`wty-es-en.kdict`, laid out like the Japanese one, on the same terms.
+`wty-es-en.kdict`, laid out like the Japanese one, on the same terms, with
+a list of the English words in its definitions added for searching.
 
 Without the Japanese dictionary file, or for a search it has nothing for (in
 English, say), words are looked up on [jisho.org](https://jisho.org)

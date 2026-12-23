@@ -212,6 +212,7 @@ add_executable(kodama
     src/core/dictionary.cpp
     src/core/dictionary_files.cpp
     src/core/dictionary_import.cpp
+    src/core/english_index.cpp
     src/core/frame_recorder.cpp
     src/core/frequency_list.cpp
     src/core/jisho.cpp
@@ -225,6 +226,7 @@ add_executable(kodama
     src/core/ocr_text.cpp
     src/core/old_encoding.cpp
     src/core/pitch_accent.cpp
+    src/core/plain_senses.cpp
     src/core/text_reader.cpp
     src/core/verified_download.cpp
     src/core/config_dir.cpp
@@ -442,9 +444,12 @@ set(DICTIONARY_URL "https://github.com/stephenmk/stephenmk.github.io/releases/la
 set(DICTIONARY_SOURCES
     src/core/dictionary.cpp
     src/core/dictionary_import.cpp
+    src/core/english_index.cpp
     src/core/http.cpp
+    src/core/plain_senses.cpp
     src/core/sha1.cpp
     src/core/verified_download.cpp
+    src/core/whole_words.cpp
     src/core/zip_archive.cpp
 )
 # Converts a dictionary's zip: tools/make_dictionary.cpp says how
@@ -741,7 +746,7 @@ add_test(NAME saved_files COMMAND saved_files_test)
 add_executable(dictionary_test tests/dictionary_test.cpp ${DICTIONARY_SOURCES}
                src/core/anki_fields.cpp src/core/atomic_write.cpp src/core/card_format.cpp src/core/config_dir.cpp
                src/core/deinflect.cpp src/core/dictionary_files.cpp src/core/frequency_list.cpp src/core/jisho.cpp
-               src/core/pitch_accent.cpp src/core/structured_content.cpp src/core/whole_words.cpp src/core/word_lookup.cpp)
+               src/core/pitch_accent.cpp src/core/structured_content.cpp src/core/word_lookup.cpp)
 target_compile_options(dictionary_test PRIVATE -Wall -Wextra)
 target_include_directories(dictionary_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(dictionary_test PRIVATE ZLIB::ZLIB CURL::libcurl nlohmann_json::nlohmann_json)

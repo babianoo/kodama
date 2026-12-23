@@ -1,4 +1,4 @@
-// Tests for ZipArchive, import_dictionary(), Dictionary, look_up_in(),
+// Tests for ZipArchive, import_dictionary(), Dictionary, look_up_in(), english_phrases(),
 // dictionary_age_days(), Spanish in all of those, the frequency list and pitch accents on entries,
 // on small made-up dictionaries in Yomitan's format. No framework, like
 // sample_ring_test.cpp.
@@ -21,8 +21,10 @@
 #include "core/dictionary.h"
 #include "core/dictionary_files.h"
 #include "core/dictionary_import.h"
+#include "core/english_index.h"
 #include "core/frequency_list.h"
 #include "core/pitch_accent.h"
+#include "core/plain_senses.h"
 #include "core/word_lookup.h"
 #include "core/zip_archive.h"
 
@@ -237,11 +239,23 @@ static void test_zip(const fs::path& folder){
     CHECK(THROWS(ZipArchive(folder / "none.zip")));
 }
 
+// The words of entries, and which are listed as read the same way, e.g.
+// "貯める 溜める* 矯める*"
+static std::string described(const WordLookup& found){
+    std::string text;
+    for (const WordEntry& entry : found.entries){
+        if (!text.empty()) text += ' ';
+        text += entry.forms.empty() ? "?" : entry.forms[0].word.empty() ? entry.forms[0].reading : entry.forms[0].word;
+        if (entry.same_reading) text += '*';
+    }
+    return text;
+}
+
 static void test_import(const fs::path& folder){
     const fs::path zip = make_dictionary_zip(folder);
     const fs::path file = folder / "made" / "test.kdict";
     size_t calls = 0, last_done = 0, last_total = 0;
-    const DictionaryInfo info = import_dictionary(zip, file, [&](size_t done, size_t total){
+    const DictionaryInfo info = import_dictionary(zip, file, Language::Japanese, [&](size_t done, size_t total){
         ++calls;
         last_done = done;
         last_total = total;
@@ -289,22 +303,22 @@ static void test_import(const fs::path& folder){
     CHECK(old.size() == 1 && dictionary.definitions(old[0]).empty());
 
     // Replaces a file that's there, and leaves it alone when it fails
-    import_dictionary(zip, file);
+    import_dictionary(zip, file, Language::Japanese);
     write_file(folder / "empty.zip", make_zip({{"index.json", R"({"title": "T", "revision": "1", "format": 3})", false}}));
-    CHECK(THROWS(import_dictionary(folder / "empty.zip", file)));
+    CHECK(THROWS(import_dictionary(folder / "empty.zip", file, Language::Japanese)));
     write_file(folder / "old.zip", make_zip({{"index.json", R"({"title": "T", "revision": "1", "format": 1})", false},
                                              {"term_bank_1.json", "[]", false}}));
-    CHECK(THROWS(import_dictionary(folder / "old.zip", file)));
+    CHECK(THROWS(import_dictionary(folder / "old.zip", file, Language::Japanese)));
     write_file(folder / "bad.zip", make_zip({{"index.json", R"({"title": "T", "revision": "1", "format": 3})", false},
                                              {"term_bank_1.json", R"([["紙", "かみ"]])", false}}));
-    CHECK(THROWS(import_dictionary(folder / "bad.zip", file)));
+    CHECK(THROWS(import_dictionary(folder / "bad.zip", file, Language::Japanese)));
     CHECK(!fs::exists(folder / "made" / "test.kdict.part"));
     CHECK(Dictionary(file).row_count() == 424);
 
     // Stopped before it starts
     std::stop_source stop;
     stop.request_stop();
-    CHECK(THROWS(import_dictionary(zip, folder / "stopped.kdict", {}, stop.get_token())));
+    CHECK(THROWS(import_dictionary(zip, folder / "stopped.kdict", Language::Japanese, {}, stop.get_token())));
     CHECK(!fs::exists(folder / "stopped.kdict"));
 
     // Not a dictionary file, or half of one
@@ -313,18 +327,60 @@ static void test_import(const fs::path& folder){
     write_file(folder / "half.kdict", bytes.substr(0, bytes.size() / 2));
     CHECK(THROWS(Dictionary(folder / "half.kdict")));
     CHECK(THROWS(Dictionary(folder / "none.kdict")));
+
+    // Japanese has jisho.org for English, and a file that's shipped
+    CHECK(!dictionary.has_english() && dictionary.find_english("paper").empty());
+    CHECK(!lacks_english(Language::Japanese, dictionary) && lacks_english(Language::Spanish, dictionary));
 }
 
-// The words of entries, and which are listed as read the same way, e.g.
-// "貯める 溜める* 矯める*"
-static std::string described(const WordLookup& found){
-    std::string text;
-    for (const WordEntry& entry : found.entries){
-        if (!text.empty()) text += ' ';
-        text += entry.forms.empty() ? "?" : entry.forms[0].word.empty() ? entry.forms[0].reading : entry.forms[0].word;
-        if (entry.same_reading) text += '*';
+// A file laid out as before the English sections: room for 8 sections in its
+// header, and shorter than a header is now
+static void test_old_layout(const fs::path& folder){
+    const auto numbers = [](const std::vector<std::uint32_t>& list){
+        std::string bytes;
+        for (std::uint32_t n : list) put(bytes, n, 4);
+        return bytes;
+    };
+    const std::string definitions = R"(["hello"])";
+    std::string packed(compressBound(static_cast<uLong>(definitions.size())), '\0');
+    uLongf size = static_cast<uLongf>(packed.size());
+    compress(reinterpret_cast<Bytef*>(packed.data()), &size, reinterpret_cast<const Bytef*>(definitions.data()),
+             static_cast<uLong>(definitions.size()));
+    packed.resize(size);
+
+    static constexpr std::uint32_t HEADER = 8 + 8 + 8 * 32;
+    const std::vector<std::string> sections = {
+        R"({"title":"Old"})", "hola", numbers({4}), numbers({0, 1}), numbers({0}),
+        numbers({0, 0xFFFFFFFF, 0, 0, 0, 0, 0, 0, 0, static_cast<std::uint32_t>(definitions.size())}), std::string(1, '\0'),
+        numbers({HEADER, 0, static_cast<std::uint32_t>(packed.size()), static_cast<std::uint32_t>(definitions.size())}),
+    };
+    std::string header("KDICT\0\0\0", 8), rest = packed;
+    put(header, 1, 4);
+    put(header, 8, 4);
+    for (size_t i = 0; i < sections.size(); ++i){
+        const auto length = static_cast<std::uint32_t>(sections[i].size());
+        // Its id, stored as it is, where, and how long
+        header += numbers({static_cast<std::uint32_t>(i + 1), 0, HEADER + static_cast<std::uint32_t>(rest.size()), 0, length, 0,
+                           length, 0});
+        rest += sections[i];
     }
-    return text;
+    CHECK(header.size() == HEADER && header.size() + rest.size() < 8 + 8 + 16 * 32);
+    write_file(folder / "old_layout.kdict", header + rest);
+
+    const Dictionary old(folder / "old_layout.kdict");
+    CHECK(old.info().title == "Old" && old.row_count() == 1 && !old.has_english());
+    CHECK(old.find("hola").size() == 1 && old.definitions(old.find("hola")[0]) == json::array({"hello"}));
+    CHECK(old.find_english("hello").empty());
+    CHECK(lacks_english(Language::Spanish, old) && !lacks_english(Language::Japanese, old));
+    // It works as it did, and a search that finds nothing says why English
+    // doesn't either
+    const auto find = [&](const char* text, bool from_start){ return look_up_in(old, text, from_start, Language::Spanish); };
+    CHECK(described(find("hola", false)) == "hola" && !find("hola", false).english_unknown);
+    CHECK(find("hello", false).entries.empty() && find("hello", false).english_unknown);
+    CHECK(!find("hello", true).english_unknown);
+    // Cut off in its list of sections
+    write_file(folder / "short.kdict", header.substr(0, 100));
+    CHECK(THROWS(Dictionary(folder / "short.kdict")));
 }
 
 // Other words read the same way as the best match, after the matches
@@ -578,7 +634,7 @@ static void test_spanish(const fs::path& folder){
     const fs::path zip = folder / "wty.zip", file = folder / "Kodama" / "dictionary" / "wty-es-en.kdict";
     write_file(zip, make_zip({{"index.json", index.dump(), false}, {"tag_bank_1.json", tags.dump(), true},
                               {"tag_bank_2.json", "not JSON", false}, {"term_bank_1.json", bank.dump(), true}}));
-    import_dictionary(zip, file);
+    import_dictionary(zip, file, Language::Spanish);
     const Dictionary dictionary(file);
     CHECK(dictionary.info().tag_names.size() == 4 && dictionary.info().tag_names.at("fem") == "feminine");
     CHECK(dictionary_age_days(dictionary.info(), std::chrono::sys_days(std::chrono::year(2026) / 12 / 23)) == 10);
@@ -627,6 +683,23 @@ static void test_spanish(const fs::path& folder){
     CHECK(matched("sin\nembargo") == "sin\nembargo");
     // All of what's typed in the search bar
     CHECK(find("casa vale", false).entries.empty() && find("Casa", false).entries.size() == 1);
+
+    // English there, when it isn't Spanish: a word that means it
+    const auto english = [&](const char* text){
+        const WordLookup found = find(text, false);
+        CHECK(found.by_meaning == !found.entries.empty() && !found.english_unknown);
+        CHECK(found.matched == (found.entries.empty() ? "" : text));
+        return described(found);
+    };
+    CHECK(english("hello") == "hola" && english("Hello") == "hola" && english("hey") == "hola");
+    CHECK(english("to live") == "vivir" && english("Live") == "vivir" && english("be alive") == "vivir");
+    CHECK(english("however") == "sin embargo");
+    CHECK(english("goodbye").empty() && english("hel").empty() && english("hello, house").empty());
+    // Never in a selection, which is Spanish, or after a word that is
+    CHECK(find("hello").entries.empty() && !find("hello").english_unknown);
+    CHECK(described(find("como", false)) == "como comer Como" && !find("como", false).by_meaning);
+    // Not the rows that only say which form of a verb they are
+    CHECK(dictionary.find_english("second-person singular imperative of decir combined with me").empty());
 
     // An abbreviation without the dot a selection loses
     CHECK(words("Sr") == "Sr." && matched("Sr") == "Sr" && words("sr. López") == "Sr.");
@@ -679,6 +752,80 @@ static void test_spanish(const fs::path& folder){
     CHECK(!current_dictionary(Language::Spanish));
     CHECK(THROWS(look_up_word("hola", true, Language::Spanish)));
 #endif
+}
+
+// The English meanings of words: what counts as one, and which word comes
+// first
+static void test_english(const fs::path& folder){
+    using Phrases = std::vector<std::string>;
+    CHECK(english_phrases("to live; to be alive (not dead)") == Phrases({"live", "be alive"}));
+    CHECK(english_phrases("The house, A home/an abode: Dwelling") == Phrases({"house", "home", "abode", "dwelling"}));
+    CHECK(english_phrases("(Spain (and Peru)) hello! [with a] ") == Phrases({"hello"}));
+    CHECK(english_phrases("caf\u00e9; \u201cdon\u2019t\u201d\u2026; e-mail") == Phrases({"caf\u00e9", "don't", "e-mail"}));
+    CHECK(english_phrases("").empty() && english_phrases("(obsolete); ,").empty());
+    // Nothing to leave out of these
+    CHECK(english_phrases("to; a; the") == Phrases({"to", "a", "the"}));
+    CHECK(english_phrase("  To   Live ") == "live" && english_phrase("live, die").empty() && english_phrase("").empty());
+
+    const auto one = [](const char* gloss){ return wty_gloss("div", gloss); };
+    json bank = json::array({
+        // Tagged as slang, or for some countries only
+        wty_word("can", "n masc col", "n", "dog"),
+        wty_word("firulais", "n masc \U0001F1F2\U0001F1FD", "n", "dog"),
+        wty_word("perro", "n masc", "n", "dog"),
+        // The meaning further down, in its entry or its gloss
+        row("dar", "", "v", "v", 0, wty_entry({one("to give"), one("to hand over"), one("to hit, to strike")}), 0),
+        wty_word("pegar", "v", "v", "to stick, to hit"),
+        wty_word("golpear", "v", "v", "to hit"),
+        // The one with more meanings, then the one in more expressions
+        wty_word("lecho", "n masc", "n", "bed"),
+        row("cama", "", "n fem", "n", 0, wty_entry({one("bed"), one("lair"), one("litter")}), 0),
+        wty_word("ave", "intj", "", "hail"),
+        row("ave", "", "n fem", "n", 0, wty_entry({one("bird"), one("fowl")}), 0),
+        wty_word("salve", "intj", "", "hail"),
+        wty_word("granizo", "n masc", "n", "hail"),
+        wty_word("ave de paso", "n fem", "n", "bird of passage"),
+        wty_word("ave de rapi\u00f1a", "n fem", "n", "bird of prey"),
+        wty_word("caer granizo", "v", "v", "to fall as hail stones do in a storm"),
+        // Two entries of one word stay together
+        wty_word("trabajo", "n masc", "n", "work"),
+        wty_word("obra", "n fem", "n", "work"),
+        wty_word("trabajo", "n masc", "n", "a piece, work"),
+        // The same phrase twice in one entry
+        row("grande", "", "adj", "adj", 0, wty_entry({one("big, large"), one("large; big")}), 0),
+    });
+    for (int i = 0; i < 12; ++i) bank.push_back(wty_word(std::format("cosa{}", i).c_str(), "n fem", "n", "thing"));
+    const fs::path zip = folder / "english.zip", file = folder / "english.kdict";
+    write_file(zip, make_zip({{"index.json", R"({"title": "T", "revision": "1", "format": 3})", false},
+                              {"term_bank_1.json", bank.dump(), true}}));
+    import_dictionary(zip, file, Language::Spanish);
+    const Dictionary dictionary(file);
+    CHECK(dictionary.has_english() && !lacks_english(Language::Spanish, dictionary));
+
+    const auto find = [&](const char* text){ return look_up_in(dictionary, text, false, Language::Spanish); };
+    const auto words = [&](const char* text){ return described(find(text)); };
+    CHECK(words("dog") == "perro can firulais");
+    CHECK(words("hit") == "golpear pegar dar");
+    CHECK(words("bed") == "cama lecho");
+    // The expressions with ave are about the bird: they don't put it before
+    // the word for what falls in one
+    CHECK(words("hail") == "granizo ave salve");
+    CHECK(words("work") == "trabajo trabajo obra");
+    CHECK(words("large") == "grande" && dictionary.find_english("big").size() == 1);
+    // Whole phrases only, and none that's an explanation
+    CHECK(words("bird") == "ave" && words("bird of prey") == "ave de rapi\u00f1a" && words("prey").empty());
+    CHECK(dictionary.find_english("fall as hail stones do in a storm").empty());
+    // At most 10 words
+    CHECK(find("thing").entries.size() == 10 && words("thing").starts_with("cosa0 cosa1 "));
+
+    // Cut short in a list, as a damaged file could be
+    const std::string bytes = read_file(file);
+    write_file(folder / "english_half.kdict", bytes.substr(0, bytes.size() - 5));
+    CHECK(THROWS(Dictionary(folder / "english_half.kdict")));
+    // A dictionary with nothing to list still says it has been looked for
+    write_file(zip, make_zip({{"index.json", R"({"title": "T", "revision": "1", "format": 3})", false}, {"term_bank_1.json", "[]", false}}));
+    import_dictionary(zip, file, Language::Spanish);
+    CHECK(Dictionary(file).has_english() && Dictionary(file).find_english("dog").empty());
 }
 
 // A frequency dictionary shaped like JPDBv2㋕, in two banks, with a pitch
@@ -785,9 +932,11 @@ int main(){
     try {
         test_zip(folder);
         test_import(folder);
+        test_old_layout(folder);
         test_lookup(folder);
         test_age();
         test_spanish(folder);
+        test_english(folder);
         test_frequencies(folder);
         test_pitch_accents(folder);
     } catch (const std::exception& e){

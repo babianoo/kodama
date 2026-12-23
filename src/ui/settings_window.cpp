@@ -1628,13 +1628,18 @@ void SettingsWindow::refresh_sources(){
             dictionary_status->copy_tooltip(state.error.c_str());
         } else if (!info){
             dictionary_status->copy_label(japanese ? "Words are looked up on jisho.org" : "Words can't be looked up yet");
+        } else if (dictionary.installed_lacks_english()){
+            dictionary_status->copy_label("Can't look up English words yet");
+            dictionary_status->copy_tooltip("This dictionary was downloaded before Kodama could find a word by what it "
+                                            "means in English. Downloading it again adds that.");
         } else {
             const int age = dictionary_age_days(*info);
             const std::string days = age == 1 ? "1 day old" : std::format("{} days old", age);
             dictionary_status->copy_label(state.up_to_date ? (days + ", the latest").c_str() : days.c_str());
         }
     }
-    dictionary_btn->copy_label(dictionary.busy() ? "Cancel" : info ? "Check for updates" : "Download");
+    dictionary_btn->copy_label(dictionary.busy() ? "Cancel" : !info ? "Download"
+                               : dictionary.installed_lacks_english() ? "Download again" : "Check for updates");
 
     // The frequency list, like the dictionary
     using FrequencyStatus = FrequencyDownloader::Status;
