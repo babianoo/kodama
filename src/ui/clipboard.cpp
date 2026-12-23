@@ -27,6 +27,8 @@
 // What every function below shares. Null until clipboard_init() binds them,
 // and for good under X11.
 static wl_seat* seat = nullptr;
+// Only while the seat has a keyboard
+static wl_keyboard* keyboard = nullptr;
 static wl_data_device_manager* manager = nullptr;
 static wl_data_device* device = nullptr;
 
@@ -143,13 +145,39 @@ static const wl_keyboard_listener keyboard_listener = {
     .repeat_info = nullptr,
 };
 
+// --- Seat: says whether there's a keyboard, at first and whenever that changes ---
+
+// Asking a seat that never had a keyboard for one, e.g. a tablet's, is an
+// error that ends the connection, and the whole app with it. So it's only
+// asked for once the seat says it's there, which also catches one plugged
+// in later.
+static void seat_capabilities(void*, wl_seat* s, uint32_t capabilities){
+    const bool has_keyboard = capabilities & WL_SEAT_CAPABILITY_KEYBOARD;
+    if (has_keyboard && !keyboard){
+        keyboard = wl_seat_get_keyboard(s);
+        wl_keyboard_add_listener(keyboard, &keyboard_listener, nullptr);
+    } else if (!has_keyboard && keyboard){
+        wl_keyboard_destroy(keyboard);
+        keyboard = nullptr;
+    }
+}
+
+// Version 1, so there's no name
+static const wl_seat_listener seat_listener = {
+    .capabilities = seat_capabilities,
+    .name = nullptr,
+};
+
 // --- Setup ---
 
 static void registry_global(void*, wl_registry* registry, uint32_t name, const char* interface, uint32_t){
     // Version 1 of both is all this needs. The first seat if there are several.
-    if (std::strcmp(interface, wl_seat_interface.name) == 0 && !seat)
+    if (std::strcmp(interface, wl_seat_interface.name) == 0 && !seat){
         seat = static_cast<wl_seat*>(wl_registry_bind(registry, name, &wl_seat_interface, 1));
-    else if (std::strcmp(interface, wl_data_device_manager_interface.name) == 0)
+        // At once: what it has is only said once it's bound, and could come
+        // before clipboard_init() goes on
+        wl_seat_add_listener(seat, &seat_listener, nullptr);
+    } else if (std::strcmp(interface, wl_data_device_manager_interface.name) == 0)
         manager = static_cast<wl_data_device_manager*>(
             wl_registry_bind(registry, name, &wl_data_device_manager_interface, 1));
 }
@@ -177,15 +205,15 @@ void clipboard_init(){
     wl_display_roundtrip_queue(display, queue);    // Waits for the globals
     wl_registry_destroy(registry);
 
-    // Bound from the registry, so they start in its queue. Back to the
-    // default one, which FLTK's event loop handles.
+    // Bound from the registry, so they start in its queue, as does the
+    // seat's keyboard if it's there already. Back to the default one, which
+    // FLTK's event loop handles.
     if (seat) wl_proxy_set_queue(reinterpret_cast<wl_proxy*>(seat), nullptr);
+    if (keyboard) wl_proxy_set_queue(reinterpret_cast<wl_proxy*>(keyboard), nullptr);
     if (manager) wl_proxy_set_queue(reinterpret_cast<wl_proxy*>(manager), nullptr);
     wl_event_queue_destroy(queue);
     if (!seat || !manager) return;
 
-    wl_keyboard* keyboard = wl_seat_get_keyboard(seat);
-    wl_keyboard_add_listener(keyboard, &keyboard_listener, nullptr);
     device = wl_data_device_manager_get_data_device(manager, seat);
     wl_data_device_add_listener(device, &device_listener, nullptr);
 }
