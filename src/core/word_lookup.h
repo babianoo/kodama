@@ -23,9 +23,6 @@ struct WordLookup {
     // all of it, or its start when only that is a word (see look_up_in()).
     // Empty if nothing was found.
     std::string matched;
-    // The text isn't a word of the language: it's English, and the entries
-    // are words that mean it, the likeliest first
-    bool by_meaning = false;
     // Nothing was found, but the text could still be an English word: the
     // dictionary file is from before those were listed (lacks_english())
     bool english_unknown = false;
@@ -51,9 +48,10 @@ struct WordLookup {
 // imperative of ayudar combined with me") comes after that word, and one for
 // a letter's name or an obsolete word after those.
 //
-// There, without from_start, a text that isn't found is taken for an English
-// word, and gives the words that mean it: "hello" gives hola. A selection is
-// from something said in the language, so it never is.
+// There, without from_start, a text is taken for an English word too, and the
+// words that mean it come after those it is (WordEntry::by_meaning), the
+// likeliest first: "hello" gives hola, and "red" the Spanish red, then rojo.
+// A selection is from something said in the language, so it never is.
 //
 // Throws std::runtime_error if the dictionary file can't be read any more.
 WordLookup look_up_in(const Dictionary& dictionary, std::string_view text, bool from_start,

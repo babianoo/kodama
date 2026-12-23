@@ -199,11 +199,11 @@ Steps 1 and 3, with these differences from the plan:
 - `son` and `era` still give the noun before the form of `ser`. Both are real words, so this needs to know how common each is.
 
 **English in the search bar,** for the languages that don't have jisho.org for it
-- **`hello` lists `hola`:** a word typed in the search bar that isn't found as Spanish is looked for among the English meanings. A selection in a capture never is, since it's Spanish.
-- **The list is in the dictionary file,** made with it: 101,533 English phrases of up to 4 words, each with its Spanish words already in order. The file went from 28.3 to 29.6 MB, and importing it takes 20 MB more memory and no noticeable time. Kodama's versions from before still open such a file, and this one opens theirs, but has to download the dictionary again to find English in it.
+- **`hello` lists `hola`:** a word typed in the search bar is also looked for among the English meanings. A selection in a capture never is, since it's Spanish.
+- **The list is in the dictionary file,** made with it: 101,533 English phrases of up to 4 words, each with its Spanish words already in order. The file went from 28.3 to 29.6 MB, and importing it takes 23 MB more memory and no noticeable time. Kodama's versions from before still open such a file, and this one opens theirs, but has to download the dictionary again to find English in it.
 - **Only a whole meaning counts,** e.g. `live` for "to live; to be alive". Every word inside the longer ones would be mostly noise.
-- **The order is a guess,** since wty doesn't say how common a word is. `english_index.cpp` lists what it goes by. Its weights were picked on 134 everyday English words, and checked on 84 others: an expected word came first for 71 of those, and in the first three for 80. Still wrong: `write` gives `poner` first, and `beer` slang, `fría`.
-- **Spanish wins:** 43 of those 218 words are also listed as Spanish, so their meanings aren't looked for. Some are far-fetched: `time` gives `timar`, `bread` gives `brear`.
+- **The order is a guess,** since wty doesn't say how common a word is. `english_index.cpp` lists what it goes by. Its weights were picked on 134 everyday English words. Of 86 others, written down after that, an expected word came first for 63, and in the first three for 81. Still wrong: `write` gives `poner` first, and `beer` slang, `fría`.
+- **Spanish comes first:** 43 of 218 everyday English words tried are also listed as Spanish, some of them far-fetched: `time` gives `timar`, `bread` gives `brear`. So the words that mean it come below, at most 5, under a line that says so. When there's no Spanish one, up to 10 are listed.
 
 **Not tried:** a real show, a real screenshot of one, Windows, and Anki itself (a stand-in for AnkiConnect was used).
 

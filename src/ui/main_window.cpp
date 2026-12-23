@@ -70,8 +70,6 @@ static constexpr int ICON_BTN_GAP = 6;
 static constexpr double RECORD_TICK = 0.1;
 // The greeting above the search bar, and the gap between them
 static constexpr int GREETING_SIZE = 28, GREETING_H = 40, GREETING_GAP = 14;
-// The line over words found by what they mean
-static const TextStyle BY_MEANING{FL_HELVETICA_BOLD, 13, DIM};
 // What the greeting says: one of these, picked at random on startup
 static constexpr const char* GREETINGS[] = {
     "おかえり。",
@@ -767,12 +765,8 @@ void MainWindow::show_result(const SearchResult& result){
                                 "up. Settings > Sources can download it again.", name);
         show_text(text);
     } else {
-        std::vector<TextSpan> spans = format_entries(result.lookup.entries);
-        // Not what was typed, so it's said how they were found
-        if (result.lookup.by_meaning)
-            spans.insert(spans.begin(), TextSpan{std::format("{} words that mean \"{}\"\n\n",
-                                                             language_info(result.language).name, result.keyword), BY_MEANING});
-        show_text(spans);
+        show_text(format_entries(result.lookup.entries, std::nullopt,
+                                 std::format("{} words that mean \"{}\"", language_info(result.language).name, result.keyword)));
         history.add(result.keyword, result.api, result.language);
     }
 }

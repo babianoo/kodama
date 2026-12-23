@@ -85,9 +85,25 @@ struct DictionaryRow {
     std::uint32_t index = 0;
 };
 
-// English phrases, sorted, each with the indexes of the rows that have it as
-// a meaning, the likeliest word for it first. english_index.h makes them.
-using EnglishPhrases = std::vector<std::pair<std::string, std::vector<std::uint32_t>>>;
+// That a row has an English phrase as a meaning
+struct EnglishUse {
+    std::uint32_t row = 0;
+    // How many meanings come before it in the row's definitions
+    std::uint32_t position = 0;
+    // Whether the row is its word's biggest entry, e.g. the one of ave as a
+    // bird and not as a greeting
+    bool main_entry = false;
+};
+// English phrases, sorted, each with its uses, the likeliest word for it
+// first. english_index.h makes them.
+using EnglishPhrases = std::vector<std::pair<std::string, std::vector<EnglishUse>>>;
+
+// A row that Dictionary::find_english() found, and the rest of its EnglishUse
+struct EnglishMatch {
+    DictionaryRow row;
+    std::uint32_t position = 0;
+    bool main_entry = false;
+};
 
 class Dictionary {
 public:
@@ -112,7 +128,7 @@ public:
     // "hello", the likeliest word for it first. phrase is as
     // english_phrase() (english_index.h) has it. Empty if there are none,
     // or if the file doesn't list them.
-    std::vector<DictionaryRow> find_english(std::string_view phrase) const;
+    std::vector<EnglishMatch> find_english(std::string_view phrase) const;
     // Whether the file lists its English meanings. Japanese ones don't:
     // jisho.org takes English. Nor does one made before they were listed.
     bool has_english() const { return !english_rows.empty(); }
@@ -138,18 +154,14 @@ private:
     std::string rows;       // ROW_SIZE bytes each
     std::string text;       // Tags, rules and redirects, each ending in a 0
     std::string blocks;     // 16 bytes per block of definitions: where it is
-    // The English meanings, laid out like the keys. All empty if the file
-    // has none.
-    std::string english, english_ends, english_rows, english_list;
+    // The English meanings, laid out like the keys, and what's known of each
+    // row in english_list. All empty if the file has none.
+    std::string english, english_ends, english_rows, english_list, english_places;
 
     size_t key_count() const { return key_ends.size() / 4; }
     std::string_view key(size_t i) const;
     std::string_view text_at(std::uint32_t offset) const;
     DictionaryRow row(std::uint32_t index) const;
-    // The rows of wanted in one of the two sorted lists, given as its four
-    // sections
-    std::vector<DictionaryRow> find_in(std::string_view bytes, std::string_view ends, std::string_view starts,
-                                       std::string_view list, std::string_view wanted) const;
 };
 
 // Writes a dictionary file. Rows are added in the zip's order, then

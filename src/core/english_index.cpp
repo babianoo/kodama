@@ -138,9 +138,9 @@ void EnglishIndex::add(std::uint32_t index, std::string_view term, std::string_v
 //   - tags like slang or obsolete
 //   - how far down the dictionary it is. wty keeps the order Wiktionary's
 //     pages were made in, and the everyday words were made first.
-// The weights were picked on 134 everyday English words, and checked on 84
-// others: 71 of those give a word one would expect first, and 80 among the
-// first three. docs/other-languages.md has more on that.
+// The weights were picked on 134 everyday English words. Of 86 others,
+// written down after that, 63 give a word one would expect first, and 81
+// among the first three. docs/other-languages.md has more on that.
 EnglishPhrases EnglishIndex::ranked() const {
     // Each word's biggest entry, the first of those as big
     std::unordered_map<std::string_view, std::uint32_t> biggest;
@@ -172,7 +172,10 @@ EnglishPhrases EnglishIndex::ranked() const {
 
     EnglishPhrases list(phrases.size());
     for (const auto& [phrase, number] : phrases) list[number].first = phrase;
-    for (const Use& use : sorted) list[use.phrase].second.push_back(rows[use.row].index);
+    for (const Use& use : sorted) {
+        const Row& row = rows[use.row];
+        list[use.phrase].second.push_back({row.index, use.position, biggest.at(row.term) == use.row});
+    }
     std::ranges::sort(list, {}, &EnglishPhrases::value_type::first);
     return list;
 }

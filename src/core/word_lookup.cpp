@@ -175,17 +175,23 @@ static std::vector<Hit> whole_word_hits(const Dictionary& dictionary, std::strin
     return hits;
 }
 
-// The most different words that mean an English one a lookup gives
+// The most words that mean an English one a lookup gives, and the most after
+// words of the language written the same, which are likelier to be wanted
 static constexpr size_t MAX_BY_MEANING = 10;
+static constexpr size_t MAX_BY_MEANING_AFTER = 5;
 
-// The rows that have the English text as a meaning, in the order the
-// dictionary file has them, but those of one word after each other: a noun
-// and a verb written the same can both mean it
-static std::vector<Hit> english_hits(const Dictionary& dictionary, std::string_view text){
+// The rows that have the English text as a meaning, without the ones already
+// in shown: the first ones in the dictionary file's order, but those of one
+// word after each other, as a noun and a verb written the same can both mean
+// it
+static std::vector<Hit> english_hits(const Dictionary& dictionary, std::string_view text, const std::vector<Hit>& shown){
+    const size_t max = shown.empty() ? MAX_BY_MEANING : MAX_BY_MEANING_AFTER;
     std::vector<Hit> hits;
     std::unordered_map<std::string_view, int> place_of;
-    for (const DictionaryRow& row : dictionary.find_english(english_phrase(text))){
-        if (place_of.size() == MAX_BY_MEANING && !place_of.contains(row.term)) continue;
+    for (const EnglishMatch& match : dictionary.find_english(english_phrase(text))){
+        if (hits.size() == max) break;
+        const DictionaryRow& row = match.row;
+        if (std::ranges::any_of(shown, [&](const Hit& hit){ return hit.row.index == row.index; })) continue;
         const int place = place_of.try_emplace(row.term, static_cast<int>(place_of.size())).first->second;
         hits.push_back({row, false, false, false, place});
     }
@@ -315,7 +321,19 @@ static std::vector<size_t> character_ends(std::string_view text){
 WordLookup look_up_in(const Dictionary& dictionary, std::string_view text, bool from_start, Language language){
     if (text.empty()) return {};
     if (language_info(language).spaces){
-        std::vector<size_t> ends = from_start ? whole_word_ends(text, MAX_WORDS) : std::vector<size_t>{text.size()};
+        if (!from_start){
+            std::vector<Hit> hits = whole_word_hits(dictionary, text, language);
+            std::vector<Hit> meaning = english_hits(dictionary, text, hits);
+            if (hits.empty() && meaning.empty())
+                return {.entries = {}, .matched = {}, .english_unknown = !dictionary.has_english()};
+            std::vector<WordEntry> entries = entries_of(dictionary, std::move(hits), MAX_ENTRIES, language);
+            for (WordEntry& entry : entries_of(dictionary, std::move(meaning), MAX_BY_MEANING, language)){
+                entry.by_meaning = true;
+                entries.push_back(std::move(entry));
+            }
+            return {.entries = std::move(entries), .matched = std::string(text)};
+        }
+        std::vector<size_t> ends = whole_word_ends(text, MAX_WORDS);
         // Longest first
         std::ranges::reverse(ends);
         for (size_t end : ends){
@@ -324,12 +342,7 @@ WordLookup look_up_in(const Dictionary& dictionary, std::string_view text, bool 
             return {.entries = entries_of(dictionary, std::move(hits), MAX_ENTRIES, language),
                     .matched = std::string(text.substr(0, end))};
         }
-        if (from_start) return {};
-        std::vector<Hit> hits = english_hits(dictionary, text);
-        if (hits.empty()) return {.entries = {}, .matched = {}, .english_unknown = !dictionary.has_english()};
-        const size_t count = hits.size();
-        return {.entries = entries_of(dictionary, std::move(hits), count, language), .matched = std::string(text),
-                .by_meaning = true};
+        return {};
     }
     std::vector<size_t> ends = from_start ? character_ends(text) : std::vector<size_t>{text.size()};
     // Longest first

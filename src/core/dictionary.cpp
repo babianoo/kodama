@@ -53,6 +53,9 @@ namespace fs = std::filesystem;
 //   ENGLISH_ROWS  u32 per phrase, and one more: where its rows start in
 //                 ENGLISH_LIST
 //   ENGLISH_LIST  u32 each: a row's index, a phrase's likeliest word first
+//   ENGLISH_PLACES  u32 for each in ENGLISH_LIST: how many meanings come
+//                 before the phrase in the row's definitions, plus
+//                 MAIN_ENTRY if the row is its word's biggest entry
 
 static constexpr char MAGIC[8] = {'K', 'D', 'I', 'C', 'T', 0, 0, 0};
 static constexpr std::uint32_t VERSION = 1;
@@ -62,7 +65,8 @@ static constexpr size_t SECTION_ENTRY_SIZE = 32;
 static constexpr size_t HEADER_START = sizeof(MAGIC) + 8;
 static constexpr size_t HEADER_SIZE = HEADER_START + MAX_SECTIONS * SECTION_ENTRY_SIZE;
 enum Section : std::uint32_t { META = 1, KEYS, KEY_ENDS, KEY_ROWS, ROW_LIST, ROWS, TEXT, BLOCKS,
-                               ENGLISH, ENGLISH_ENDS, ENGLISH_ROWS, ENGLISH_LIST };
+                               ENGLISH, ENGLISH_ENDS, ENGLISH_ROWS, ENGLISH_LIST, ENGLISH_PLACES };
+static constexpr std::uint32_t MAIN_ENTRY = 0x80000000;
 static constexpr std::uint32_t NONE = 0xFFFFFFFF;
 static constexpr size_t BLOCK_ENTRY_SIZE = 16;
 // How much text a block of definitions holds before it's compressed.
@@ -156,7 +160,8 @@ Dictionary::Dictionary(fs::path path) : file(std::move(path)){
                              : id == KEY_ROWS ? &key_rows : id == ROW_LIST ? &row_list : id == ROWS ? &rows
                              : id == TEXT ? &text : id == BLOCKS ? &blocks
                              : id == ENGLISH ? &english : id == ENGLISH_ENDS ? &english_ends
-                             : id == ENGLISH_ROWS ? &english_rows : id == ENGLISH_LIST ? &english_list : nullptr;
+                             : id == ENGLISH_ROWS ? &english_rows : id == ENGLISH_LIST ? &english_list
+                             : id == ENGLISH_PLACES ? &english_places : nullptr;
         // One this version doesn't know of
         if (!section) continue;
         // Before anything that size is allocated
@@ -167,10 +172,12 @@ Dictionary::Dictionary(fs::path path) : file(std::move(path)){
     }
 
     // So that reading them later can't run off their ends
-    const bool no_english = english.empty() && english_ends.empty() && english_rows.empty() && english_list.empty();
+    const bool no_english = english.empty() && english_ends.empty() && english_rows.empty() && english_list.empty()
+                         && english_places.empty();
     const bool whole = list_is_whole(keys, key_ends, key_rows, row_list) && rows.size() % ROW_SIZE == 0
                     && blocks.size() % BLOCK_ENTRY_SIZE == 0 && !text.empty() && text.back() == '\0'
-                    && (no_english || list_is_whole(english, english_ends, english_rows, english_list));
+                    && (no_english || (list_is_whole(english, english_ends, english_rows, english_list)
+                                       && english_places.size() == english_list.size()));
     if (!whole) throw std::runtime_error("The dictionary file is damaged");
 
     try {
@@ -223,17 +230,10 @@ DictionaryRow Dictionary::row(std::uint32_t index) const {
     return row;
 }
 
-std::vector<DictionaryRow> Dictionary::find(std::string_view key) const {
-    return find_in(keys, key_ends, key_rows, row_list, key);
-}
-
-std::vector<DictionaryRow> Dictionary::find_english(std::string_view phrase) const {
-    if (!has_english()) return {};
-    return find_in(english, english_ends, english_rows, english_list, phrase);
-}
-
-std::vector<DictionaryRow> Dictionary::find_in(std::string_view bytes, std::string_view ends, std::string_view starts,
-                                               std::string_view list, std::string_view wanted) const {
+// Where the rows of wanted are in a sorted list's list section, from first
+// up to last, given its other three. Both 0 if it isn't there.
+static std::pair<std::uint32_t, std::uint32_t> find_in(std::string_view bytes, std::string_view ends,
+                                                       std::string_view starts, std::string_view wanted){
     // The strings are sorted, so each look halves where it can be
     const size_t count = ends.size() / 4;
     size_t low = 0, high = count;
@@ -242,13 +242,28 @@ std::vector<DictionaryRow> Dictionary::find_in(std::string_view bytes, std::stri
         if (string_at(bytes, ends, middle) < wanted) low = middle + 1;
         else high = middle;
     }
-    if (low == count || string_at(bytes, ends, low) != wanted) return {};
+    if (low == count || string_at(bytes, ends, low) != wanted) return {0, 0};
+    return {get_u32(starts, low * 4), get_u32(starts, (low + 1) * 4)};
+}
 
+std::vector<DictionaryRow> Dictionary::find(std::string_view wanted) const {
     std::vector<DictionaryRow> found;
-    const std::uint32_t first = get_u32(starts, low * 4), last = get_u32(starts, (low + 1) * 4);
-    for (std::uint32_t i = first; i < last && i < list.size() / 4; ++i){
-        const std::uint32_t index = get_u32(list, static_cast<size_t>(i) * 4);
+    const auto [first, last] = find_in(keys, key_ends, key_rows, wanted);
+    for (std::uint32_t i = first; i < last && i < row_list.size() / 4; ++i){
+        const std::uint32_t index = get_u32(row_list, static_cast<size_t>(i) * 4);
         if (index < row_count()) found.push_back(row(index));
+    }
+    return found;
+}
+
+std::vector<EnglishMatch> Dictionary::find_english(std::string_view phrase) const {
+    std::vector<EnglishMatch> found;
+    if (!has_english()) return found;
+    const auto [first, last] = find_in(english, english_ends, english_rows, phrase);
+    for (std::uint32_t i = first; i < last && i < english_list.size() / 4; ++i){
+        const std::uint32_t index = get_u32(english_list, static_cast<size_t>(i) * 4);
+        const std::uint32_t place = get_u32(english_places, static_cast<size_t>(i) * 4);
+        if (index < row_count()) found.push_back({row(index), place & ~MAIN_ENTRY, (place & MAIN_ENTRY) != 0});
     }
     return found;
 }
@@ -396,13 +411,16 @@ void DictionaryWriter::finish(const DictionaryInfo& info, const EnglishPhrases* 
         put_u32(row_bytes, row.length);
     }
 
-    std::string english_bytes, english_ends, english_rows, english_list;
+    std::string english_bytes, english_ends, english_rows, english_list, english_places;
     if (english){
         put_u32(english_rows, 0);
-        for (const auto& [phrase, indexes] : *english){
+        for (const auto& [phrase, uses] : *english){
             english_bytes += phrase;
             put_u32(english_ends, static_cast<std::uint32_t>(english_bytes.size()));
-            for (std::uint32_t index : indexes) put_u32(english_list, index);
+            for (const EnglishUse& use : uses){
+                put_u32(english_list, use.row);
+                put_u32(english_places, use.position | (use.main_entry ? MAIN_ENTRY : 0));
+            }
             put_u32(english_rows, static_cast<std::uint32_t>(english_list.size() / 4));
         }
     }
@@ -424,7 +442,8 @@ void DictionaryWriter::finish(const DictionaryInfo& info, const EnglishPhrases* 
     };
     if (english)
         sections.insert(sections.end(), {{ENGLISH, &english_bytes}, {ENGLISH_ENDS, &english_ends},
-                                         {ENGLISH_ROWS, &english_rows}, {ENGLISH_LIST, &english_list}});
+                                         {ENGLISH_ROWS, &english_rows}, {ENGLISH_LIST, &english_list},
+                                         {ENGLISH_PLACES, &english_places}});
     put_u32(header, static_cast<std::uint32_t>(sections.size() + 1));
     const auto add_section = [&](Section id, const std::string& raw){
         const std::string packed = deflated(raw);

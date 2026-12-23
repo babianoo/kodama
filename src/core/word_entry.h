@@ -51,4 +51,8 @@ struct WordEntry {
     // way as the best match, e.g. 溜める after 貯める. Listed after the
     // matches, under their own heading.
     bool same_reading = false;
+    // Not a word that was looked up either, but one that means it: what was
+    // looked up is English, e.g. casa for "house". Listed after the matches,
+    // under a heading of their own.
+    bool by_meaning = false;
 };

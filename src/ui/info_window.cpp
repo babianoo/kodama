@@ -367,8 +367,8 @@ Page other_languages(const Settings& s){
                          "window shows how far it is at the bottom left.", language_info(Language::Spanish).dictionary_mb));
     p.bullet("Select whole words. Capitals don't matter, and verb forms are found: vivieron finds vivir, and dímelo "
              "finds decir. Expressions like sin embargo work too.");
-    p.bullet("The search bar takes English too: hello lists hola and other words that mean it. A word that's also "
-             "Spanish, like red, is looked up as Spanish.");
+    p.bullet("The search bar takes English too: hello lists hola and other words that mean it. For a word that's also "
+             "Spanish, like red, the Spanish one comes first and those that mean it, like rojo, below.");
     p.bullet("There's no reading, pitch accent, frequency list or word audio, and jisho.org isn't asked.");
     p.bullet("Reading the screen misses the ¡ at the start of a sentence.");
     p.end_list();

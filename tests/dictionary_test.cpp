@@ -3,6 +3,7 @@
 // on small made-up dictionaries in Yomitan's format. No framework, like
 // sample_ring_test.cpp.
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
@@ -687,7 +688,7 @@ static void test_spanish(const fs::path& folder){
     // English there, when it isn't Spanish: a word that means it
     const auto english = [&](const char* text){
         const WordLookup found = find(text, false);
-        CHECK(found.by_meaning == !found.entries.empty() && !found.english_unknown);
+        CHECK(std::ranges::all_of(found.entries, &WordEntry::by_meaning) && !found.english_unknown);
         CHECK(found.matched == (found.entries.empty() ? "" : text));
         return described(found);
     };
@@ -695,9 +696,11 @@ static void test_spanish(const fs::path& folder){
     CHECK(english("to live") == "vivir" && english("Live") == "vivir" && english("be alive") == "vivir");
     CHECK(english("however") == "sin embargo");
     CHECK(english("goodbye").empty() && english("hel").empty() && english("hello, house").empty());
-    // Never in a selection, which is Spanish, or after a word that is
+    // Never in a selection, which is Spanish
     CHECK(find("hello").entries.empty() && !find("hello").english_unknown);
-    CHECK(described(find("como", false)) == "como comer Como" && !find("como", false).by_meaning);
+    // "Como" is also what Como means, but it's listed already
+    found = find("como", false);
+    CHECK(described(found) == "como comer Como" && std::ranges::none_of(found.entries, &WordEntry::by_meaning));
     // Not the rows that only say which form of a verb they are
     CHECK(dictionary.find_english("second-person singular imperative of decir combined with me").empty());
 
@@ -794,6 +797,11 @@ static void test_english(const fs::path& folder){
         // The same phrase twice in one entry
         row("grande", "", "adj", "adj", 0, wty_entry({one("big, large"), one("large; big")}), 0),
     });
+    bank.push_back(wty_word("red", "n fem", "n", "net, red"));
+    for (const char* word : {"rojo", "colorado", "rubro", "grana", "encarnado", "bermejo"})
+        bank.push_back(wty_word(word, "adj", "adj", "red"));
+    bank.push_back(wty_form("redes", "np", "red", "plural"));
+    bank.push_back(wty_word("malla", "n fem", "n", "redes"));
     for (int i = 0; i < 12; ++i) bank.push_back(wty_word(std::format("cosa{}", i).c_str(), "n fem", "n", "thing"));
     const fs::path zip = folder / "english.zip", file = folder / "english.kdict";
     write_file(zip, make_zip({{"index.json", R"({"title": "T", "revision": "1", "format": 3})", false},
@@ -812,11 +820,31 @@ static void test_english(const fs::path& folder){
     CHECK(words("hail") == "granizo ave salve");
     CHECK(words("work") == "trabajo trabajo obra");
     CHECK(words("large") == "grande" && dictionary.find_english("big").size() == 1);
+    // Where in its entry each is, and whether that's its word's biggest
+    const auto places = [&](const char* phrase){
+        std::string text;
+        for (const EnglishMatch& match : dictionary.find_english(phrase))
+            text += std::format("{}{}{} ", match.row.term, match.position, match.main_entry ? "*" : "");
+        return text;
+    };
+    CHECK(places("hit") == "golpear0* pegar1* dar2* " && places("large") == "grande1* ");
+    CHECK(places("hail") == "granizo0* ave0 salve0* " && places("bird") == "ave0* ");
     // Whole phrases only, and none that's an explanation
     CHECK(words("bird") == "ave" && words("bird of prey") == "ave de rapi\u00f1a" && words("prey").empty());
     CHECK(dictionary.find_english("fall as hail stones do in a storm").empty());
     // At most 10 words
     CHECK(find("thing").entries.size() == 10 && words("thing").starts_with("cosa0 cosa1 "));
+
+    // One that's also Spanish: that first, then at most 5 that mean it,
+    // marked, and none twice. "red" means red here too.
+    WordLookup both = find("Red");
+    CHECK(described(both) == "red rojo colorado rubro grana encarnado" && both.matched == "Red");
+    for (size_t i = 0; i < both.entries.size(); ++i) CHECK(both.entries[i].by_meaning == (i > 0));
+    // From a form of a Spanish word too: redes and nets are both that
+    CHECK(words("redes") == "red malla" && find("redes").entries[1].by_meaning);
+    // Not in a selection
+    both = look_up_in(dictionary, "red", true, Language::Spanish);
+    CHECK(described(both) == "red" && !both.entries[0].by_meaning);
 
     // Cut short in a list, as a damaged file could be
     const std::string bytes = read_file(file);

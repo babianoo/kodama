@@ -1,6 +1,7 @@
 #pragma once
 
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "core/word_entry.h"
@@ -15,8 +16,11 @@
 // With picked, the index of the entry a card is made of, each entry starts
 // with a small circle that picks it: a link whose number is the entry's
 // index. The picked one's circle has a cognac dot, and the entry is tinted.
+//
+// by_meaning is the heading over the entries found by what they mean
+// (WordEntry::by_meaning), if there are any.
 std::vector<TextSpan> format_entries(const std::vector<WordEntry>& entries,
-                                     std::optional<size_t> picked = std::nullopt);
+                                     std::optional<size_t> picked = std::nullopt, const std::string& by_meaning = {});
 
 // reading drawn with where its pitch goes, as format_entries() shows it,
 // once for each accent: a line over the high morae and under the low ones

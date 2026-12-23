@@ -603,9 +603,10 @@ What's different in Spanish:
   like (*Como* after como), and an entry that only says which form of a verb
   something is after the verb.
 - The search bar takes English too, offline: `hello` lists hola and other
-  words that mean it, the likeliest first. A word that's also Spanish, like
-  `red` (net), is looked up as Spanish. A dictionary downloaded before
-  Kodama could do this has to be downloaded again, in Settings > Sources.
+  words that mean it, the likeliest first. For a word that's also Spanish,
+  like `red` (net), the Spanish one comes first, and up to five that mean it,
+  like rojo, below. A dictionary downloaded before Kodama could do this has
+  to be downloaded again, in Settings > Sources.
 - Cards have no reading or pitch accent, and there's no frequency list or
   word audio. jisho.org isn't asked, so without the dictionary nothing can
   be looked up.
