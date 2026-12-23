@@ -246,10 +246,9 @@ void SettingsWindow::add_general_settings(int x, int w){
     language_choice->clear_visible_focus();
     language_choice->callback(on_language, this);
     set_tip({language_label, language_choice},
-            "The language you're learning: what captures are transcribed, looked up and translated from. The main "
-            "window can switch it too.\nEach has its own deck, note type and fields in Settings > Anki. Lines already "
-            "stashed keep theirs.\nThe others than Japanese are experimental. Their dictionary is downloaded when "
-            "you first pick them.");
+            "The language you're learning: what captures are transcribed, looked up and translated from.\nEach has "
+            "its own deck, note type and fields in Settings > Anki. Lines already stashed keep theirs.\nThe others "
+            "than Japanese are experimental. Their dictionary is downloaded when you first pick them.");
     y += ROW_H + GROUP_GAP;
 
     Fl_Box* key_label = row_label(left, y, "DeepL API key");

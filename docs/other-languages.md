@@ -181,7 +181,7 @@ Steps 1 and 3, with these differences from the plan:
 
 **Groundwork**
 - `core/language.h` has no column for the font or the OCR model yet: they'd say the same for both languages. They come with the first language that needs others.
-- The language is a setting, `general.language`. Each other language's Anki deck, note type and fields are under `languages.<id>` in `settings.json`; Japanese's stay under `anki`.
+- The language is a setting, `general.language`, and is switched in Settings > General only: the main window's switch was taken out again. Each other language's Anki deck, note type and fields are under `languages.<id>` in `settings.json`; Japanese's stay under `anki`.
 - **Going back to 0.5.6** works: it loads every file this version saves, checked with its own code. But it leaves out what it doesn't know when it saves a file itself. So the other languages' decks and the language picked are forgotten, and their searches become Japanese ones. Stashed lines keep their language.
 - An entry or stashed line in a language a version doesn't know is skipped, not taken for Japanese. A stashed one stays on disk.
 - A capture keeps the language it was taken in while its window is open. Making a search again from History switches the app to that search's language.

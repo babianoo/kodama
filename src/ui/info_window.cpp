@@ -355,9 +355,8 @@ Page other_languages(const Settings& s){
                            language_info(s.general.language).name));
 
     p.heading("Switching");
-    p.bullet("The box at the top left of the main window switches the language, and so does Settings > General. "
-             "Switch before you capture: a capture is transcribed, looked up and translated in the language it was "
-             "taken in, and a stashed line in the one it was stashed in.");
+    p.bullet("Settings > General switches the language. Switch before you capture: a capture is transcribed, looked "
+             "up and translated in the language it was taken in, and a stashed line in the one it was stashed in.");
     p.bullet("Each language has its own deck, note type and fields. Pick it, then choose a deck in Settings > Anki.");
     p.bullet("Making a search from another language again, from History, switches to it.");
     p.end_list();

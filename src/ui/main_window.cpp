@@ -17,7 +17,6 @@
 #include <FL/fl_ask.H>
 #include <FL/Fl_Box.H>
 #include <FL/Fl_Button.H>
-#include <FL/Fl_Choice.H>
 #include <FL/fl_draw.H>
 
 #include "core/deepl.h"
@@ -120,8 +119,6 @@ static const char* pick_greeting(Language language){
     return one_of(GREETINGS);
 }
 
-// The language switch, wide enough for "Japanese"
-static constexpr int LANGUAGE_W = 97;
 // The dictionary's note, right of the listening dot
 static constexpr int DICTIONARY_NOTE_W = 250;
 // The shortcuts' row under the search bar, and the gap between them
@@ -301,17 +298,10 @@ MainWindow::MainWindow(SettingsStore& settings, HistoryStore& history, ModelDown
     // settings button is on the right
     icon_button(MARGIN + 4, ICON_INFO, "How to use Kodama")->callback(on_info, this);
 
-    // The language being learnt, right of it
-    language_choice = new Fl_Choice(MARGIN + 4 + PILL_H + ICON_BTN_GAP, MARGIN, LANGUAGE_W, PILL_H);
-    for (const LanguageInfo& language : LANGUAGES) language_choice->add(language.name);
-    language_choice->clear_visible_focus();
-    language_choice->tooltip("The language you're learning: what captures are transcribed, looked up and translated "
-                             "from, and which deck cards go to.\nThe others than Japanese are experimental.");
-    language_choice->callback(on_language, this);
     search_bar->set_language(shown_language);
-    refresh_language();
 
-    // The shortcuts and whether it's listening follow the settings
+    // The shortcuts, whether it's listening and the language follow the
+    // settings
     settings_listener = settings.add_listener([this]{
         refresh_hints();
         refresh_status();
@@ -508,18 +498,8 @@ void MainWindow::refresh_hints(){
     win.redraw();
 }
 
-void MainWindow::on_language(Fl_Widget*, void* data){
-    MainWindow* self = static_cast<MainWindow*>(data);
-    const auto language = static_cast<Language>(self->language_choice->value());
-    // refresh_language() then shows it, and the DictionaryUpdater gets its
-    // dictionary if there's none yet
-    if (language != self->settings.get().general.language)
-        self->settings.update([language](Settings& s){ s.general.language = language; });
-}
-
 void MainWindow::refresh_language(){
     const Language language = settings.get().general.language;
-    language_choice->value(static_cast<int>(language));
     if (language == shown_language) return;
     shown_language = language;
     search_bar->set_language(language);

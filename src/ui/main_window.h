@@ -35,7 +35,6 @@ class UpdateNotice;
 class WrappedText;
 class Fl_Box;
 class Fl_Button;
-class Fl_Choice;
 class Fl_Widget;
 struct TextSpan;
 
@@ -93,10 +92,8 @@ private:
     // Right of it: how fetching the language's dictionary is going, or that
     // there's none. Hidden when there's nothing to say.
     Fl_Box* dictionary_note = nullptr;
-    // In the top-left corner, right of the info button: the language being
-    // learnt
-    Fl_Choice* language_choice = nullptr;
-    // What the window shows itself in, from the settings
+    // The language being learnt, as the window last showed itself for it.
+    // It's picked in the settings.
     Language shown_language = Language::Japanese;
     // In the middle of the bottom row, once GitHub says a newer Kodama is
     // out, until it's closed
@@ -165,7 +162,6 @@ private:
     static void on_history(Fl_Widget* w, void* data);
     static void on_stash(Fl_Widget* w, void* data);
     static void on_info(Fl_Widget* w, void* data);
-    static void on_language(Fl_Widget* w, void* data);
     // The window's close button: quits the app. Escape does nothing.
     static void on_close(Fl_Widget* w, void* data);
     // Runs on the UI thread, called by Fl::awake() from a search thread
@@ -202,7 +198,8 @@ private:
     void refresh_stash_button();
     // Shows the shortcuts the settings have under the search bar
     void refresh_hints();
-    // Shows the language the settings have
+    // Follows the language the settings have: the search bar, the greeting
+    // and the dictionary's note
     void refresh_language();
     // Shows how the language's dictionary is doing, unless it's there or it's
     // Japanese, which has jisho.org without one

@@ -579,8 +579,7 @@ pictures of subtitles, but not on real shows yet. Please
 [say](https://github.com/babianoo/kodama/issues) what's wrong or missing.
 More languages are [planned](docs/other-languages.md).
 
-1. Switch the language with the box at the top left of the main window, or
-   in Settings > General.
+1. Switch the language in Settings > General.
 2. The first time, its dictionary is downloaded (Wiktionary's, 22 MB) and
    unpacked, which takes a minute or so. The bottom left of the main window
    says how far it is.
