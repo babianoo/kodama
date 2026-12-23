@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "core/language.h"
 #include "core/screen_frames.h"
 #include "core/transcript.h"
 #include "ui/framed_window.h"
@@ -42,6 +43,9 @@ struct Capture {
     // When the audio ends, in seconds since 1970 (UTC), to carry the
     // subtitles' sync over from capture to capture; 0 for now
     double captured_at = 0;
+    // The one it's transcribed, read, looked up and translated in, and whose
+    // cards it makes, even if the app is switched to another while it's open
+    Language language = Language::Japanese;
     // The window's
     std::string title = "Capture";
     // For a stashed line: takes it out of the stash. Then the top row has

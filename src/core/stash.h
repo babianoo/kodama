@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "core/image.h"
+#include "core/language.h"
 #include "core/screen_frames.h"
 #include "core/transcript.h"
 
@@ -21,7 +22,8 @@
 //     thumbnail.jpg    a small copy of it, for the list
 //     frame-01.jpg...  the screenshots kept every few seconds before it,
 //                      if there were any
-//     stash.json       {"time": 1793012345, "app": "mpv", "rate": 48000,
+//     stash.json       {"time": 1793012345, "app": "mpv", "language": "ja",
+//                       "rate": 48000,
 //                       "selection_seconds": 8, "screenshot_error": "",
 //                       "transcript": "...", "transcript_error": "",
 //                       "transcript_unsure": [[0, 6, 0.31], ...],
@@ -33,6 +35,10 @@
 // transcript_unsure has the words whisper wasn't sure of (UnsureWord): the
 // byte offsets of each in the transcript, and its probability. It may be
 // missing, as it is from lines stashed before it was added.
+//
+// language is the one being learnt when it was stashed: the line is
+// transcribed and looked up in it whatever the app is set to by then. It's
+// Japanese in a line stashed before there were others.
 //
 // The transcript is of the end the capture window selects at first, and
 // is only there if the settings say to transcribe stashed lines right
@@ -64,6 +70,7 @@ struct StashCapture {
     // are told from. Empty if there were none.
     std::span<const ScreenFrame> frames = {};
     double precise_time = 0;
+    Language language = Language::Japanese;
 };
 
 // One stashed line, as the list shows it. Its audio and screenshot are
@@ -73,6 +80,7 @@ struct StashEntry {
     std::string id;
     std::int64_t time = 0;
     std::string app;
+    Language language = Language::Japanese;
     int rate = 0;
     int selection_seconds = 0;
     std::string screenshot_error;

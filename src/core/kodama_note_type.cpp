@@ -21,12 +21,13 @@ static constexpr const char* FRONT =
 // sentence's audio with the picture next to it. Without a field that came
 // later, for a note type added before it until the field is added: Anki
 // won't take a template with a field it hasn't got.
-static std::string back(bool word_audio, bool pitch_accent){
+static std::string back(bool word_audio, bool pitch_accent, bool reading = true){
     std::string text = "{{FrontSide}}\n"
                        "\n"
                        "<hr id=answer>\n"
                        "\n"
-                       "{{Word}}{{#Reading}}【{{Reading}}】{{/Reading}}";
+                       "{{Word}}";
+    if (reading) text += "{{#Reading}}【{{Reading}}】{{/Reading}}";
     if (word_audio) text += "{{Word audio}}";
     text += "<br>\n";
     if (pitch_accent)
@@ -83,6 +84,19 @@ static constexpr const char* CSS =
     "    max-width: 100%;\n"
     "    height: auto;\n"
     "}\n";
+
+// The same for a language in Latin script: a font that has it, and smaller,
+// since its letters are plainer than kanji and its sentences longer. Its
+// dictionary's stylesheet comes with each card's glossary.
+static std::string latin_css(){
+    std::string css = CSS;
+    const auto replace = [&](std::string_view from, std::string_view to){ css.replace(css.find(from), from.size(), to); };
+    replace("\"Noto Sans CJK JP\", \"Noto Sans JP\", \"Yu Gothic\", \"Meiryo\", \"Hiragino Sans\"",
+            "\"Noto Sans\", \"Segoe UI\", \"Helvetica Neue\", Arial");
+    replace("font-size: 44px;", "font-size: 32px;");
+    replace("font-size: 24px;", "font-size: 20px;");
+    return css;
+}
 
 // What the app gave the note type before, so one still like that can be
 // told from one the user changed. back() for each of the fields it may
@@ -145,10 +159,21 @@ static void update_back(const std::vector<std::string>& fields){
     }
 }
 
-void ensure_kodama_note_type(){
+void ensure_kodama_note_type(Language language){
     const std::vector<std::string> names = anki_model_names();
+    switch (language){
+    case Language::Japanese: break;
+    case Language::Spanish: {
+        const char* const name = language_info(language).note_type;
+        // There's no older version of it to bring up to date yet
+        if (std::ranges::find(names, name) == names.end())
+            anki_create_model(name, kodama_fields(language), latin_css(),
+                              {{.name = CARD_NAME, .front = FRONT, .back = back(false, false, false)}});
+        return;
+    }
+    }
     if (std::ranges::find(names, KODAMA_NOTE_TYPE) == names.end()){
-        anki_create_model(KODAMA_NOTE_TYPE, kodama_fields(), CSS,
+        anki_create_model(KODAMA_NOTE_TYPE, kodama_fields(language), CSS,
                           {{.name = CARD_NAME, .front = FRONT, .back = back(true, true)}});
         return;
     }
@@ -169,7 +194,7 @@ std::vector<CardPart> missing_kodama_fields(std::span<const CardPart> parts){
 
 void add_kodama_fields(std::span<const CardPart> parts){
     std::vector<std::string> fields = anki_model_field_names(KODAMA_NOTE_TYPE);
-    const std::vector<std::string> order = kodama_fields();
+    const std::vector<std::string> order = kodama_fields(Language::Japanese);
     for (CardPart part : parts){
         const std::string name = kodama_field(part);
         if (std::ranges::find(fields, name) != fields.end()) continue;

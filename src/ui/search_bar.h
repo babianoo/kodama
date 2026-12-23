@@ -49,6 +49,8 @@ public:
     // Picks api in the "+" menu, e.g. to search again with the API used
     // before. Doesn't call the on_api_change listener.
     void set_api(Api api);
+    // The language being learnt, which the menu names its dictionary by
+    void set_language(Language language);
     // listener is called after the user picks another API in the "+" menu,
     // e.g. to remember it
     void on_api_change(std::function<void()> listener){ api_listener = std::move(listener); }
@@ -99,6 +101,7 @@ private:
     Fl_Box* counter = nullptr;
 
     Api current_api = Api::Jisho;
+    Language language = Language::Japanese;
     RecordState current_record_state = RecordState::Idle;
     std::function<void()> record_listener;
     std::function<void()> api_listener;

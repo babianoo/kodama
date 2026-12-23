@@ -5,6 +5,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <optional>
 #include <stdexcept>
 #include <system_error>
 
@@ -75,7 +76,8 @@ StashEntry stash_line(const fs::path& dir, const StashCapture& capture){
     const fs::path folder = dir / id;
     fs::create_directory(folder);
 
-    StashEntry entry{.id = id, .time = capture.time, .app = capture.app, .rate = capture.rate,
+    StashEntry entry{.id = id, .time = capture.time, .app = capture.app, .language = capture.language,
+                     .rate = capture.rate,
                      .selection_seconds = capture.selection_seconds,
                      .screenshot_error = capture.screenshot_error, .transcript = {}, .transcript_error = {},
                      .transcript_unsure = {}, .seconds = static_cast<double>(capture.audio.size()) / capture.rate, .bytes = 0};
@@ -96,7 +98,8 @@ StashEntry stash_line(const fs::path& dir, const StashCapture& capture){
             write_file_atomically(folder / file, as_text(frame.jpeg_bytes(SCREENSHOT_QUALITY)));
             frames.push_back({{"file", file}, {"seconds_before", std::max(0.0, capture.precise_time - frame.time)}});
         }
-        const json info = {{"time", entry.time}, {"app", entry.app}, {"rate", entry.rate},
+        const json info = {{"time", entry.time}, {"app", entry.app},
+                           {"language", language_info(entry.language).id}, {"rate", entry.rate},
                            {"selection_seconds", entry.selection_seconds},
                            {"screenshot_error", entry.screenshot_error}, {"transcript", ""},
                            {"transcript_error", ""}, {"frames", frames}, {"version", VERSION}};
@@ -148,6 +151,10 @@ static StashEntry read_entry(const fs::path& folder){
     info.at("rate").get_to(entry.rate);
     info.at("selection_seconds").get_to(entry.selection_seconds);
     entry.app = info.value("app", "");
+    const std::string language_id = info.value("language", language_info(Language::Japanese).id);
+    const std::optional<Language> language = find_language(language_id);
+    if (!language) throw std::runtime_error(std::format("in a language this version doesn't know, \"{}\"", language_id));
+    entry.language = *language;
     entry.screenshot_error = info.value("screenshot_error", "");
     entry.transcript = info.value("transcript", "");
     entry.transcript_error = info.value("transcript_error", "");

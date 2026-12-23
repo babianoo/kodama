@@ -118,7 +118,7 @@ std::vector<TextSpan> format_entries(const std::vector<WordEntry>& entries, std:
             if (!pitch.empty()){
                 add("  ", READING);
                 for (const TextSpan& span : pitch) add(span.text, span.style);
-            } else if (!main.word.empty()){
+            } else if (!main.word.empty() && !main.reading.empty()){
                 add("  " + main.reading, READING);
             }
         }
@@ -152,6 +152,7 @@ std::vector<TextSpan> format_entries(const std::vector<WordEntry>& entries, std:
             for (size_t f = 1; f < entry.forms.size(); ++f){
                 const WordForm& form = entry.forms[f];
                 if (form.word.empty()) others.push_back(form.reading);
+                else if (form.reading.empty()) others.push_back(form.word);
                 else others.push_back(std::format("{} ({})", form.word, form.reading));
             }
             add("    Other forms: " + join(others, ", ") + '\n', OTHER_FORMS);

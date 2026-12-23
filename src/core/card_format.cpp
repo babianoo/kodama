@@ -178,17 +178,17 @@ std::string pitch_accent_html(std::string_view reading, const std::vector<PitchA
     return html.empty() ? "" : "<span class=\"kodama-pitch\">" + html + "</span>";
 }
 
-std::vector<std::pair<std::string, std::string>> format_card(const CardContent& card, const AnkiSettings& settings){
+std::vector<std::pair<std::string, std::string>> format_card(const CardContent& card, const CardTarget& target){
     std::vector<std::pair<std::string, std::string>> fields;
     for (size_t p = 0; p < CARD_PART_COUNT; ++p){
-        const std::string& field = field_for(settings, static_cast<CardPart>(p));
+        const std::string& field = field_for(target, static_cast<CardPart>(p));
         if (field.empty()) continue;
         // Each field once, made when its first part comes up
         bool done = false;
         for (const auto& [name, html] : fields) done = done || name == field;
         if (done) continue;
 
-        const auto here = [&](CardPart part){ return field_for(settings, part) == field; };
+        const auto here = [&](CardPart part){ return field_for(target, part) == field; };
         std::string html;
 
         if (here(CardPart::Sentence) && !card.sentence.empty()) html = highlighted(card.sentence, card.highlight);

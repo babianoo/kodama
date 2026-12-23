@@ -24,9 +24,9 @@
 // known
 static constexpr const char* TOPIC_NAMES[] = {"Getting started", "Capturing a line", "Reading the screen",
                                               "Making cards",    "The stash",        "Searching",
-                                              "Shortcuts",       "Tips"};
+                                              "Shortcuts",       "Tips",             "Other languages"};
 // Indexes into TOPIC_NAMES
-enum Topic : size_t { GETTING_STARTED, CAPTURING, READING_SCREEN, CARDS, STASH, SEARCHING, SHORTCUTS, TIPS };
+enum Topic : size_t { GETTING_STARTED, CAPTURING, READING_SCREEN, CARDS, STASH, SEARCHING, SHORTCUTS, TIPS, OTHER_LANGUAGES };
 
 // Laid out like the settings window's sidebar, a little wider for "Reading
 // the screen"
@@ -346,6 +346,34 @@ Page tips(){
     return p;
 }
 
+Page other_languages(const Settings& s){
+    Page p;
+    p.para("Kodama was made for Japanese, and can now be used to learn Spanish too. That part is experimental: "
+           "expect rough edges, and please say what's wrong or missing.");
+    if (s.general.language != Language::Japanese)
+        p.note(std::format("Kodama is set to {} now. The rest of this help is written for Japanese, but works the same.",
+                           language_info(s.general.language).name));
+
+    p.heading("Switching");
+    p.bullet("The box at the top left of the main window switches the language, and so does Settings > General. "
+             "Switch before you capture: a capture is transcribed, looked up and translated in the language it was "
+             "taken in, and a stashed line in the one it was stashed in.");
+    p.bullet("Each language has its own deck, note type and fields. Pick it, then choose a deck in Settings > Anki.");
+    p.bullet("Making a search from another language again, from History, switches to it.");
+    p.end_list();
+
+    p.heading("Spanish");
+    p.bullet(std::format("The dictionary is Wiktionary's, about {} MB. It's downloaded when you first pick Spanish; the main "
+                         "window shows how far it is at the bottom left.", language_info(Language::Spanish).dictionary_mb));
+    p.bullet("Select whole words. Capitals don't matter, and verb forms are found: vivieron finds vivir, and dímelo "
+             "finds decir. Expressions like sin embargo work too.");
+    p.bullet("There's no reading, pitch accent, frequency list or word audio, and jisho.org isn't asked.");
+    p.bullet("Reading the screen misses the ¡ at the start of a sentence.");
+    p.end_list();
+    p.note("For subtitles, import a Spanish .srt or .ass file. Older ones in Windows-1252 work too.");
+    return p;
+}
+
 }    // namespace
 
 InfoWindow::InfoWindow(SettingsStore& settings) : settings(settings){
@@ -414,10 +442,10 @@ void InfoWindow::refresh(){
     const Keys k = keys_of(s);
     const BufferSettings& b = s.buffer;
     // Everything the text says that can change
-    const std::string key = std::format("{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}", selected, k.capture, k.stash,
+    const std::string key = std::format("{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}", selected, k.capture, k.stash,
                                         k.pad_capture, k.pad_stash, b.enabled, b.seconds, b.selection_seconds,
                                         b.screenshots, b.screenshot_seconds, b.stash_chime, b.stash_transcribe,
-                                        s.api.auto_translate,
+                                        s.api.auto_translate, language_info(s.general.language).id,
                                         s.anki.word_audio_jpod101 || !s.anki.word_audio_url.empty());
     if (key == shown_for) return;
     shown_for = key;
@@ -432,6 +460,7 @@ void InfoWindow::refresh(){
     case SEARCHING: page = searching(); break;
     case SHORTCUTS: page = shortcuts(k); break;
     case TIPS: page = tips(); break;
+    case OTHER_LANGUAGES: page = other_languages(s); break;
     }
     scroll->scroll_to_top();
     text->text(page.spans);

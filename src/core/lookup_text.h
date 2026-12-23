@@ -3,6 +3,8 @@
 #include <string>
 #include <string_view>
 
+#include "core/language.h"
+
 // What to look up for text selected in a transcript: the selection with
 // the spaces and punctuation around it taken off, e.g. "「天気」、" gives
 // "天気". Empty if there's nothing else in it, e.g. only "。" or a "♪"
@@ -18,4 +20,4 @@ std::string trimmed_text(std::string_view typed);
 // "食べる。" is 食べる. ASCII punctuation stays, since jisho.org's own
 // searches use it, e.g. #common, "eat" and 食べ*. So does what's nothing
 // but punctuation.
-std::string search_text(std::string_view typed);
+std::string search_text(std::string_view typed, Language language = Language::Japanese);

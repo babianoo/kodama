@@ -6,6 +6,7 @@
 #include <string>
 
 #include "core/api.h"
+#include "core/language.h"
 #include "core/shortcut.h"
 
 // What the settings window changes and the rest of the app reads, saved
@@ -16,8 +17,9 @@
 //    "api": {"auto_translate": true, "deepl_key": "...", "last_api": "jisho"},
 //    "buffer": {"seconds": 30, "capture_half": "screen"},
 //    "controller": {"capture": "Back+A"},
-//    "general": {"scroll_speed": 50, "dark_mode": false, "keep_stashed": false},
+//    "general": {"scroll_speed": 50, "dark_mode": false, "keep_stashed": false, "language": "ja"},
 //    "history": {"capacity": 100},
+//    "languages": {"es": {"anki": {"deck": "Spanish", ...}, "update_declined": 0}},
 //    "main_window": {"saved": true, "x": 510, "y": 244},
 //    "screen_text": {"areas": {"fate.exe": {"x": 0.1, ...}}},
 //    "speech": {"whisper_model": "small", "use_gpu": true},
@@ -29,6 +31,9 @@
 
 // The General category
 struct GeneralSettings {
+    // The language being learnt. Saved by its id. One this version doesn't
+    // know is Japanese.
+    Language language = Language::Japanese;
     // Pixels a scrolling area moves per notch of the mouse wheel. Between
     // MIN_SCROLL_SPEED and MAX_SCROLL_SPEED.
     int scroll_speed = 50;
@@ -121,12 +126,14 @@ struct BufferSettings {
     static constexpr int MAX_SCREENSHOT_SECONDS = 60;
 };
 
-// The Anki category: where captures are added as cards
-struct AnkiSettings {
+// Where the cards of one language go in Anki. The defaults are the Japanese
+// ones; default_card_target() has each language's.
+struct CardTarget {
     // As Anki names it. Empty when none is chosen.
     std::string deck;
-    // As Anki names it. The app's own, KODAMA_NOTE_TYPE, unless another
-    // is chosen; sanitize() puts it back when it's empty.
+    // As Anki names it. The app's own for the language
+    // (LanguageInfo::note_type) unless another is chosen; sanitize() puts
+    // it back when it's empty.
     std::string note_type = "Kodama";
     // The fields of note_type that get each part of a card. Empty for one
     // that goes nowhere. By default, the Kodama note type's.
@@ -143,6 +150,13 @@ struct AnkiSettings {
     std::string sentence_field = "Sentence";
     std::string audio_field = "Audio";
     std::string picture_field = "Picture";
+};
+
+// The Anki category: where captures are added as cards, and what's the same
+// for every language's. Its CardTarget is the Japanese one, as it was
+// before there were others; theirs are in Settings::languages, and
+// card_target() gives the right one.
+struct AnkiSettings : CardTarget {
     // The picture's JPEG quality, from MIN_QUALITY to MAX_QUALITY: higher
     // is sharper, but takes more space in the collection
     int picture_quality = 85;
@@ -235,6 +249,14 @@ struct WindowPlaces {
     WindowPlace card;
 };
 
+// What each language but Japanese has of its own. Japanese's are where they
+// were before there were others: Settings::anki and Settings::dictionary.
+struct LanguageSettings {
+    CardTarget anki;
+    // Like DictionarySettings::update_declined
+    std::int64_t update_declined = 0;
+};
+
 struct Settings {
     AnkiSettings anki;
     ApiSettings api;
@@ -243,6 +265,9 @@ struct Settings {
     DictionarySettings dictionary;
     GeneralSettings general;
     HistorySettings history;
+    // By the language's id. Only the languages something was chosen for;
+    // card_target() has the defaults of the others.
+    std::map<std::string, LanguageSettings> languages;
     // Where the main window was when the app last quit
     WindowPlace main_window;
     ScreenTextSettings screen_text;
@@ -266,6 +291,21 @@ void save_settings(const std::filesystem::path& file, const Settings& settings);
 // a pasted key may come with. load_settings calls it, and so should
 // whatever changes the settings.
 void sanitize(Settings& settings);
+
+// Where language's cards go until something else is chosen: no deck, and
+// the app's own note type and its fields. A part its cards don't have, like
+// a Spanish word's reading, goes in no field.
+CardTarget default_card_target(Language language);
+
+// Where language's cards go. The one to change is made from the defaults if
+// there's none yet.
+const CardTarget& card_target(const Settings& settings, Language language);
+CardTarget& card_target(Settings& settings, Language language);
+
+// When the user last said "later" to a newer dictionary for language, the
+// same way
+std::int64_t dictionary_declined(const Settings& settings, Language language);
+void set_dictionary_declined(Settings& settings, Language language, std::int64_t time);
 
 // The DeepL key to search with: the saved one, or if there's none, the
 // DEEPL_API_KEY environment variable, which is never saved. Empty when

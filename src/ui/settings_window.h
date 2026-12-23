@@ -111,6 +111,10 @@ private:
     std::vector<Fl_Button*> categories;
     // All in the same spot, right of the sidebar; only one is shown
     std::vector<Fl_Group*> pages;
+    // On the General page: the language being learnt, by LANGUAGES
+    Fl_Choice* language_choice = nullptr;
+    // What the pages show the settings of, from the settings
+    Language shown_language = Language::Japanese;
     // On the General page, like the history and the DeepL key. Applied
     // like capacity_input.
     ClipboardInput* scroll_speed_input = nullptr;
@@ -163,6 +167,7 @@ private:
     Fl_Check_Button* stash_transcribe_check = nullptr;
     // On the Anki page. The names are what each item of the dropdowns
     // saves; a field's dropdown starts with "(none)", which saves "".
+    Fl_Box* deck_label = nullptr;
     Fl_Choice* deck_choice = nullptr;
     Fl_Choice* note_type_choice = nullptr;
     std::array<Fl_Choice*, CARD_PART_COUNT> field_choices{};
@@ -183,6 +188,7 @@ private:
     Fl_Check_Button* update_check = nullptr;
     // Also there: the dictionary's name, then its age or how an
     // update is going, with the progress in the age's place
+    Fl_Box* dictionary_label = nullptr;
     Fl_Box* dictionary_name = nullptr;
     Fl_Box* dictionary_status = nullptr;
     Fl_Progress* dictionary_progress = nullptr;
@@ -207,6 +213,7 @@ private:
     // Static because FLTK callbacks are plain functions; the
     // SettingsWindow comes in through data.
     static void on_category(Fl_Widget* w, void* data);
+    static void on_language(Fl_Widget* w, void* data);
     static void on_capacity(Fl_Widget* w, void* data);
     static void on_scroll_speed(Fl_Widget* w, void* data);
     // The window's close button and Escape
@@ -260,6 +267,9 @@ private:
     void add_anki_settings(int x, int w);
     void add_sources(int x, int w);
     void select(size_t i);
+    // Shows the language the settings have, and what's particular to it: its
+    // deck, note type and fields, and its dictionary
+    void refresh_language();
     // Shows how many searches there are, which changes with every search
     void refresh_history();
     // Saves the number typed in capacity_input, and deletes the oldest

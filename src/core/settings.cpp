@@ -26,6 +26,56 @@ namespace fs = std::filesystem;
 // half last shown instead.
 static constexpr int VERSION = 2;
 
+// Saved by its id, not its number, so reordering Api can't change what an
+// old file says. One it doesn't know (e.g. from a newer version) is
+// Jisho, rather than failing the whole file like a wrong type would.
+static void to_json(json& j, Api api){
+    j = API_IDS[static_cast<size_t>(api)];
+}
+
+static void from_json(const json& j, Api& api){
+    const auto found = std::ranges::find(API_IDS, j.get<std::string>());
+    api = found == std::end(API_IDS) ? Api::Jisho : static_cast<Api>(found - std::begin(API_IDS));
+}
+
+// The same for the language being learnt
+static void to_json(json& j, Language language){
+    j = language_info(language).id;
+}
+
+static void from_json(const json& j, Language& language){
+    language = find_language(j.get<std::string>()).value_or(Language::Japanese);
+}
+
+// to_json and from_json for each struct, which json(settings) and
+// get<Settings>() use. A field is only saved if it's listed here.
+// _WITH_DEFAULT: a key the file doesn't have keeps the field's default
+// instead of throwing.
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(CardTarget, deck, note_type, word_field, reading_field,
+                                                pitch_accent_field, word_audio_field, meaning_field, sentence_field,
+                                                audio_field, picture_field)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(AnkiSettings, deck, note_type, word_field, reading_field,
+                                                pitch_accent_field, word_audio_field, meaning_field, sentence_field,
+                                                audio_field, picture_field, picture_quality, crop_x, crop_y, crop_w, crop_h,
+                                                screen_card_audio, even_loudness, word_audio_url, word_audio_jpod101)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ApiSettings, auto_translate, deepl_key, last_api)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(BufferSettings, enabled, seconds, selection_seconds, shortcut,
+                                                capture_half, stash_shortcut, stash_chime, stash_transcribe,
+                                                screenshots, screenshot_seconds)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ControllerSettings, capture, stash)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(DictionarySettings, update_declined)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(GeneralSettings, language, scroll_speed, dark_mode, keep_stashed)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(LanguageSettings, anki, update_declined)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(HistorySettings, capacity)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(WindowPlace, saved, x, y)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(WindowPlaces, settings, history, stash, info, capture, card)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(SpeechSettings, whisper_model, input_device, use_gpu)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ScreenArea, x, y, w, h)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ScreenTextSettings, areas)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(UpdateSettings, check)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(Settings, anki, api, buffer, controller, dictionary, general, history,
+                                                languages, main_window, screen_text, speech, updates, windows)
+
 // Turns what an older version saved, j, into what this one reads
 static void convert(json& j){
     if (!j.is_object()) return;
@@ -57,44 +107,20 @@ static void convert(json& j){
         for (const char* field : {"word_audio_field", "pitch_accent_field"})
             if (!kodama && !anki->contains(field)) (*anki)[field] = "";
     }
-}
 
-// Saved by its id, not its number, so reordering Api can't change what an
-// old file says. One it doesn't know (e.g. from a newer version) is
-// Jisho, rather than failing the whole file like a wrong type would.
-static void to_json(json& j, Api api){
-    j = API_IDS[static_cast<size_t>(api)];
+    // The other languages' cards. A key that's missing gets that language's
+    // default, not the Japanese one CardTarget has.
+    const auto languages = j.find("languages");
+    if (languages != j.end() && languages->is_object()){
+        for (const auto& [id, saved] : languages->items()){
+            const std::optional<Language> language = find_language(id);
+            if (!language || !saved.is_object() || !saved.contains("anki") || !saved["anki"].is_object()) continue;
+            json target = default_card_target(*language);
+            target.update(saved["anki"]);
+            saved["anki"] = std::move(target);
+        }
+    }
 }
-
-static void from_json(const json& j, Api& api){
-    const auto found = std::ranges::find(API_IDS, j.get<std::string>());
-    api = found == std::end(API_IDS) ? Api::Jisho : static_cast<Api>(found - std::begin(API_IDS));
-}
-
-// to_json and from_json for each struct, which json(settings) and
-// get<Settings>() use. A field is only saved if it's listed here.
-// _WITH_DEFAULT: a key the file doesn't have keeps the field's default
-// instead of throwing.
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(AnkiSettings, deck, note_type, word_field, reading_field,
-                                                pitch_accent_field, word_audio_field, meaning_field, sentence_field,
-                                                audio_field, picture_field, picture_quality, crop_x, crop_y, crop_w, crop_h,
-                                                screen_card_audio, even_loudness, word_audio_url, word_audio_jpod101)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ApiSettings, auto_translate, deepl_key, last_api)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(BufferSettings, enabled, seconds, selection_seconds, shortcut,
-                                                capture_half, stash_shortcut, stash_chime, stash_transcribe,
-                                                screenshots, screenshot_seconds)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ControllerSettings, capture, stash)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(DictionarySettings, update_declined)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(GeneralSettings, scroll_speed, dark_mode, keep_stashed)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(HistorySettings, capacity)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(WindowPlace, saved, x, y)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(WindowPlaces, settings, history, stash, info, capture, card)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(SpeechSettings, whisper_model, input_device, use_gpu)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ScreenArea, x, y, w, h)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ScreenTextSettings, areas)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(UpdateSettings, check)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(Settings, anki, api, buffer, controller, dictionary, general, history,
-                                                main_window, screen_text, speech, updates, windows)
 
 Settings load_settings(const fs::path& file){
     std::ifstream in(file);
@@ -159,18 +185,15 @@ void sanitize(Settings& settings){
     AnkiSettings& anki = settings.anki;
     // E.g. saved by a version that had no note type of its own, before one
     // was chosen. The fields went with no note type, so they mean nothing.
-    if (anki.note_type.empty()){
-        const AnkiSettings defaults;
-        anki.note_type = defaults.note_type;
-        anki.word_field = defaults.word_field;
-        anki.reading_field = defaults.reading_field;
-        anki.pitch_accent_field = defaults.pitch_accent_field;
-        anki.word_audio_field = defaults.word_audio_field;
-        anki.meaning_field = defaults.meaning_field;
-        anki.sentence_field = defaults.sentence_field;
-        anki.audio_field = defaults.audio_field;
-        anki.picture_field = defaults.picture_field;
-    }
+    const auto fill_note_type = [](CardTarget& target, Language language){
+        if (!target.note_type.empty()) return;
+        const std::string deck = target.deck;
+        target = default_card_target(language);
+        target.deck = deck;
+    };
+    fill_note_type(anki, Language::Japanese);
+    for (auto& [id, language_settings] : settings.languages)
+        if (const std::optional<Language> language = find_language(id)) fill_note_type(language_settings.anki, *language);
 
     // E.g. pasted with a line break
     std::string& url = anki.word_audio_url;
@@ -194,6 +217,57 @@ void sanitize(Settings& settings){
     // find_model() for nullptr before using it.
     std::string& model = settings.speech.whisper_model;
     if (!model.empty() && !find_model(model)) model.clear();
+}
+
+CardTarget default_card_target(Language language){
+    CardTarget target;
+    target.note_type = language_info(language).note_type;
+    switch (language){
+    case Language::Japanese: break;
+    case Language::Spanish:
+        target.reading_field.clear();
+        target.pitch_accent_field.clear();
+        target.word_audio_field.clear();
+        break;
+    }
+    return target;
+}
+
+const CardTarget& card_target(const Settings& settings, Language language){
+    if (language == Language::Japanese) return settings.anki;
+    if (const auto found = settings.languages.find(language_info(language).id); found != settings.languages.end())
+        return found->second.anki;
+    // Made once each, since what's returned is only borrowed
+    static const std::vector<CardTarget> defaults = []{
+        std::vector<CardTarget> targets;
+        for (size_t i = 0; i < std::size(LANGUAGES); ++i) targets.push_back(default_card_target(static_cast<Language>(i)));
+        return targets;
+    }();
+    return defaults[static_cast<size_t>(language)];
+}
+
+// What settings has for language, made from the defaults if there's nothing
+// yet. Not for Japanese.
+static LanguageSettings& settings_of(Settings& settings, Language language){
+    const auto [found, added] = settings.languages.try_emplace(language_info(language).id);
+    if (added) found->second.anki = default_card_target(language);
+    return found->second;
+}
+
+CardTarget& card_target(Settings& settings, Language language){
+    if (language == Language::Japanese) return settings.anki;
+    return settings_of(settings, language).anki;
+}
+
+std::int64_t dictionary_declined(const Settings& settings, Language language){
+    if (language == Language::Japanese) return settings.dictionary.update_declined;
+    const auto found = settings.languages.find(language_info(language).id);
+    return found == settings.languages.end() ? 0 : found->second.update_declined;
+}
+
+void set_dictionary_declined(Settings& settings, Language language, std::int64_t time){
+    if (language == Language::Japanese) settings.dictionary.update_declined = time;
+    else settings_of(settings, language).update_declined = time;
 }
 
 std::string effective_deepl_key(const Settings& settings){

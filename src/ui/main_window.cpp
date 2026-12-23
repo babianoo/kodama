@@ -17,6 +17,7 @@
 #include <FL/fl_ask.H>
 #include <FL/Fl_Box.H>
 #include <FL/Fl_Button.H>
+#include <FL/Fl_Choice.H>
 #include <FL/fl_draw.H>
 
 #include "core/deepl.h"
@@ -89,6 +90,40 @@ static constexpr const char* GREETINGS[] = {
     "Which one was it?",
     "一歩ずつ。",
 };
+// The same while learning Spanish
+static constexpr const char* SPANISH_GREETINGS[] = {
+    "¡Hola!",
+    "What did you hear?",
+    "What did you see?",
+    "¿Qué has dicho?",
+    "¿Otra vez?",
+    "Say that again?",
+    "Caught a word?",
+    "Poco a poco.",
+    "Read anything good?",
+    "Paso a paso.",
+    "Which one was it?",
+    "¿Cómo se dice?",
+};
+
+// One of language's greetings. They last for the whole program.
+static const char* pick_greeting(Language language){
+    std::random_device seed;
+    const auto one_of = [&](const auto& greetings){
+        std::uniform_int_distribution<size_t> pick(0, std::size(greetings) - 1);
+        return greetings[pick(seed)];
+    };
+    switch (language){
+    case Language::Japanese: break;
+    case Language::Spanish: return one_of(SPANISH_GREETINGS);
+    }
+    return one_of(GREETINGS);
+}
+
+// The language switch, wide enough for "Japanese"
+static constexpr int LANGUAGE_W = 97;
+// The dictionary's note, right of the listening dot
+static constexpr int DICTIONARY_NOTE_W = 250;
 // The shortcuts' row under the search bar, and the gap between them
 static constexpr int HINTS_H = 22, HINTS_GAP = 14;
 // The row along the bottom: the listening dot, and the update notice
@@ -197,9 +232,8 @@ MainWindow::MainWindow(SettingsStore& settings, HistoryStore& history, ModelDown
 
     // Above the bar until the first search: a hello, a different one each
     // time. The strings are static, so the box can keep the pointer.
-    std::uniform_int_distribution<size_t> pick(0, std::size(GREETINGS) - 1);
-    std::random_device seed;
-    greeting = new Fl_Box(0, bar_y - GREETING_GAP - GREETING_H, win.w(), GREETING_H, GREETINGS[pick(seed)]);
+    shown_language = settings.get().general.language;
+    greeting = new Fl_Box(0, bar_y - GREETING_GAP - GREETING_H, win.w(), GREETING_H, pick_greeting(shown_language));
     greeting->labelfont(FL_HELVETICA_BOLD);
     greeting->labelsize(GREETING_SIZE);
     greeting->align(FL_ALIGN_CENTER | FL_ALIGN_INSIDE);
@@ -213,6 +247,14 @@ MainWindow::MainWindow(SettingsStore& settings, HistoryStore& history, ModelDown
 
     // In the bottom-left corner, always
     status_line = new StatusLine(MARGIN + 4, win.h() - MARGIN - STATUS_H, STATUS_H);
+
+    // Right of it, only while there's something to say
+    const int note_x = status_line->x() + status_line->w() + 6;
+    dictionary_note = new Fl_Box(note_x, status_line->y(), DICTIONARY_NOTE_W, STATUS_H);
+    dictionary_note->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_CLIP);
+    dictionary_note->labelsize(12);
+    dictionary_note->labelcolor(DIM);
+    dictionary_note->hide();
 
     // In the middle of the same row, once a newer Kodama is found: show()
     // asks. The results make room for it.
@@ -259,15 +301,27 @@ MainWindow::MainWindow(SettingsStore& settings, HistoryStore& history, ModelDown
     // settings button is on the right
     icon_button(MARGIN + 4, ICON_INFO, "How to use Kodama")->callback(on_info, this);
 
+    // The language being learnt, right of it
+    language_choice = new Fl_Choice(MARGIN + 4 + PILL_H + ICON_BTN_GAP, MARGIN, LANGUAGE_W, PILL_H);
+    for (const LanguageInfo& language : LANGUAGES) language_choice->add(language.name);
+    language_choice->clear_visible_focus();
+    language_choice->tooltip("The language you're learning: what captures are transcribed, looked up and translated "
+                             "from, and which deck cards go to.\nThe others than Japanese are experimental.");
+    language_choice->callback(on_language, this);
+    search_bar->set_language(shown_language);
+    refresh_language();
+
     // The shortcuts and whether it's listening follow the settings
     settings_listener = settings.add_listener([this]{
         refresh_hints();
         refresh_status();
+        refresh_language();
         // Turned off: one already shown goes too
         if (!this->settings.get().updates.check) update_notice->dismiss();
     });
     refresh_hints();
     refresh_status();
+    dictionary_listener = dictionary.add_listener([this]{ refresh_dictionary_note(); });
 
     // No resizable() on purpose: FLTK then keeps the window at a fixed size.
     win.end();
@@ -281,6 +335,7 @@ MainWindow::~MainWindow(){
     Fl::remove_timeout(on_record_tick, this);
     stash.remove_listener(stash_listener);
     settings.remove_listener(settings_listener);
+    dictionary.remove_listener(dictionary_listener);
     // The members then go in reverse order: transcription_thread is
     // stopped and joined, and recorder stops a recording still running
 }
@@ -326,7 +381,8 @@ void MainWindow::start_recording(){
     // its result came in. model points into WHISPER_MODELS, which lives
     // for the whole program.
     const bool gpu = settings.get().speech.use_gpu;
-    transcription_thread = std::jthread([this, model, gpu](std::stop_token stop){
+    transcription_thread = std::jthread([this, model, gpu,
+                                        spoken = language_info(settings.get().general.language).whisper](std::stop_token stop){
         try {
             transcriber.prepare(*model, gpu, stop);
         } catch (const std::exception&){
@@ -348,7 +404,7 @@ void MainWindow::start_recording(){
         try {
             // Nothing recorded is nothing said, even if the model failed
             // The search bar only takes the text
-            if (!samples.empty()) result->text = transcriber.transcribe(*model, gpu, samples, "ja", stop).text;
+            if (!samples.empty()) result->text = transcriber.transcribe(*model, gpu, samples, spoken, stop).text;
         } catch (const TranscriptionCancelled&){
             delete result;
             return;
@@ -405,8 +461,8 @@ SettingsWindow& MainWindow::settings_window(){
 }
 
 HistoryWindow& MainWindow::history_window(){
-    if (!history_win) history_win = std::make_unique<HistoryWindow>(history, settings, [this](const std::string& query, Api api){
-            search_again(query, api);
+    if (!history_win) history_win = std::make_unique<HistoryWindow>(history, settings, [this](const std::string& query, Api api, Language language){
+            search_again(query, api, language);
         });
     return *history_win;
 }
@@ -452,6 +508,56 @@ void MainWindow::refresh_hints(){
     win.redraw();
 }
 
+void MainWindow::on_language(Fl_Widget*, void* data){
+    MainWindow* self = static_cast<MainWindow*>(data);
+    const auto language = static_cast<Language>(self->language_choice->value());
+    // refresh_language() then shows it, and the DictionaryUpdater gets its
+    // dictionary if there's none yet
+    if (language != self->settings.get().general.language)
+        self->settings.update([language](Settings& s){ s.general.language = language; });
+}
+
+void MainWindow::refresh_language(){
+    const Language language = settings.get().general.language;
+    language_choice->value(static_cast<int>(language));
+    if (language == shown_language) return;
+    shown_language = language;
+    search_bar->set_language(language);
+    greeting->label(pick_greeting(language));
+    refresh_dictionary_note();
+    win.redraw();
+}
+
+void MainWindow::refresh_dictionary_note(){
+    using Status = DictionaryUpdater::Status;
+    const DictionaryUpdater::State& state = dictionary.state();
+    const char* const name = language_info(shown_language).name;
+    std::string note, tip;
+    bool failed = false;
+    if (shown_language == Language::Japanese || dictionary.installed()){
+        // Nothing to say
+    } else if (state.language != shown_language || state.status == Status::Checking){
+        note = std::format("Looking for the {} dictionary...", name);
+    } else if (state.status == Status::Downloading || state.status == Status::Converting){
+        const std::string percent = state.total ? std::format(": {}%", state.done * 100 / state.total) : "...";
+        note = std::format("{} the {} dictionary{}", state.status == Status::Downloading ? "Downloading" : "Unpacking", name, percent);
+        tip = std::format("About {} MB, once. Words can be looked up when it's done.", language_info(shown_language).dictionary_mb);
+    } else {
+        failed = true;
+        note = state.status == Status::Failed ? std::format("Couldn't get the {} dictionary", name)
+                                              : std::format("No {} dictionary yet", name);
+        tip = "Settings > Sources downloads it.";
+        if (!state.error.empty()) tip = state.error + "\n\n" + tip;
+    }
+    dictionary_note->copy_label(note.c_str());
+    dictionary_note->copy_tooltip(tip.empty() ? nullptr : tip.c_str());
+    dictionary_note->labelcolor(failed ? ERROR_RED : DIM);
+    if (note.empty()) dictionary_note->hide();
+    else dictionary_note->show();
+    // It has no background of its own
+    win.redraw();
+}
+
 void MainWindow::refresh_status(){
     const BufferSettings& buffer = settings.get().buffer;
     if (capturer.recording())
@@ -481,7 +587,9 @@ void MainWindow::on_search(Fl_Widget*, void* data){
     static_cast<MainWindow*>(data)->search();
 }
 
-void MainWindow::search_again(const std::string& query, Api api){
+void MainWindow::search_again(const std::string& query, Api api, Language language){
+    if (language != settings.get().general.language)
+        settings.update([language](Settings& s){ s.general.language = language; });
     search_bar->set_text(query);
     search_bar->set_api(api);
     remember_api();
@@ -513,12 +621,13 @@ void MainWindow::search(){
     // are one search in the history. A word is also looked up without the
     // punctuation around it, e.g. 食べる。 copied from a sentence.
     const Api api = search_bar->api();
-    std::string keyword = api == Api::Jisho ? search_text(search_bar->text()) : trimmed_text(search_bar->text());
+    const Language language = settings.get().general.language;
+    std::string keyword = api == Api::Jisho ? search_text(search_bar->text(), language) : trimmed_text(search_bar->text());
     if (keyword.empty()) return;
 
     // Translated before: shown from the history, without asking DeepL,
     // so it doesn't use up the monthly quota. Works without a key too.
-    const std::string* cached = api == Api::DeepL ? history.cached_translation(keyword) : nullptr;
+    const std::string* cached = api == Api::DeepL ? history.cached_translation(keyword, language) : nullptr;
 
     // Checked before anything changes on screen: without a key there's no
     // search at all. Copied for the search thread, since the settings may
@@ -542,7 +651,8 @@ void MainWindow::search(){
     if (cached){
         // Copied: adding the search to the history replaces the entry
         // cached points into
-        show_result({.win = this, .id = id, .keyword = keyword, .api = api, .translation = *cached});
+        show_result({.win = this, .id = id, .keyword = keyword, .api = api, .language = language,
+                     .translation = *cached});
         return;
     }
 
@@ -552,13 +662,13 @@ void MainWindow::search(){
     // The request can take seconds, and FLTK only redraws between
     // callbacks, so doing it here would freeze the window. The thread gets
     // copies of what it needs; it never touches a widget itself.
-    std::thread([this, id, api, keyword = std::move(keyword), deepl_key = std::move(deepl_key)]{
-        auto* result = new SearchResult{.win = this, .id = id, .keyword = keyword, .api = api};
+    std::thread([this, id, api, language, keyword = std::move(keyword), deepl_key = std::move(deepl_key)]{
+        auto* result = new SearchResult{.win = this, .id = id, .keyword = keyword, .api = api, .language = language};
         try {
-            if (api == Api::DeepL) result->translation = deepl_translate(keyword, deepl_key);
-            else if (api == Api::MyMemory) result->translation = mymemory_translate(keyword);
+            if (api == Api::DeepL) result->translation = deepl_translate(keyword, language, deepl_key);
+            else if (api == Api::MyMemory) result->translation = mymemory_translate(keyword, language);
             // The whole of what's typed, not just its start
-            else result->entries = look_up_word(keyword, false).entries;
+            else result->entries = look_up_word(keyword, false, language).entries;
         } catch (const std::exception& e){
             result->error = e.what();
         }
@@ -643,7 +753,7 @@ void MainWindow::show_result(const SearchResult& result){
                                            : std::format("Couldn't translate it.\n\n{}", result.error));
     } else if (result.translation){
         show_text(*result.translation);
-        history.add(result.keyword, result.api, result.translation);
+        history.add(result.keyword, result.api, result.language, result.translation);
     } else if (result.entries.empty()){
         // Not in the history: most likely a typo, and nothing to look at
         // again
@@ -651,7 +761,7 @@ void MainWindow::show_result(const SearchResult& result){
                               result.keyword));
     } else {
         show_text(format_entries(result.entries));
-        history.add(result.keyword, result.api);
+        history.add(result.keyword, result.api, result.language);
     }
 }
 

@@ -202,7 +202,11 @@ SettingsWindow::SettingsWindow(SettingsStore& settings, HistoryStore& history, M
     history_listener = history.add_listener([this]{ refresh_history(); });
     refresh_history();
     // After the Capturer's own listener, which applies the change first
-    settings_listener = settings.add_listener([this]{ refresh_buffer(); });
+    settings_listener = settings.add_listener([this]{
+        refresh_buffer();
+        if (this->settings.get().general.language != shown_language) refresh_language();
+    });
+    refresh_language();
     // While the window is closed too, so it's right when it opens
     if (ControllerListener* controller = capturer.controller())
         controller->on_connected = [this]{ refresh_controller(); };
@@ -225,7 +229,7 @@ SettingsWindow::~SettingsWindow(){
     if (ControllerListener* controller = capturer.controller()) controller->on_connected = nullptr;
 }
 
-// The DeepL key with an eye button on its right, and whether captures are
+// The language being learnt. The DeepL key with an eye button on its right, and whether captures are
 // translated by themselves. Then how many searches to keep, with the
 // button that clears them and how many there are. Then the mouse wheel's
 // scroll speed, whether the theme is dark, and whether stashed lines are
@@ -235,6 +239,18 @@ void SettingsWindow::add_general_settings(int x, int w){
     const int box_x = left + LABEL_W;
     // Lines up with the first category in the sidebar
     int y = TOP + (CATEGORY_H - PILL_H) / 2;
+
+    Fl_Box* language_label = row_label(left, y, "Language");
+    language_choice = new Fl_Choice(box_x, y, 140, PILL_H);
+    for (const LanguageInfo& language : LANGUAGES) language_choice->add(language.name);
+    language_choice->clear_visible_focus();
+    language_choice->callback(on_language, this);
+    set_tip({language_label, language_choice},
+            "The language you're learning: what captures are transcribed, looked up and translated from. The main "
+            "window can switch it too.\nEach has its own deck, note type and fields in Settings > Anki. Lines already "
+            "stashed keep theirs.\nThe others than Japanese are experimental. Their dictionary is downloaded when "
+            "you first pick them.");
+    y += ROW_H + GROUP_GAP;
 
     Fl_Box* key_label = row_label(left, y, "DeepL API key");
     // Same height as the search bar; the button is square, like the gear
@@ -306,6 +322,41 @@ void SettingsWindow::add_general_settings(int x, int w){
     set_tip({stash_label, keep_stashed_check},
             "Ticks Keep it stashed on each stashed line you open, so adding a card from it leaves it in the "
             "stash.\nOff, it starts unticked, and adding a card takes the line out.");
+}
+
+void SettingsWindow::on_language(Fl_Widget*, void* data){
+    SettingsWindow* self = static_cast<SettingsWindow*>(data);
+    const auto language = static_cast<Language>(self->language_choice->value());
+    if (language != self->settings.get().general.language)
+        self->settings.update([language](Settings& s){ s.general.language = language; });
+}
+
+void SettingsWindow::refresh_language(){
+    shown_language = settings.get().general.language;
+    const LanguageInfo& info = language_info(shown_language);
+    language_choice->value(static_cast<int>(shown_language));
+
+    // Japanese is the one there always was, so it isn't named
+    const bool japanese = shown_language == Language::Japanese;
+    deck_label->copy_label(japanese ? "Deck" : std::format("{} deck", info.name).c_str());
+    dictionary_label->copy_label(japanese ? "Dictionary" : info.name);
+    set_tip({dictionary_label, dictionary_name}, japanese
+        ? "Words are looked up in this file on your computer. Without one, on jisho.org."
+        : std::format("{} words are looked up in this file on your computer. Without one, they can't be.", info.name));
+    // Parts its cards don't have can't be given a field
+    for (size_t i = 0; i < CARD_PART_COUNT; ++i){
+        if (has_card_part(shown_language, static_cast<CardPart>(i))) field_choices[i]->activate();
+        else field_choices[i]->deactivate();
+    }
+    for (Fl_Widget* w : std::initializer_list<Fl_Widget*>{jpod101_check, word_audio_url_input}){
+        if (has_card_part(shown_language, CardPart::WordAudio)) w->activate();
+        else w->deactivate();
+    }
+    // Its own deck and fields, listed again now or when the page is looked at
+    anki_listed = false;
+    if (win.shown() && pages[ANKI]->visible()) refresh_anki();
+    refresh_sources();
+    win.redraw();
 }
 
 void SettingsWindow::on_keep_stashed(Fl_Widget*, void* data){
@@ -1055,8 +1106,9 @@ void SettingsWindow::refresh_buffer(){
 }
 
 // A row's label, and a dropdown filling the rest of the row
-static Fl_Choice* labelled_choice(int left, int y, int w, const char* label_text){
-    row_label(left, y, label_text);
+static Fl_Choice* labelled_choice(int left, int y, int w, const char* label_text, Fl_Box** label = nullptr){
+    Fl_Box* const box = row_label(left, y, label_text);
+    if (label) *label = box;
     auto* choice = new Fl_Choice(left + LABEL_W, y, w - LABEL_W, PILL_H);
     choice->clear_visible_focus();
     return choice;
@@ -1069,7 +1121,7 @@ void SettingsWindow::add_anki_settings(int x, int w){
     // Lines up with the first category in the sidebar, like the General page
     int y = TOP + (CATEGORY_H - PILL_H) / 2;
 
-    deck_choice = labelled_choice(left, y, right - left, "Deck");
+    deck_choice = labelled_choice(left, y, right - left, "Deck", &deck_label);
     deck_choice->callback(on_deck_chosen, this);
     y += ROW_H;
     note_type_choice = labelled_choice(left, y, right - left, "Note type");
@@ -1150,19 +1202,20 @@ static std::vector<std::string> list_names(Fl_Choice& choice, std::vector<std::s
     return names;
 }
 
-// The fields of note_type, as Anki has them. The Kodama note type has
+// The fields of note_type, as Anki has them. language's Kodama note type has
 // its own until Anki has it, which is from its first card on.
-static std::vector<std::string> note_type_fields(const std::string& note_type){
+static std::vector<std::string> note_type_fields(const std::string& note_type, Language language){
     try {
         return anki_model_field_names(note_type);
     } catch (const std::exception&){
-        if (note_type == KODAMA_NOTE_TYPE) return kodama_fields();
+        if (note_type == language_info(language).note_type) return kodama_fields(language);
         throw;
     }
 }
 
 void SettingsWindow::refresh_anki(){
-    const AnkiSettings& saved = settings.get().anki;
+    const CardTarget& saved = card_target(settings.get(), shown_language);
+    const char* const own_note_type = language_info(shown_language).note_type;
     std::vector<std::string> decks, note_types;
     // Blocks until Anki answers, which is quick: it's on this machine, and
     // when it isn't open the connection is refused at once
@@ -1185,15 +1238,15 @@ void SettingsWindow::refresh_anki(){
 
     // Always there to choose, even before Anki has it
     const bool anki_has_saved = std::ranges::find(note_types, saved.note_type) != note_types.end();
-    if (std::ranges::find(note_types, KODAMA_NOTE_TYPE) == note_types.end())
-        note_types.insert(note_types.begin(), KODAMA_NOTE_TYPE);
+    if (std::ranges::find(note_types, own_note_type) == note_types.end())
+        note_types.insert(note_types.begin(), own_note_type);
 
     deck_names = list_names(*deck_choice, decks, saved.deck, nullptr);
     note_type_names = list_names(*note_type_choice, note_types, saved.note_type, nullptr);
     field_names.clear();
-    if (anki_has_saved || saved.note_type == KODAMA_NOTE_TYPE){
+    if (anki_has_saved || saved.note_type == own_note_type){
         try {
-            field_names = note_type_fields(saved.note_type);
+            field_names = note_type_fields(saved.note_type, shown_language);
         } catch (const std::exception&){
             // Only the saved ones are listed then
         }
@@ -1202,7 +1255,7 @@ void SettingsWindow::refresh_anki(){
 }
 
 void SettingsWindow::refresh_fields(){
-    const AnkiSettings& saved = settings.get().anki;
+    const CardTarget& saved = card_target(settings.get(), shown_language);
     for (size_t i = 0; i < CARD_PART_COUNT; ++i){
         const std::string& field = field_for(saved, static_cast<CardPart>(i));
         list_names(*field_choices[i], field_names, field, "(none)");
@@ -1214,7 +1267,7 @@ void SettingsWindow::on_deck_chosen(Fl_Widget*, void* data){
     const int i = self->deck_choice->value();
     if (i < 0 || i >= static_cast<int>(self->deck_names.size())) return;
     const std::string deck = self->deck_names[static_cast<size_t>(i)];
-    self->settings.update([&deck](Settings& s){ s.anki.deck = deck; });
+    self->settings.update([&deck, self](Settings& s){ card_target(s, self->shown_language).deck = deck; });
 }
 
 void SettingsWindow::on_note_type_chosen(Fl_Widget*, void* data){
@@ -1222,10 +1275,10 @@ void SettingsWindow::on_note_type_chosen(Fl_Widget*, void* data){
     const int i = self->note_type_choice->value();
     if (i < 0 || i >= static_cast<int>(self->note_type_names.size())) return;
     const std::string note_type = self->note_type_names[static_cast<size_t>(i)];
-    if (note_type == self->settings.get().anki.note_type) return;
+    if (note_type == card_target(self->settings.get(), self->shown_language).note_type) return;
 
     try {
-        self->field_names = note_type_fields(note_type);
+        self->field_names = note_type_fields(note_type, self->shown_language);
     } catch (const std::exception& e){
         self->field_names.clear();
         fl_alert("Couldn't list the note type's fields:\n\n%s", label_text(e.what()).c_str());
@@ -1234,8 +1287,12 @@ void SettingsWindow::on_note_type_chosen(Fl_Widget*, void* data){
     // goes where its name fits best, to be checked and changed
     const auto guesses = guess_fields(self->field_names);
     self->settings.update([&](Settings& s){
-        s.anki.note_type = note_type;
-        for (size_t p = 0; p < CARD_PART_COUNT; ++p) field_for(s.anki, static_cast<CardPart>(p)) = guesses[p];
+        CardTarget& target = card_target(s, self->shown_language);
+        target.note_type = note_type;
+        for (size_t p = 0; p < CARD_PART_COUNT; ++p){
+            const auto part = static_cast<CardPart>(p);
+            field_for(target, part) = has_card_part(self->shown_language, part) ? guesses[p] : "";
+        }
     });
     self->refresh_fields();
 }
@@ -1249,12 +1306,12 @@ void SettingsWindow::on_field_chosen(Fl_Widget* w, void* data){
     // then maybe a saved field the note type doesn't have
     std::vector<std::string> names = self->field_names;
     names.insert(names.begin(), "");
-    const std::string& saved = field_for(self->settings.get().anki, static_cast<CardPart>(part));
+    const std::string& saved = field_for(card_target(self->settings.get(), self->shown_language), static_cast<CardPart>(part));
     if (!saved.empty() && std::ranges::find(names, saved) == names.end()) names.push_back(saved);
     if (i < 0 || i >= static_cast<int>(names.size())) return;
 
     const std::string field = names[static_cast<size_t>(i)];
-    self->settings.update([&](Settings& s){ field_for(s.anki, static_cast<CardPart>(part)) = field; });
+    self->settings.update([&](Settings& s){ field_for(card_target(s, self->shown_language), static_cast<CardPart>(part)) = field; });
 }
 
 void SettingsWindow::on_anki_reload(Fl_Widget*, void* data){
@@ -1335,12 +1392,11 @@ void SettingsWindow::add_sources(int x, int w){
                             "It's the one thing Kodama asks the internet at every start, whatever you do.");
     y += 20 + GROUP_GAP;
 
-    Fl_Box* label = new Fl_Box(left, y, LABEL_W, 20, "Dictionary");
-    label->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    // Named and explained by refresh_language()
+    dictionary_label = new Fl_Box(left, y, LABEL_W, 20);
+    dictionary_label->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
     dictionary_name = new Fl_Box(left + LABEL_W, y, right - left - LABEL_W, 20);
     dictionary_name->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_CLIP);
-    set_tip({label, dictionary_name},
-            "Words are looked up in this file on your computer. Without one, on jisho.org.");
     y += 20 + 6;
 
     // From the left edge, under the label: "Looking for a newer one..."
@@ -1420,15 +1476,52 @@ void SettingsWindow::on_frequency_action(Fl_Widget*, void* data){
     }
 }
 
+// The credits, a piece at a time
+struct Credits {
+    std::vector<TextSpan> spans;
+
+    void heading(const char* text){ spans.push_back({std::string(text) + '\n', CREDIT_HEADING}); }
+    void line(const std::string& text){ spans.push_back({text + '\n', CREDIT}); }
+    void link(const char* text){ spans.push_back({std::string(text) + "\n\n", CREDIT_SMALL}); }
+    void font(){
+        heading("IBM Plex Sans JP");
+        line("Kodama's text is set in IBM Plex Sans JP, © IBM Corp., used under the SIL Open Font License 1.1, "
+             "which comes with Kodama as IBMPlexSansJP-OFL.txt.");
+        link("github.com/IBM/plex\nopenfontlicense.org");
+    }
+};
+
+// The Spanish dictionary's: Wiktionary (CC BY-SA 4.0), as Kaikki reads it
+// and wty lays it out
+static std::vector<TextSpan> spanish_credit_spans(const std::string& file){
+    Credits credits;
+    credits.heading("Wiktionary");
+    credits.line("The Spanish definitions, example sentences and word forms Kodama shows and puts on cards come from the "
+                 "English Wiktionary, by its contributors, used under the Creative Commons Attribution-ShareAlike 4.0 "
+                 "licence. On a card, each entry links to its page there.");
+    credits.link("en.wiktionary.org\ncreativecommons.org/licenses/by-sa/4.0");
+    credits.heading("Kaikki and wty");
+    credits.line("Kaikki turns Wiktionary's pages into data, with wiktextract by Tatu Ylonen, and wty by yomidevs turns "
+                 "that into a dictionary for Yomitan, under the same licence. It's downloaded from where wty publishes it.");
+    credits.link("kaikki.org\ngithub.com/yomidevs/wiktionary-to-yomitan");
+    credits.heading("Kodama's copy of it");
+    credits.line("Kodama keeps it as one file, rearranged so a word can be found quickly. Its text isn't changed. "
+                 "The file is under the same licence, so you may copy and share it on the same terms.");
+    credits.link(file.empty() ? "Not installed" : file.c_str());
+    credits.font();
+    return credits.spans;
+}
+
 // Where the dictionary is from, as its licences ask to be told: Jitendex's
 // (CC BY-SA 4.0), and those of what it's built from. file is the app's
 // copy of it, empty if there's none.
 static std::vector<TextSpan> credit_spans(const DictionaryInfo* info, const std::string& file,
                                           const FrequencyInfo* frequency){
-    std::vector<TextSpan> spans;
-    const auto heading = [&](const char* text){ spans.push_back({std::string(text) + '\n', CREDIT_HEADING}); };
-    const auto line = [&](const std::string& text){ spans.push_back({text + '\n', CREDIT}); };
-    const auto link = [&](const char* text){ spans.push_back({std::string(text) + "\n\n", CREDIT_SMALL}); };
+    Credits credits;
+    std::vector<TextSpan>& spans = credits.spans;
+    const auto heading = [&](const char* text){ credits.heading(text); };
+    const auto line = [&](const std::string& text){ credits.line(text); };
+    const auto link = [&](const char* text){ credits.link(text); };
 
     heading("Jitendex");
     line("The definitions, example sentences and readings Kodama shows and puts on cards come from Jitendex, "
@@ -1490,10 +1583,7 @@ static std::vector<TextSpan> credit_spans(const DictionaryInfo* info, const std:
          "has no agreement with them.");
     link("japanesepod101.com");
 
-    heading("IBM Plex Sans JP");
-    line("Kodama's text is set in IBM Plex Sans JP, © IBM Corp., used under the SIL Open Font License 1.1, "
-         "which comes with Kodama as IBMPlexSansJP-OFL.txt.");
-    link("github.com/IBM/plex\nopenfontlicense.org");
+    credits.font();
     return spans;
 }
 
@@ -1505,7 +1595,10 @@ void SettingsWindow::refresh_sources(){
     const std::optional<DictionaryInfo>& info = dictionary.installed();
     using Status = DictionaryUpdater::Status;
 
-    dictionary_name->copy_label(info ? info->title.c_str() : "None installed");
+    const bool japanese = shown_language == Language::Japanese;
+    // Jitendex's title has its date in it; wty's is only a name
+    dictionary_name->copy_label(!info ? "None installed" : japanese ? info->title.c_str()
+                                : std::format("Wiktionary, {} {}", info->title, info->revision).c_str());
 
     const bool progressing = state.status == Status::Downloading || state.status == Status::Converting;
     dictionary_status->labelcolor(DIM);
@@ -1513,7 +1606,9 @@ void SettingsWindow::refresh_sources(){
     if (progressing){
         dictionary_status->hide();
         dictionary_progress->show();
-        const char* doing = state.status == Status::Downloading ? "Downloading" : "Converting";
+        // The language there was before a switch is finished first
+        const std::string doing = std::string(state.status == Status::Downloading ? "Downloading" : "Converting")
+                                + (state.language == shown_language ? "" : std::string(" ") + language_info(state.language).name);
         // The server sends the size with its first bytes
         if (state.total){
             dictionary_progress->value(static_cast<float>(static_cast<double>(state.done) / static_cast<double>(state.total)));
@@ -1532,7 +1627,7 @@ void SettingsWindow::refresh_sources(){
             dictionary_status->labelcolor(ERROR_COLOR);
             dictionary_status->copy_tooltip(state.error.c_str());
         } else if (!info){
-            dictionary_status->copy_label("Words are looked up on jisho.org");
+            dictionary_status->copy_label(japanese ? "Words are looked up on jisho.org" : "Words can't be looked up yet");
         } else {
             const int age = dictionary_age_days(*info);
             const std::string days = age == 1 ? "1 day old" : std::format("{} days old", age);
@@ -1567,6 +1662,8 @@ void SettingsWindow::refresh_sources(){
             frequency_status->copy_label("Couldn't download");
             frequency_status->labelcolor(ERROR_COLOR);
             frequency_status->copy_tooltip(frequency_state.error.c_str());
+        } else if (!japanese){
+            frequency_status->copy_label("For Japanese words only");
         } else if (frequency){
             frequency_status->copy_label("Shown beside each word");
         } else {
@@ -1580,12 +1677,12 @@ void SettingsWindow::refresh_sources(){
     // Only when it's another dictionary: setting the text scrolls it back
     // to the top
     const std::string file = dictionary.installed_path().string();
-    const std::string key = (info ? info->title : std::string()) + '\n' + file + '\n'
+    const std::string key = std::string(language_info(shown_language).id) + '\n' + (info ? info->title : std::string()) + '\n' + file + '\n'
                           + (frequency ? frequency->revision : std::string());
     if (key != credits_for || credits_for.empty()){
         credits_for = key;
         credits_scroll->scroll_to_top();
-        credits->text(credit_spans(info ? &*info : nullptr, file, frequency ? &*frequency : nullptr));
+        credits->text(!japanese ? spanish_credit_spans(file) : credit_spans(info ? &*info : nullptr, file, frequency ? &*frequency : nullptr));
     }
 
     dictionary_name->redraw();

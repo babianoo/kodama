@@ -7,6 +7,8 @@
 #include <string_view>
 #include <vector>
 
+#include "core/language.h"
+
 // A line of a subtitle file: when it's on screen, in seconds from the
 // start of the video, and what it says. Lines shown at once on screen are
 // joined with '\n'; formatting (ASS's {\...} tags, SRT's <i> and such) is
@@ -25,7 +27,11 @@ struct SubtitleLine {
 std::vector<SubtitleLine> parse_subtitles(std::string_view file);
 
 // The same for a file. Throws if it can't be read.
-std::vector<SubtitleLine> load_subtitles(const std::filesystem::path& file);
+std::vector<SubtitleLine> load_subtitles(const std::filesystem::path& file, Language language);
+
+// text without the line breaks it has for the screen, as the one sentence it
+// is
+std::string unbroken_line(std::string_view text, Language language);
 
 // A time in the video as it's shown, to a tenth of a second, e.g.
 // "12:34.5", or "-0:03.0" before its start
@@ -51,7 +57,7 @@ struct SubtitleMatch {
 // one closest to it among the ones that score about the same.
 std::optional<SubtitleMatch> match_subtitles(const std::vector<SubtitleLine>& lines, std::string_view transcript,
                                              std::optional<double> near = {}, double min_score = 0.5,
-                                             size_t max_lines = 3);
+                                             size_t max_lines = 3, Language language = Language::Japanese);
 
 // What's compared: transcript with the spaces and punctuation taken out,
 // katakana as hiragana and full-width letters and digits as ASCII ones,

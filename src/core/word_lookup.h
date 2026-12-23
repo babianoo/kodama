@@ -8,6 +8,7 @@
 // JSON
 #include <nlohmann/json_fwd.hpp>
 
+#include "core/language.h"
 #include "core/word_entry.h"
 
 class Dictionary;
@@ -16,7 +17,7 @@ class PitchAccents;
 
 // Looking a word up: in the dictionary file on this computer if there is
 // one, which also finds a word from an inflected form of it, and on
-// jisho.org otherwise.
+// jisho.org otherwise, if it's Japanese.
 
 struct WordLookup {
     // Best match first. Empty if nothing was found.
@@ -48,12 +49,14 @@ WordLookup look_up_in(const Dictionary& dictionary, std::string_view text, bool 
 // sense holding its text.
 std::vector<WordSense> plain_senses(const nlohmann::json& definitions);
 
-// The dictionary lookups use: the one shipped next to the program, or the
+// The dictionary lookups in language use: the one shipped next to the program, or the
 // newer of it and the one the user updated to, in
 // data_dir()/dictionary. nullptr if there's neither, or it can't be read.
+// Only one is kept open, the last language's: the Spanish one takes 89 MB of
+// memory. One still being looked up in stays until that's done.
 // Opened the first time it's asked for, which takes a moment, so not on
 // the UI thread; safe to call from any thread after that too.
-std::shared_ptr<const Dictionary> current_dictionary();
+std::shared_ptr<const Dictionary> current_dictionary(Language language);
 // Makes current_dictionary() look again, after an update put a new file
 // there. Lookups already running keep the one they have.
 void reload_dictionary();
@@ -67,11 +70,12 @@ void add_frequencies(const FrequencyList& list, std::vector<WordEntry>& entries)
 // the same way it has, e.g. a word Jitendex writes first in kana.
 void add_pitch_accents(const PitchAccents& list, std::vector<WordEntry>& entries);
 
-// Looks text up in current_dictionary(), like look_up_in(). If there's no
-// dictionary, or it has nothing, on jisho.org instead, which also takes
-// English and romaji. Either way, with frequencies from
+// Looks text up in language's current_dictionary(), like look_up_in(). If
+// it's Japanese and there's no dictionary, or it has nothing, on jisho.org
+// instead, which also takes English and romaji. Either way, with frequencies from
 // current_frequencies() if there's a list, and pitch accents from
 // current_pitch_accents() if the app has them. Blocks while that runs, so not on the UI
 // thread. Throws std::runtime_error if jisho.org was needed and couldn't
-// be reached, or what look_up_in() throws.
-WordLookup look_up_word(std::string_view text, bool from_start);
+// be reached, if there's no dictionary in another language, or what
+// look_up_in() throws.
+WordLookup look_up_word(std::string_view text, bool from_start, Language language);

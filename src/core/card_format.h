@@ -58,7 +58,7 @@ struct CardContent {
 // Parts sharing a field come in that order, each on a new line. Text is
 // escaped, so <, > and & show as they are. Fields with nothing in them
 // are left out.
-std::vector<std::pair<std::string, std::string>> format_card(const CardContent& card, const AnkiSettings& settings);
+std::vector<std::pair<std::string, std::string>> format_card(const CardContent& card, const CardTarget& target);
 
 // reading drawn with where its pitch goes, once for each accent, as the
 // app's lookups draw it: each mora in a span with a brick-red line over it

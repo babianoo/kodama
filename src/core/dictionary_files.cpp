@@ -14,25 +14,26 @@
 using json = nlohmann::json;
 namespace fs = std::filesystem;
 
-fs::path shipped_dictionary_path(){
+fs::path shipped_dictionary_path(Language language){
+    const char* const name = language_info(language).dictionary_file;
     const fs::path program = program_dir();
-    const fs::path beside = program / DICTIONARY_FILE_NAME;
-    const fs::path shared = program.parent_path() / "share" / "kodama" / DICTIONARY_FILE_NAME;
+    const fs::path beside = program / name;
+    const fs::path shared = program.parent_path() / "share" / "kodama" / name;
     std::error_code error;
     if (!fs::exists(beside, error) && fs::exists(shared, error)) return shared;
     return beside;
 }
 
-fs::path updated_dictionary_path(){
-    return data_dir() / "dictionary" / DICTIONARY_FILE_NAME;
+fs::path updated_dictionary_path(Language language){
+    return data_dir() / "dictionary" / language_info(language).dictionary_file;
 }
 
 // The dictionary at the path get gives, or nullptr if there's none that
 // can be read
 template <typename GetPath>
-static std::shared_ptr<const Dictionary> open_at(const GetPath& get){
+static std::shared_ptr<const Dictionary> open_at(const GetPath& get, Language language){
     try {
-        const fs::path file = get();
+        const fs::path file = get(language);
         std::error_code error;
         if (!fs::exists(file, error)) return nullptr;
         return std::make_shared<const Dictionary>(file);
@@ -43,9 +44,9 @@ static std::shared_ptr<const Dictionary> open_at(const GetPath& get){
     }
 }
 
-std::shared_ptr<const Dictionary> open_installed_dictionary(){
-    auto shipped = open_at(shipped_dictionary_path);
-    auto updated = open_at(updated_dictionary_path);
+std::shared_ptr<const Dictionary> open_installed_dictionary(Language language){
+    auto shipped = open_at(shipped_dictionary_path, language);
+    auto updated = open_at(updated_dictionary_path, language);
     if (!shipped) return updated;
     if (!updated) return shipped;
     // A newer app can ship a newer one than an old update fetched
@@ -78,8 +79,9 @@ int dictionary_age_days(const DictionaryInfo& info, std::chrono::system_clock::t
     return age.count() < 0 ? 0 : static_cast<int>(age.count());
 }
 
-DictionaryRelease latest_dictionary_release(const DictionaryInfo* installed){
-    const std::string url = installed && !installed->index_url.empty() ? installed->index_url : DICTIONARY_INDEX_URL;
+DictionaryRelease latest_dictionary_release(Language language, const DictionaryInfo* installed){
+    const std::string url = installed && !installed->index_url.empty() ? installed->index_url
+                          : language_info(language).dictionary_index_url;
     const std::string body = http_get(url);
     try {
         // The same as the index.json in the zip
@@ -98,9 +100,9 @@ bool is_newer(const DictionaryRelease& release, const DictionaryInfo* installed)
     return !installed || release.revision > installed->revision;
 }
 
-DictionaryInfo update_dictionary(const DictionaryRelease& release, const DownloadProgress& on_download,
+DictionaryInfo update_dictionary(Language language, const DictionaryRelease& release, const DownloadProgress& on_download,
                                  const ImportProgress& on_import, std::stop_token stop){
-    const fs::path file = updated_dictionary_path();
+    const fs::path file = updated_dictionary_path(language);
     fs::create_directories(file.parent_path());
     const fs::path zip = file.parent_path() / "download.zip";
     try {

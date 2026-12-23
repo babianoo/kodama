@@ -118,15 +118,19 @@ std::string parse_mymemory(std::string_view body){
     return unescaped(translation);
 }
 
-std::string mymemory_translate(std::string_view text){
+std::string mymemory_url(std::string_view piece, Language language){
+    return std::format("https://api.mymemory.translated.net/get?q={}&langpair={}%7Cen", url_encode(piece),
+                       language_info(language).mymemory);
+}
+
+std::string mymemory_translate(std::string_view text, Language language){
     std::string translation;
     for (const std::string& piece : mymemory_pieces(text)){
         // Only line breaks and spaces, e.g. between two paragraphs
         const bool blank = piece.find_first_not_of(" \t\r\n") == std::string::npos;
         if (!blank){
             try {
-                translation += parse_mymemory(http_get(
-                    std::format("https://api.mymemory.translated.net/get?q={}&langpair=ja%7Cen", url_encode(piece))));
+                translation += parse_mymemory(http_get(mymemory_url(piece, language)));
             } catch (const HttpError& e){
                 if (e.status == 429) throw std::runtime_error(USED_UP);
                 throw std::runtime_error(e.status >= 500

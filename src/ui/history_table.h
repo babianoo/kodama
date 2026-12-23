@@ -49,8 +49,8 @@ public:
     // listener is called with the selected search to make again, or to
     // delete. They're copies: either changes the history, and so the
     // entries.
-    void on_activate(std::function<void(const std::string& query, Api api)> listener);
-    void on_delete(std::function<void(const std::string& query, Api api)> listener);
+    void on_activate(std::function<void(const std::string& query, Api api, Language language)> listener);
+    void on_delete(std::function<void(const std::string& query, Api api, Language language)> listener);
 
     // A key pressed elsewhere, e.g. in a box that filters the table, to
     // act on it as if the table had focus. Returns whether it took key.

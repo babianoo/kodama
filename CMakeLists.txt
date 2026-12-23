@@ -709,6 +709,15 @@ target_include_directories(pitch_accent_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(pitch_accent_test PRIVATE ZLIB::ZLIB nlohmann_json::nlohmann_json)
 add_test(NAME pitch_accent COMMAND pitch_accent_test)
 
+add_executable(saved_files_test tests/saved_files_test.cpp src/core/atomic_write.cpp src/core/bad_file.cpp
+               src/core/config_dir.cpp src/core/controller_combo.cpp src/core/history.cpp src/core/http.cpp
+               src/core/settings.cpp src/core/sha1.cpp src/core/shortcut.cpp src/core/verified_download.cpp
+               src/core/whisper_models.cpp)
+target_compile_options(saved_files_test PRIVATE -Wall -Wextra)
+target_include_directories(saved_files_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(saved_files_test PRIVATE CURL::libcurl nlohmann_json::nlohmann_json)
+add_test(NAME saved_files COMMAND saved_files_test)
+
 # With what looks words up in it too
 add_executable(dictionary_test tests/dictionary_test.cpp ${DICTIONARY_SOURCES}
                src/core/anki_fields.cpp src/core/atomic_write.cpp src/core/card_format.cpp src/core/config_dir.cpp

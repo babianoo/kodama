@@ -6,8 +6,9 @@
 #include <string>
 
 #include "core/image.h"
+#include "core/language.h"
 
-// Reads the Japanese text in a picture, e.g. a screenshot of a visual
+// Reads the text in a picture, e.g. a screenshot of a visual
 // novel, with PaddleOCR's PP-OCRv6 small models run by onnxruntime: one
 // finds the lines, the other reads each. About 150 ms for a 1920x1080
 // screen on an 8-core laptop, and less for a crop.
@@ -32,11 +33,11 @@ public:
     TextReader(const TextReader&) = delete;
     TextReader& operator=(const TextReader&) = delete;
 
-    // The text in image, its lines joined with join_lines(). Empty if it
+    // The text in image, which is in language, its lines joined with join_lines(). Empty if it
     // has none. Requesting stop on stop makes it return what it has read
     // so far at the next line. Throws std::runtime_error if a model fails.
     // One thread at a time.
-    std::string read(const Image& image, std::stop_token stop = {});
+    std::string read(const Image& image, Language language, std::stop_token stop = {});
 
 private:
     // onnxruntime's sessions, kept out of this header so only

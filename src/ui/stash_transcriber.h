@@ -4,6 +4,7 @@
 #include <thread>
 #include <vector>
 
+#include "core/language.h"
 #include "core/transcript.h"
 
 // Only references to these are stored here, so the full headers are
@@ -31,10 +32,10 @@ public:
     StashTranscriber(const StashTranscriber&) = delete;
     StashTranscriber& operator=(const StashTranscriber&) = delete;
 
-    // Starts transcribing clip, rate a second, the selection of the line
+    // Starts transcribing clip, in language, rate a second, the selection of the line
     // with id, which has just been stashed. Without a whisper model ready,
     // saves that as the reason there's no transcript.
-    void transcribe(const std::string& id, std::vector<float> clip, int rate);
+    void transcribe(const std::string& id, std::vector<float> clip, int rate, Language language);
 
 private:
     // A thread that transcribes. It hands its result back through

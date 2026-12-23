@@ -1,7 +1,10 @@
 #include "core/word_lookup.h"
 
 #include <algorithm>
+#include <format>
 #include <mutex>
+#include <optional>
+#include <stdexcept>
 #include <tuple>
 #include <unordered_map>
 #include <unordered_set>
@@ -306,14 +309,17 @@ WordLookup look_up_in(const Dictionary& dictionary, std::string_view text, bool 
 
 static std::mutex current_mutex;
 static std::shared_ptr<const Dictionary> current;
-// Whether current is as the files are now, even if that's none
-static bool current_loaded = false;
+// Which language's current is, as the files are now, even if that's none.
+// Nothing until one is asked for, and after an update.
+static std::optional<Language> current_language;
 
-std::shared_ptr<const Dictionary> current_dictionary(){
+std::shared_ptr<const Dictionary> current_dictionary(Language language){
     const std::lock_guard lock(current_mutex);
-    if (!current_loaded){
-        current = open_installed_dictionary();
-        current_loaded = true;
+    if (current_language != language){
+        // Let go of first, so two are never in memory for long
+        current.reset();
+        current = open_installed_dictionary(language);
+        current_language = language;
     }
     return current;
 }
@@ -321,7 +327,7 @@ std::shared_ptr<const Dictionary> current_dictionary(){
 void reload_dictionary(){
     const std::lock_guard lock(current_mutex);
     current.reset();
-    current_loaded = false;
+    current_language.reset();
 }
 
 void add_frequencies(const FrequencyList& list, std::vector<WordEntry>& entries){
@@ -352,10 +358,20 @@ void add_pitch_accents(const PitchAccents& list, std::vector<WordEntry>& entries
     }
 }
 
-WordLookup look_up_word(std::string_view text, bool from_start){
+WordLookup look_up_word(std::string_view text, bool from_start, Language language){
+    const std::shared_ptr<const Dictionary> dictionary = current_dictionary(language);
+    if (language != Language::Japanese){
+        // jisho.org would answer with Japanese words, and the frequencies
+        // and pitch accents are of Japanese ones
+        const char* const name = language_info(language).name;
+        if (!dictionary)
+            throw std::runtime_error(std::format("The {} dictionary isn't on this computer yet. Settings > Sources "
+                                                 "shows how its download is going, and can start it again.", name));
+        return look_up_in(*dictionary, text, from_start);
+    }
+
     WordLookup found;
-    if (const std::shared_ptr<const Dictionary> dictionary = current_dictionary())
-        found = look_up_in(*dictionary, text, from_start);
+    if (dictionary) found = look_up_in(*dictionary, text, from_start);
     if (found.entries.empty()){
         found = {.entries = jisho_search(text), .matched = {}};
         if (!found.entries.empty()) found.matched = text;

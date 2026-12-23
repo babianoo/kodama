@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "core/language.h"
 #include "core/settings.h"
 
 // The parts of a card the app fills in, in the order Settings lists them.
@@ -17,9 +18,13 @@ inline constexpr size_t CARD_PART_COUNT = 8;
 inline constexpr const char* CARD_PART_NAMES[] = {"Word", "Reading", "Pitch accent", "Word audio", "Meaning",
                                                   "Sentence", "Audio", "Picture"};
 
+// Whether cards in language have part. Only Japanese has readings, pitch
+// accents and somewhere to get a word's audio from.
+bool has_card_part(Language language, CardPart part);
+
 // The setting saying which field part goes in
-std::string& field_for(AnkiSettings& settings, CardPart part);
-const std::string& field_for(const AnkiSettings& settings, CardPart part);
+std::string& field_for(CardTarget& target, CardPart part);
+const std::string& field_for(const CardTarget& target, CardPart part);
 
 // For each part, indexed by CardPart, the field of a note type with these
 // fields that's most likely meant for it, going by the names: e.g.

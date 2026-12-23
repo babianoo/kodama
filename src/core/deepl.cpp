@@ -23,7 +23,17 @@ static std::string describe_status(long status){
     }
 }
 
-std::string deepl_translate(std::string_view text, const std::string& api_key){
+std::string deepl_request(std::string_view text, Language language){
+    // "text" is a list because DeepL can translate several texts at once
+    const json request = {
+        {"text", {text}},
+        {"source_lang", language_info(language).deepl},
+        {"target_lang", "EN-US"},
+    };
+    return request.dump();
+}
+
+std::string deepl_translate(std::string_view text, Language language, const std::string& api_key){
     if (api_key.empty()) throw std::runtime_error("No DeepL API key set.");
 
     // Free and Pro accounts use different hosts; free keys end in ":fx"
@@ -31,15 +41,9 @@ std::string deepl_translate(std::string_view text, const std::string& api_key){
         ? "https://api-free.deepl.com/v2/translate"
         : "https://api.deepl.com/v2/translate";
 
-    // "text" is a list because DeepL can translate several texts at once
-    const json request = {
-        {"text", {text}},
-        {"target_lang", "EN-US"},
-    };
-
     std::string body;
     try {
-        body = http_post(url, request.dump(), {
+        body = http_post(url, deepl_request(text, language), {
             "Authorization: DeepL-Auth-Key " + api_key,
             "Content-Type: application/json",
         });

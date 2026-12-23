@@ -269,8 +269,10 @@ private:
 
         fl_font(FL_HELVETICA, FL_NORMAL_SIZE);
         fl_color(DIM);
+        const std::string language = entry.language == Language::Japanese ? ""
+                                   : std::format("{} · ", language_info(entry.language).name);
         const std::string where = entry.app.empty() ? "" : std::format("In {} · ", entry.app);
-        fl_draw(std::format("{}{:.0f} s · {}", where, entry.seconds, size_text(entry.bytes)).c_str(), text_x, baseline);
+        fl_draw(std::format("{}{}{:.0f} s · {}", language, where, entry.seconds, size_text(entry.bytes)).c_str(), text_x, baseline);
         if (!entry.screenshot_error.empty()){
             baseline += fl_height() + 2;
             fl_font(FL_HELVETICA, 12);

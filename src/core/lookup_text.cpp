@@ -66,7 +66,7 @@ std::string trimmed_text(std::string_view typed){
     return stripped(typed, is_space);
 }
 
-std::string search_text(std::string_view typed){
+std::string search_text(std::string_view typed, Language){
     std::string word = stripped(typed, [](char32_t c){ return is_space(c) || (c >= 0x80 && is_filler(c)); });
     return word.empty() ? trimmed_text(typed) : word;
 }

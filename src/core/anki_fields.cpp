@@ -4,22 +4,31 @@
 #include <cctype>
 #include <span>
 
-std::string& field_for(AnkiSettings& settings, CardPart part){
-    switch (part){
-    case CardPart::Word: return settings.word_field;
-    case CardPart::Reading: return settings.reading_field;
-    case CardPart::PitchAccent: return settings.pitch_accent_field;
-    case CardPart::WordAudio: return settings.word_audio_field;
-    case CardPart::Meaning: return settings.meaning_field;
-    case CardPart::Sentence: return settings.sentence_field;
-    case CardPart::Audio: return settings.audio_field;
-    case CardPart::Picture: break;
+bool has_card_part(Language language, CardPart part){
+    switch (language){
+    case Language::Japanese: return true;
+    case Language::Spanish:
+        return part != CardPart::Reading && part != CardPart::PitchAccent && part != CardPart::WordAudio;
     }
-    return settings.picture_field;
+    return true;
 }
 
-const std::string& field_for(const AnkiSettings& settings, CardPart part){
-    return field_for(const_cast<AnkiSettings&>(settings), part);
+std::string& field_for(CardTarget& target, CardPart part){
+    switch (part){
+    case CardPart::Word: return target.word_field;
+    case CardPart::Reading: return target.reading_field;
+    case CardPart::PitchAccent: return target.pitch_accent_field;
+    case CardPart::WordAudio: return target.word_audio_field;
+    case CardPart::Meaning: return target.meaning_field;
+    case CardPart::Sentence: return target.sentence_field;
+    case CardPart::Audio: return target.audio_field;
+    case CardPart::Picture: break;
+    }
+    return target.picture_field;
+}
+
+const std::string& field_for(const CardTarget& target, CardPart part){
+    return field_for(const_cast<CardTarget&>(target), part);
 }
 
 // Lowercase, without spaces, '_' and '-', so "Sentence Audio",

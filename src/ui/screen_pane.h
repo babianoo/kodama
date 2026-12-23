@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "core/image.h"
+#include "core/language.h"
 #include "core/screen_frames.h"
 
 // Only pointers and references to these are stored here, so the full
@@ -71,9 +72,10 @@ public:
     // shown() and read_ahead(). captured_at is when the shortcut was
     // pressed, which the frames' times are told from. app is the program
     // that had the focus (focused_app()), for the part of the screen kept
-    // for it. If there are no frames, screenshot_error says why.
+    // for it. If there are no frames, screenshot_error says why. language is
+    // the text's.
     void open(const std::vector<ScreenFrame>* frames, double captured_at, std::string app,
-              std::string screenshot_error);
+              std::string screenshot_error, Language language);
     // Forgets the screenshots and the text, and stops reading
     void close();
     // Called when it's shown: reads the picked screenshot if it hasn't
@@ -135,6 +137,7 @@ private:
     const std::vector<ScreenFrame>* frames = nullptr;
     std::string app;
     std::string screenshot_error;
+    Language language = Language::Japanese;
     int picked = -1;
     // The picked one, decoded, which crop_view shows and only borrows.
     // Empty if there's none.

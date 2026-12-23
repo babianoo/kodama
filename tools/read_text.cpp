@@ -37,7 +37,7 @@ int main(int argc, char** argv){
             const Image image = parse_png(data);
 
             const auto start = std::chrono::steady_clock::now();
-            const std::string text = reader.read(image);
+            const std::string text = reader.read(image, Language::Japanese);
             const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
             std::cout << nlohmann::json{{"file", std::filesystem::path(argv[i]).filename().string()},
                                         {"ms", ms.count()}, {"text", text}}.dump() << '\n';

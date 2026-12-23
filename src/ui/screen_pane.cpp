@@ -119,12 +119,14 @@ int ScreenPane::height() const {
 }
 
 void ScreenPane::open(const std::vector<ScreenFrame>* new_frames, double captured_at, std::string new_app,
-                      std::string new_screenshot_error){
+                      std::string new_screenshot_error, Language new_language){
     // Its text would be of the screenshot there was
     cancel();
     frames = new_frames;
     app = std::move(new_app);
     screenshot_error = std::move(new_screenshot_error);
+    language = new_language;
+    panels_->language(language);
     const int count = frames ? static_cast<int>(frames->size()) : 0;
     texts.assign(static_cast<size_t>(count), std::nullopt);
     translate_pending = false;
@@ -271,7 +273,8 @@ void ScreenPane::read(){
 
     // Readings take turns on the reader: one still running stops at its
     // next line, since it was cancelled above
-    jobs.push_back({id, std::jthread([this, id, frame = picked, part = crop(picture, crop_view->crop())](std::stop_token stop){
+    jobs.push_back({id, std::jthread([this, id, frame = picked, part = crop(picture, crop_view->crop()),
+                                  written = language](std::stop_token stop){
         auto* result = new ReadResult{.pane = this, .id = id, .frame = frame};
         try {
             const std::lock_guard lock(reader_mutex);
@@ -280,7 +283,7 @@ void ScreenPane::read(){
                 if (!reader)
                     reader = std::make_unique<TextReader>(ocr_file_path(OCR_FILES[0]), ocr_file_path(OCR_FILES[1]),
                                                           ocr_file_path(OCR_FILES[2]));
-                result->text = reader->read(part, stop);
+                result->text = reader->read(part, written, stop);
             }
         } catch (const DownloadCancelled&){
             // Cancelled: not shown anyway

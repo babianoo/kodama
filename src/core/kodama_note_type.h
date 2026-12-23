@@ -1,6 +1,5 @@
 #pragma once
 
-#include <iterator>
 #include <span>
 #include <string>
 #include <vector>
@@ -13,13 +12,21 @@
 // in big Japanese type, with the meanings styled like Jitendex's in
 // Yomitan. It's the default in Settings > Anki, and is added to Anki with
 // the first card that uses it.
+//
+// Each language has one of its own (LanguageInfo::note_type), with only the
+// fields its cards have, in type that suits it. This is the Japanese one's
+// name.
 
-inline constexpr const char* KODAMA_NOTE_TYPE = "Kodama";
+inline constexpr const char* KODAMA_NOTE_TYPE = language_info(Language::Japanese).note_type;
 
-// Its fields, in order: CARD_PART_NAMES, one for each part of a card. The
-// word comes first, so it's what Anki sorts by and checks for duplicates.
-inline std::vector<std::string> kodama_fields(){
-    return {std::begin(CARD_PART_NAMES), std::end(CARD_PART_NAMES)};
+// Its fields, in order: CARD_PART_NAMES, one for each part a card in
+// language has. The word comes first, so it's what Anki sorts by and checks
+// for duplicates.
+inline std::vector<std::string> kodama_fields(Language language = Language::Japanese){
+    std::vector<std::string> fields;
+    for (size_t i = 0; i < CARD_PART_COUNT; ++i)
+        if (has_card_part(language, static_cast<CardPart>(i))) fields.push_back(CARD_PART_NAMES[i]);
+    return fields;
 }
 
 // Its field for part
@@ -31,7 +38,7 @@ inline constexpr const char* KODAMA_WORD_AUDIO_FIELD = kodama_field(CardPart::Wo
 // Its field for the reading drawn with its pitch
 inline constexpr const char* KODAMA_PITCH_ACCENT_FIELD = kodama_field(CardPart::PitchAccent);
 
-// Adds the note type to Anki unless it has one by that name. One an older
+// Adds language's note type to Anki unless it has one by that name. One an older
 // version of the app added gets this version's styling and card template,
 // but only where it's still exactly as the app made it: what the user
 // changed is left as it is. Throws like anki_connect.h.
@@ -40,14 +47,14 @@ inline constexpr const char* KODAMA_PITCH_ACCENT_FIELD = kodama_field(CardPart::
 // fields here: adding a field changes the collection's structure, which
 // makes Anki's next sync a one-way one, so it's only done when the user
 // says (add_kodama_fields()).
-void ensure_kodama_note_type();
+void ensure_kodama_note_type(Language language);
 
-// Those of parts whose field Anki's Kodama note type hasn't got, in the
+// Those of parts whose field Anki's Japanese Kodama note type hasn't got, in the
 // order given: it was added before the app had them. Throws like
 // anki_connect.h, also if Anki hasn't got the note type.
 std::vector<CardPart> missing_kodama_fields(std::span<const CardPart> parts);
 
-// Adds the fields of parts to Anki's Kodama note type, each where the app
+// Adds the fields of parts to Anki's Japanese Kodama note type, each where the app
 // would have put it, and shows them on the card unless the user changed
 // the template. Anki's next sync is then a one-way one, which replaces
 // either this collection or the one on AnkiWeb, so ask first. Throws like

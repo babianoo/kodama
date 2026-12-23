@@ -347,7 +347,7 @@ std::vector<SubtitleLine> parse_subtitles(std::string_view file){
     return lines;
 }
 
-std::vector<SubtitleLine> load_subtitles(const std::filesystem::path& file){
+std::vector<SubtitleLine> load_subtitles(const std::filesystem::path& file, Language){
     std::ifstream in(file, std::ios::binary);
     if (!in) throw std::runtime_error("Couldn't open the file.");
     const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
@@ -356,6 +356,12 @@ std::vector<SubtitleLine> load_subtitles(const std::filesystem::path& file){
 }
 
 // ---- Matching ----
+
+std::string unbroken_line(std::string_view text, Language){
+    std::string line;
+    for (char c : text) if (c != '\n') line += c;
+    return line;
+}
 
 // Spaces, punctuation and symbols, Japanese and Western: they're left out
 // when comparing, since whisper and subtitles punctuate differently
@@ -410,7 +416,8 @@ static size_t edit_distance(const std::u32string& a, const std::u32string& b){
 static constexpr double SAME_SCORE = 0.05;
 
 std::optional<SubtitleMatch> match_subtitles(const std::vector<SubtitleLine>& lines, std::string_view transcript,
-                                             std::optional<double> near, double min_score, size_t max_lines){
+                                             std::optional<double> near, double min_score, size_t max_lines,
+                                             Language language){
     const std::u32string wanted = normalized_for_match(transcript);
     if (wanted.empty() || lines.empty()) return std::nullopt;
 
@@ -456,8 +463,7 @@ std::optional<SubtitleMatch> match_subtitles(const std::vector<SubtitleLine>& li
     SubtitleMatch match{.begin = pick->begin, .end = pick->end, .score = pick->score,
                         .text = "", .start = lines[pick->begin].start, .stop = lines[pick->end - 1].end};
     for (size_t i = pick->begin; i < pick->end; ++i){
-        // Lines broken for the screen are one sentence
-        for (char c : lines[i].text) if (c != '\n') match.text += c;
+        match.text += unbroken_line(lines[i].text, language);
     }
     return match;
 }

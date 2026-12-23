@@ -35,6 +35,7 @@ class UpdateNotice;
 class WrappedText;
 class Fl_Box;
 class Fl_Button;
+class Fl_Choice;
 class Fl_Widget;
 struct TextSpan;
 
@@ -63,6 +64,7 @@ private:
         unsigned id;
         std::string keyword;
         Api api;
+        Language language;
         std::vector<WordEntry> entries{};          // Jisho
         std::optional<std::string> translation{};   // DeepL
         std::string error{};    // Non-empty if the search failed
@@ -88,6 +90,14 @@ private:
     KeyHints* key_hints = nullptr;
     // In the bottom-left corner: whether it's listening
     StatusLine* status_line = nullptr;
+    // Right of it: how fetching the language's dictionary is going, or that
+    // there's none. Hidden when there's nothing to say.
+    Fl_Box* dictionary_note = nullptr;
+    // In the top-left corner, right of the info button: the language being
+    // learnt
+    Fl_Choice* language_choice = nullptr;
+    // What the window shows itself in, from the settings
+    Language shown_language = Language::Japanese;
     // In the middle of the bottom row, once GitHub says a newer Kodama is
     // out, until it's closed
     UpdateNotice* update_notice = nullptr;
@@ -117,6 +127,8 @@ private:
     int stash_listener = -1;
     // From settings.add_listener
     int settings_listener = -1;
+    // From dictionary.add_listener
+    int dictionary_listener = -1;
     // Its child of win, and its tooltip, which it only borrows
     Fl_Button* stash_btn = nullptr;
     std::string stash_tooltip;
@@ -153,6 +165,7 @@ private:
     static void on_history(Fl_Widget* w, void* data);
     static void on_stash(Fl_Widget* w, void* data);
     static void on_info(Fl_Widget* w, void* data);
+    static void on_language(Fl_Widget* w, void* data);
     // The window's close button: quits the app. Escape does nothing.
     static void on_close(Fl_Widget* w, void* data);
     // Runs on the UI thread, called by Fl::awake() from a search thread
@@ -170,9 +183,10 @@ private:
     void remember_api();
     // Saves where the window is, as the place it opens next time
     void remember_position();
-    // Puts query and api in the search bar, searches, and brings the
-    // window to the front. For a search picked in the history window.
-    void search_again(const std::string& query, Api api);
+    // Puts query and api in the search bar, switches to language, searches,
+    // and brings the window to the front. For a search picked in the history
+    // window.
+    void search_again(const std::string& query, Api api, Language language);
     // Record Input was picked, or the red "+" clicked to stop
     void on_record();
     // Starts recording, and loading the model meanwhile
@@ -188,6 +202,11 @@ private:
     void refresh_stash_button();
     // Shows the shortcuts the settings have under the search bar
     void refresh_hints();
+    // Shows the language the settings have
+    void refresh_language();
+    // Shows how the language's dictionary is doing, unless it's there or it's
+    // Japanese, which has jisho.org without one
+    void refresh_dictionary_note();
     // Shows whether it's listening
     void refresh_status();
     void move_bar_to_top();

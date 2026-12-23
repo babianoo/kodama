@@ -1,5 +1,6 @@
 #include "ui/card_window.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <exception>
@@ -80,7 +81,7 @@ static constexpr const char* TAG = "kodama";
 // What to ask when Anki refuses note as a duplicate: which card it has
 // already, where, since when, and with what sentence, so it's clear
 // whether this one is worth adding too. Anki only says it's a duplicate.
-static std::string duplicate_question(const AnkiNote& note, const AnkiSettings& anki){
+static std::string duplicate_question(const AnkiNote& note, const CardTarget& target){
     static constexpr const char* ADD_TOO = "Add this one anyway?";
     std::string first_field, value;
     try {
@@ -100,7 +101,7 @@ static std::string duplicate_question(const AnkiNote& note, const AnkiSettings& 
             if (added.starts_with('0')) added.erase(0, 1);
             std::string sentence;
             for (const auto& [name, html] : old.fields)
-                if (!anki.sentence_field.empty() && name == anki.sentence_field) sentence = html_to_text(html);
+                if (!target.sentence_field.empty() && name == target.sentence_field) sentence = html_to_text(html);
 
             const std::string word = html_to_text(value);
             std::string question = found.size() == 1
@@ -170,11 +171,12 @@ private:
 };
 
 // A label on the left, in grey, at the field's first line
-static void label(int y, int h, const char* text){
+static Fl_Box* label(int y, int h, const char* text){
     Fl_Box* box = new Fl_Box(MARGIN, y, LABEL_W, h, text);
     box->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
     box->labelsize(13);
     box->labelcolor(DIM);
+    return box;
 }
 
 CardWindow::CardWindow(SettingsStore& settings) : settings(settings){
@@ -233,7 +235,7 @@ CardWindow::CardWindow(SettingsStore& settings) : settings(settings){
 
     // The reading drawn with where its pitch falls, as the lookups draw it,
     // and the box to tick, like the audio's; or "None" in their place
-    label(y, PITCH_H, "Pitch");
+    pitch_label = label(y, PITCH_H, "Pitch");
     const int pitch_check_x = field_right - CHECK_W;
     pitch_info = new Fl_Box(field_x, y, pitch_check_x - field_x, PITCH_H);
     pitch_info->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
@@ -358,6 +360,7 @@ void CardWindow::open(CardDraft new_draft, std::function<void(const AddedCard&)>
     // The stash keeps the line as it was recorded.
     if (settings.get().anki.even_loudness) normalize_loudness(draft.audio, draft.rate);
     on_added = std::move(new_on_added);
+    show_readings(has_card_part(draft.language, CardPart::Reading));
     word_input->value(draft.word.c_str());
     reading_input->value(draft.reading.c_str());
     // On the card unless it's unticked, like the audio
@@ -400,20 +403,24 @@ void CardWindow::open(CardDraft new_draft, std::function<void(const AddedCard&)>
 }
 
 void CardWindow::refresh_destination(){
-    const AnkiSettings& anki = settings.get().anki;
-    if (anki.deck.empty() || anki.note_type.empty()){
-        destination->copy_label("Choose a deck and note type in Settings > Anki first.");
+    const CardTarget& target = card_target(settings.get(), draft.language);
+    if (target.deck.empty() || target.note_type.empty()){
+        // Settings > Anki shows the ones of the language being learnt
+        const bool other = draft.language != settings.get().general.language;
+        destination->copy_label(other
+            ? std::format("Switch to {} and choose a deck in Settings > Anki first.", language_info(draft.language).name).c_str()
+            : "Choose a deck and note type in Settings > Anki first.");
         destination->labelcolor(ERROR_RED);
         add_btn->deactivate();
-    } else if (anki.note_type == KODAMA_NOTE_TYPE && anki.word_field == kodama_field(CardPart::Word)
+    } else if (target.note_type == language_info(draft.language).note_type && target.word_field == kodama_field(CardPart::Word)
                && trimmed_text(word_input->value()).empty()){
         // Said before it's pressed. add() checks it for every note type.
         destination->copy_label("Type the card's word first: Anki needs one.");
         destination->labelcolor(ERROR_RED);
         add_btn->activate();
     } else {
-        destination->copy_label(std::format("Goes to {}, as a {} card", label_text(anki.deck),
-                                            label_text(anki.note_type)).c_str());
+        destination->copy_label(std::format("Goes to {}, as a {} card", label_text(target.deck),
+                                            label_text(target.note_type)).c_str());
         destination->labelcolor(DIM);
         add_btn->activate();
     }
@@ -464,7 +471,7 @@ void CardWindow::fetch_word_audio(){
 
     // With nowhere to look, or no field to put it in, the reading has the
     // room
-    const bool wanted = sources.any() && !anki.word_audio_field.empty();
+    const bool wanted = readings_shown && sources.any() && !card_target(settings.get(), draft.language).word_audio_field.empty();
     const int reading_right = wanted ? word_audio_info->x() - ROW_GAP : word_audio_info->x() + WORD_AUDIO_W;
     if (reading_input->x() + reading_input->w() != reading_right){
         reading_input->size(reading_right - reading_input->x(), reading_input->h());
@@ -565,6 +572,7 @@ std::vector<PitchAccent> CardWindow::fitting_pitch_accents() const {
 }
 
 void CardWindow::refresh_pitch(){
+    if (!readings_shown) return;
     const std::vector<PitchAccent> accents = fitting_pitch_accents();
     if (accents.empty()){
         pitch_view->hide();
@@ -580,7 +588,7 @@ void CardWindow::refresh_pitch(){
         pitch_view->show();
         pitch_check->show();
         // Nowhere for it to go: shown, but it can't be ticked
-        const bool has_field = !settings.get().anki.pitch_accent_field.empty();
+        const bool has_field = !card_target(settings.get(), draft.language).pitch_accent_field.empty();
         if (has_field) pitch_check->activate();
         else pitch_check->deactivate();
         pitch_check->copy_tooltip(has_field ? "Whether the card gets the reading drawn with its pitch"
@@ -616,12 +624,35 @@ void CardWindow::show_strip(bool show){
     else frame_strip->hide();
     if (show == strip_shown) return;
     strip_shown = show;
-
     // The buttons under it move down to make room, or back up
-    const int dy = (show ? 1 : -1) * (FrameStrip::HEIGHT + ROW_GAP);
+    make_room(frame_strip->y(), (show ? 1 : -1) * (FrameStrip::HEIGHT + ROW_GAP), frame_strip);
+}
+
+void CardWindow::show_readings(bool show){
+    if (show == readings_shown) return;
+    readings_shown = show;
+
+    // Right of the word, which gets the whole row without them
+    const int row_right = word_audio_info->x() + WORD_AUDIO_W;
+    word_input->size(show ? WORD_W : row_right - word_input->x(), word_input->h());
+    if (show) reading_input->show();
+    else reading_input->hide();
+    // Under it, the pitch. fetch_word_audio() and refresh_pitch() show
+    // what else there is.
+    if (show) pitch_label->show();
+    else for (Fl_Widget* w : std::initializer_list<Fl_Widget*>{pitch_label, pitch_info, pitch_view, pitch_check,
+                                                               word_audio_info, word_play_btn, word_audio_check}) w->hide();
+    const int under = pitch_label->y() + PITCH_H + ROW_GAP;
+    make_room(show ? pitch_label->y() : under, (show ? 1 : -1) * (PITCH_H + ROW_GAP), nullptr);
+}
+
+void CardWindow::make_room(int from_y, int dy, const Fl_Widget* except){
+    const std::initializer_list<const Fl_Widget*> pitch_row{pitch_label, pitch_info, pitch_view, pitch_check};
     for (int i = 0; i < win.children(); ++i){
         Fl_Widget* child = win.child(i);
-        if (child != frame_strip && child->y() >= frame_strip->y()) child->position(child->x(), child->y() + dy);
+        // The pitch's row keeps its place while it's hidden
+        if (child == except || std::ranges::find(pitch_row, child) != pitch_row.end()) continue;
+        if (child->y() >= from_y) child->position(child->x(), child->y() + dy);
     }
     // The window doesn't resize, so its size range is set first: a window
     // manager may hold it to the old one
@@ -658,6 +689,9 @@ void CardWindow::on_add(Fl_Widget*, void* data){
 
 void CardWindow::add(){
     const AnkiSettings& anki = settings.get().anki;
+    // Copies: the settings can change while a question below waits
+    const CardTarget target = card_target(settings.get(), draft.language);
+    const char* const own_note_type = language_info(draft.language).note_type;
     CardContent card{.word = word_input->value(), .reading = reading_input->value(), .pitch_accents = {},
                      .meaning = meaning_input->value(), .glossary_html = {}, .sentence = sentence_input->value(),
                      .highlight = highlight_input->value(), .audio_file = {}, .picture_file = {},
@@ -680,20 +714,20 @@ void CardWindow::add(){
         win.cursor(FL_CURSOR_WAIT);
         Fl::flush();
         // The first card of the app's own note type adds it to Anki
-        if (anki.note_type == KODAMA_NOTE_TYPE) ensure_kodama_note_type();
+        if (target.note_type == own_note_type) ensure_kodama_note_type(draft.language);
 
         // Held, since a fetch can replace word_audio while a question
         // below waits
         const std::shared_ptr<const WordAudioResult> held = word_audio;
-        const WordAudio* word_audio_file = anki.word_audio_field.empty() ? nullptr : word_audio_for_card();
+        const WordAudio* word_audio_file = target.word_audio_field.empty() ? nullptr : word_audio_for_card();
         // The app's own note type, added before there was word audio or
         // pitch accent, has no field for them until the user says, since
         // adding one means a one-way sync
         std::vector<CardPart> wanted;
-        if (word_audio_file && anki.word_audio_field == KODAMA_WORD_AUDIO_FIELD) wanted.push_back(CardPart::WordAudio);
-        if (!card.pitch_accents.empty() && anki.pitch_accent_field == KODAMA_PITCH_ACCENT_FIELD)
+        if (word_audio_file && target.word_audio_field == KODAMA_WORD_AUDIO_FIELD) wanted.push_back(CardPart::WordAudio);
+        if (!card.pitch_accents.empty() && target.pitch_accent_field == KODAMA_PITCH_ACCENT_FIELD)
             wanted.push_back(CardPart::PitchAccent);
-        const std::vector<CardPart> missing = anki.note_type == KODAMA_NOTE_TYPE && !wanted.empty()
+        const std::vector<CardPart> missing = target.note_type == KODAMA_NOTE_TYPE && !wanted.empty()
             ? missing_kodama_fields(wanted) : std::vector<CardPart>{};
         if (!missing.empty()){
             const bool both = missing.size() > 1;
@@ -725,23 +759,23 @@ void CardWindow::add(){
 
         // Named by what it is, so a word's audio is stored once
         if (word_audio_file) card.word_audio_file = word_audio_filename(*word_audio_file);
-        if (!anki.audio_field.empty() && !draft.audio.empty() && audio_check->value())
+        if (!target.audio_field.empty() && !draft.audio.empty() && audio_check->value())
             card.audio_file = std::format("{}_{}.wav", TAG, stamp);
-        if (!anki.picture_field.empty() && !screenshot.empty()) card.picture_file = std::format("{}_{}.jpg", TAG, stamp);
-        const AnkiNote note{.deck = anki.deck, .model = anki.note_type, .fields = format_card(card, anki), .tags = {TAG}};
+        if (!target.picture_field.empty() && !screenshot.empty()) card.picture_file = std::format("{}_{}.jpg", TAG, stamp);
+        const AnkiNote note{.deck = target.deck, .model = target.note_type, .fields = format_card(card, target), .tags = {TAG}};
 
         // Anki takes no note whose first field is empty, e.g. the Kodama
         // note type's without a word. Said here, with what to do, since
         // Anki only says that the note is empty.
         if (const std::string first = empty_first_field(note); !first.empty()){
             win.cursor(FL_CURSOR_DEFAULT);
-            const bool is_word = first == anki.word_field;
+            const bool is_word = first == target.word_field;
             fl_alert("%s", label_text(is_word
                 ? std::format("Anki needs the card's word: it's the first field of the {} note type, which can't be "
-                              "empty.\n\nType it in Word, then add the card again.", anki.note_type)
+                              "empty.\n\nType it in Word, then add the card again.", target.note_type)
                 : std::format("Nothing on this card goes in {}, the first field of the {} note type, and Anki doesn't "
                               "take a card where that's empty.\n\nSettings > Anki says what goes in each field.",
-                              first, anki.note_type)).c_str());
+                              first, target.note_type)).c_str());
             if (is_word) word_input->take_focus();
             return;
         }
@@ -758,7 +792,7 @@ void CardWindow::add(){
         try {
             anki_add_note(note);
         } catch (const AnkiDuplicateError&){
-            const std::string question = label_text(duplicate_question(note, anki));
+            const std::string question = label_text(duplicate_question(note, target));
             win.cursor(FL_CURSOR_DEFAULT);
             // Cancel leaves the window as it is, like an error does
             if (fl_choice("%s", "Cancel", "Add Anyway", nullptr, question.c_str()) != 1) return;
@@ -774,7 +808,7 @@ void CardWindow::add(){
         fl_alert("Couldn't add the card. It's still here, as you left it.\n\n%s", label_text(e.what()).c_str());
         return;
     }
-    const AddedCard added_card{.word = card.word, .deck = anki.deck};
+    const AddedCard added_card{.word = card.word, .deck = target.deck};
 
     // The next card of the screen starts the same
     if (draft.source == CardSource::Screen && !draft.audio.empty()){

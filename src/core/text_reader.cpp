@@ -91,7 +91,7 @@ TextReader::TextReader(const std::filesystem::path& detection_model, const std::
 
 TextReader::~TextReader() = default;
 
-std::string TextReader::read(const Image& image, std::stop_token stop){
+std::string TextReader::read(const Image& image, Language, std::stop_token stop){
     if (image.empty()) return "";
     try {
         // --- Finding the lines ---
@@ -160,7 +160,7 @@ TextReader::TextReader(const std::filesystem::path&, const std::filesystem::path
 
 TextReader::~TextReader() = default;
 
-std::string TextReader::read(const Image&, std::stop_token){
+std::string TextReader::read(const Image&, Language, std::stop_token){
     return "";
 }
 
