@@ -11,6 +11,7 @@
 #include <FL/Fl_Button.H>
 #include <FL/Fl_Group.H>
 
+#include "core/heap.h"
 #include "core/http.h"
 #include "core/ocr_models.h"
 #include "core/settings.h"
@@ -111,6 +112,7 @@ ScreenPane::ScreenPane(int x, int y, int w, SettingsStore& settings) : settings(
 }
 
 ScreenPane::~ScreenPane(){
+    Fl::remove_timeout(on_unload_timeout, this);
     // jobs then goes with the members, stopping and joining each thread
 }
 
@@ -271,6 +273,9 @@ void ScreenPane::read(){
                                               : "Downloading the models that read the screen (about 30 MB)...");
     refresh_buttons();
 
+    // Only added back once no reading is running
+    Fl::remove_timeout(on_unload_timeout, this);
+
     // Readings take turns on the reader: one still running stops at its
     // next line, since it was cancelled above
     jobs.push_back({id, std::jthread([this, id, frame = picked, part = crop(picture, crop_view->crop()),
@@ -314,6 +319,7 @@ void ScreenPane::on_read_done(void* data){
         job->thread.join();
         self->jobs.erase(job);
     }
+    if (self->jobs.empty()) Fl::add_timeout(UNLOAD_AFTER, on_unload_timeout, self);
 
     // Cancelled, or replaced by another
     if (result->id != self->reading) return;
@@ -327,6 +333,14 @@ void ScreenPane::on_read_done(void* data){
         self->show_read_text(result->text);
     }
     self->refresh_buttons();
+}
+
+void ScreenPane::on_unload_timeout(void* data){
+    // read() removes it, and it's only added back once every reading's
+    // thread has ended, so none is using the reader
+    static_cast<ScreenPane*>(data)->reader.reset();
+    // Without it, each time they're freed and loaded again takes more
+    return_free_memory();
 }
 
 void ScreenPane::show_read_text(const std::string& text){
