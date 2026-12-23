@@ -8,7 +8,9 @@
 #
 # Also KODAMA_VERSION_NUMBERS, the version as the four numbers Windows
 # shows in a program's properties: the tag's three and how many commits
-# came after it, e.g. 0,4,1,3. 0,0,0,0 when there's no tag to read.
+# came after it, e.g. 0,4,1,3. A beta's (0.6.0-beta.1) are the same as its
+# finished version's, 0,6,0,0: only the text says it's a beta. 0,0,0,0 when
+# there's no tag to read.
 # resources/kodama.rc includes it too, so it has no C++ in it.
 #
 #   cmake -DSRC=<source dir> -DOUT=<header> -P version.cmake
@@ -20,8 +22,8 @@ execute_process(COMMAND git describe --tags
 string(REGEX REPLACE "^v" "" version "${version}")
 
 set(numbers "0,0,0,0")
-if(version MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)(-([0-9]+)-g[0-9a-f]+)?$")
-    set(after "${CMAKE_MATCH_5}")
+if(version MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)(-beta\\.[0-9]+)?(-([0-9]+)-g[0-9a-f]+)?$")
+    set(after "${CMAKE_MATCH_6}")
     if(NOT after)
         set(after 0)
     endif()

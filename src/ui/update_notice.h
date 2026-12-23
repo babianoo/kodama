@@ -27,8 +27,8 @@ public:
     UpdateNotice(int center_x, int y);
 
     // Asks GitHub for the latest release, on a thread of its own, and shows
-    // the notice if it's newer than running (KODAMA_VERSION). Only once:
-    // calling it again does nothing. Says nothing when it fails, e.g.
+    // the notice if it's newer than running (KODAMA_VERSION). Betas count
+    // only when running is one. Only once: calling it again does nothing. Says nothing when it fails, e.g.
     // offline: it's not worth a word unasked. still_wanted is asked on the
     // UI thread before showing, e.g. in case the setting was turned off
     // meanwhile.

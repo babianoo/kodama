@@ -145,6 +145,15 @@ Optional, right after:
   file into `~/.config/autostart/`, or on Hyprland add
   `exec-once = ~/Applications/Kodama.AppImage` to `hyprland.conf`.
 
+### Betas
+
+Now and then there's a beta, e.g. `0.6.0-beta.1`, to try what isn't
+finished yet. They're marked **Pre-release** on the
+[releases page](https://github.com/babianoo/kodama/releases), and Kodama
+only mentions them if you're already running one: it then tells you about
+newer betas, and about the finished version once it's out. A beta installs
+over your current version and uses the same settings, history and stash.
+
 ## Uninstalling
 
 - **Windows**: Settings > Apps > Installed apps > Kodama > Uninstall. It
@@ -804,6 +813,14 @@ loader is used, so the GPU drivers have to bring it (`libvulkan1`,
 - On KDE, screenshots go through the portal: KWin only lets programs it
   finds a `.desktop` file for take them itself.
 
+### Publishing a beta
+
+Tag the commit `vX.Y.Z-beta.N`, e.g. `v0.6.0-beta.1`, before building the
+installer, since the version comes from the tag. Then publish it on GitHub
+as any release, with **Set as a pre-release** ticked. The tag has to be
+written exactly like that: the update check reads no other kind of
+pre-release (`-beta` without a number, `-rc1`).
+
 ### The dictionary
 
 Configuring also fetches the latest [Jitendex](https://jitendex.org) zip
@@ -857,11 +874,12 @@ The app listens to everything your computer plays, so:
 - When the dictionary is over 30 days old, the app asks jitendex.org
   whether there's a newer one, which sends nothing but the request.
 - At each start, the app asks GitHub whether a newer Kodama has been
-  released, and if so says so in the main window, with a link to the
-  release. It's the only request Kodama makes every time it starts,
-  and it sends nothing but the request: no ID, nothing about you or how
-  you use it. Nothing is downloaded or installed. Untick **Tell me when a
-  new version is out** in Settings > Sources to turn it off.
+  released (a beta asks about newer betas too), and if so says so in the
+  main window, with a link to the release. It's the only request Kodama
+  makes every time it starts, and it sends nothing but the request: no ID,
+  nothing about you or how you use it. Nothing is downloaded or installed.
+  Untick **Tell me when a new version is out** in Settings > Sources to
+  turn it off.
 - The one exception: with a DeepL key, each transcript and each text read
   on the screen is sent to DeepL to translate, without asking. Settings >
   General turns that off.

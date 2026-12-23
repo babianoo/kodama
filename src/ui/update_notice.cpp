@@ -94,7 +94,7 @@ void UpdateNotice::check(std::string running, std::function<bool()> wanted){
     // back through Fl::awake(); it never touches a widget itself.
     thread = std::jthread([this, running = std::move(running)](std::stop_token stop){
         try {
-            std::optional<KodamaRelease> latest = latest_kodama_release(stop);
+            std::optional<KodamaRelease> latest = latest_kodama_release(running, stop);
             if (!latest || !is_newer_version(latest->version, running)) return;
             Fl::awake(on_found, new Found{this, std::move(*latest)});
         } catch (const std::exception&){
