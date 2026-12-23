@@ -39,12 +39,22 @@ struct WordLookup {
 // takes in a particle too. Without it only the whole text counts, as for
 // what's typed in a search box.
 //
+// In a language that puts spaces between words, like Spanish, only whole
+// words are tried: with from_start, ever fewer of text's. Capitals don't
+// matter, since a word gets one at the start of a sentence: España is found
+// from españa, and what's only a name comes after the word, Como after como.
+// The forms such a dictionary lists, like vivieron, give the word they're of;
+// an entry that says nothing but which form it is ("second-person singular
+// imperative of ayudar combined with me") comes after that word, and one for
+// a letter's name or an obsolete word after those.
+//
 // Throws std::runtime_error if the dictionary file can't be read any more.
-WordLookup look_up_in(const Dictionary& dictionary, std::string_view text, bool from_start);
+WordLookup look_up_in(const Dictionary& dictionary, std::string_view text, bool from_start,
+                      Language language = Language::Japanese);
 
 // A row's definitions (Dictionary::definitions()) as plain senses, for
 // showing in the app and editing on a card: each sense's glosses and its
-// parts of speech. Jitendex marks those up, which is what's read here;
+// parts of speech. Jitendex and wty mark those up, which is what's read here;
 // from another dictionary's structured content, each definition is one
 // sense holding its text.
 std::vector<WordSense> plain_senses(const nlohmann::json& definitions);

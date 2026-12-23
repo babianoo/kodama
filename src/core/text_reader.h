@@ -33,7 +33,8 @@ public:
     TextReader(const TextReader&) = delete;
     TextReader& operator=(const TextReader&) = delete;
 
-    // The text in image, which is in language, its lines joined with join_lines(). Empty if it
+    // The text in image, which is in language, its lines joined with
+    // join_lines(). The models read every language there is so far. Empty if it
     // has none. Requesting stop on stop makes it return what it has read
     // so far at the next line. Throws std::runtime_error if a model fails.
     // One thread at a time.

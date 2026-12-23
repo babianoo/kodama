@@ -155,6 +155,7 @@ Dictionary::Dictionary(fs::path path) : file(std::move(path)){
         info_.download_url = j.value("download_url", "");
         info_.styles = j.value("styles", "");
         info_.converted = j.value("converted", std::int64_t{0});
+        info_.tag_names = j.value("tag_names", std::map<std::string, std::string>());
     } catch (const json::exception&){
         throw std::runtime_error("The dictionary file is damaged");
     }
@@ -352,7 +353,7 @@ void DictionaryWriter::finish(const DictionaryInfo& info){
     const json meta = {
         {"title", info.title}, {"revision", info.revision}, {"author", info.author}, {"url", info.url},
         {"attribution", info.attribution}, {"index_url", info.index_url}, {"download_url", info.download_url},
-        {"styles", info.styles}, {"converted", info.converted},
+        {"styles", info.styles}, {"converted", info.converted}, {"tag_names", info.tag_names},
     };
 
     // The lists compress well: the keys are sorted, the rows alike

@@ -13,7 +13,7 @@ using ImportProgress = std::function<void(std::size_t done, std::size_t total)>;
 
 // Makes the app's dictionary file (dictionary.h) from a dictionary in
 // Yomitan's format, as its zip is downloaded: index.json, term_bank_*.json
-// and, if it has one, styles.css. Its pictures aren't taken along.
+// and, if it has them, tag_bank_*.json and styles.css. Its pictures aren't taken along.
 //
 // For Jitendex that's reading 544 MB of JSON, which takes about half a
 // minute, so not on the UI thread. It's written to <file>.part and only

@@ -18,11 +18,12 @@
 using json = nlohmann::json;
 namespace fs = std::filesystem;
 
-// The N of "term_bank_N.json", or -1 if name isn't one
-static int term_bank_number(std::string_view name){
-    static constexpr std::string_view PREFIX = "term_bank_", SUFFIX = ".json";
-    if (!name.starts_with(PREFIX) || !name.ends_with(SUFFIX)) return -1;
-    name.remove_prefix(PREFIX.size());
+// The N of "term_bank_N.json", with prefix "term_bank_", or -1 if name isn't
+// one
+static int bank_number(std::string_view name, std::string_view prefix){
+    static constexpr std::string_view SUFFIX = ".json";
+    if (!name.starts_with(prefix) || !name.ends_with(SUFFIX)) return -1;
+    name.remove_prefix(prefix.size());
     name.remove_suffix(SUFFIX.size());
     int number = -1;
     const auto [end, error] = std::from_chars(name.data(), name.data() + name.size(), number);
@@ -60,6 +61,16 @@ static DictionaryInfo read_info(const ZipArchive& zip, const fs::path& zip_file)
         throw not_one;
     }
     if (const ZipArchive::Entry* styles = zip.find("styles.css")) info.styles = zip.read(*styles);
+    // Only for showing: a tag bank that isn't as the format says is left out
+    for (const ZipArchive::Entry& entry : zip.entries()){
+        if (bank_number(entry.name, "tag_bank_") < 0) continue;
+        const json tags = json::parse(zip.read(entry), nullptr, false);
+        if (!tags.is_array()) continue;
+        // name, category, order, notes, score
+        for (const json& tag : tags)
+            if (tag.is_array() && tag.size() >= 4 && tag[0].is_string() && tag[3].is_string())
+                info.tag_names[tag[0].get<std::string>()] = tag[3].get<std::string>();
+    }
     info.converted = std::chrono::duration_cast<std::chrono::seconds>(
         std::chrono::system_clock::now().time_since_epoch()).count();
     return info;
@@ -102,7 +113,7 @@ DictionaryInfo import_dictionary(const fs::path& zip_file, const fs::path& file,
     // rows are meant to be in
     std::vector<std::pair<int, const ZipArchive::Entry*>> banks;
     for (const ZipArchive::Entry& entry : zip.entries())
-        if (const int number = term_bank_number(entry.name); number >= 0) banks.emplace_back(number, &entry);
+        if (const int number = bank_number(entry.name, "term_bank_"); number >= 0) banks.emplace_back(number, &entry);
     std::ranges::sort(banks, {}, &std::pair<int, const ZipArchive::Entry*>::first);
     if (banks.empty())
         throw std::runtime_error(std::format("{} has no words in it", zip_file.filename().string()));

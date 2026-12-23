@@ -9,6 +9,8 @@
 #include <stdexcept>
 #include <unordered_map>
 
+#include "core/latin.h"
+
 // --- UTF-8 ---
 
 static std::u32string decode_utf8(std::string_view text){
@@ -367,7 +369,12 @@ std::vector<std::vector<size_t>> reading_order(const std::vector<Rect>& boxes, b
     return rows;
 }
 
-std::vector<TextLine> layout_lines(const std::vector<Rect>& boxes){
+std::vector<TextLine> layout_lines(const std::vector<Rect>& boxes, Language language){
+    if (language_info(language).spaces){
+        std::vector<TextLine> lines;
+        for (std::vector<size_t>& row : reading_order(boxes, false)) lines.push_back({.boxes = std::move(row), .vertical = false});
+        return lines;
+    }
     auto wide = [](const Rect& r){ return r.h > 0 && r.w >= 1.5 * r.h; };
     // Which boxes are vertical: the tall ones, then the square ones in line
     // with one of those, just above or below it, or beside it as its
@@ -452,6 +459,11 @@ static bool ends_sentence(char32_t c){
     return std::u32string_view(U"。．！？!?」』）)】〉》”’…‥").find(c) != std::u32string_view::npos;
 }
 
+// The same in a language in Latin script
+static bool ends_latin_sentence(char32_t c){
+    return c == U'.' || c == U'»' || c == U'"' || ends_sentence(c);
+}
+
 static bool is_japanese(char32_t c){
     return (c >= 0x3040 && c <= 0x30FF)        // Kana
         || (c >= 0x3400 && c <= 0x9FFF)        // Kanji
@@ -470,7 +482,31 @@ static bool is_latin(char32_t c){
     return (c >= U'0' && c <= U'9') || (c >= U'A' && c <= U'Z') || (c >= U'a' && c <= U'z');
 }
 
-std::string tidy_line(std::string_view text, bool last_line){
+// tidy_line() for a language in Latin script
+static std::string tidy_latin_line(std::string_view text){
+    std::u32string line = decode_utf8(text);
+    const auto is_symbol = [](char32_t c){
+        return !is_latin_letter(c) && !(c >= '0' && c <= '9') && !ends_latin_sentence(c) && c != U' ' && !is_latin_punctuation(c);
+    };
+    const auto trim = [&]{
+        while (!line.empty() && line.back() == U' ') line.pop_back();
+        line.erase(0, std::min(line.find_first_not_of(U' '), line.size()));
+    };
+    trim();
+    // The "next" arrow: a symbol or two after the sentence's end
+    size_t end = line.size();
+    while (end > 0 && !ends_latin_sentence(line[end - 1])) --end;
+    if (end > 0){
+        const std::u32string_view tail = std::u32string_view(line).substr(end);
+        if (tail.size() <= 3 && std::ranges::all_of(tail, [&](char32_t c){ return c == U' ' || is_symbol(c); })) line.erase(end);
+    }
+    trim();
+    if (line.size() == 1 && is_symbol(line[0])) line.clear();
+    return encode_utf8(line);
+}
+
+std::string tidy_line(std::string_view text, bool last_line, Language language){
+    if (language_info(language).spaces) return tidy_latin_line(text);
     std::u32string line = decode_utf8(text);
     for (char32_t& c : line)
         if (const auto it = JAPANESE_FORMS.find(c); it != JAPANESE_FORMS.end()) c = it->second;
@@ -505,14 +541,15 @@ std::string tidy_line(std::string_view text, bool last_line){
     return encode_utf8(line);
 }
 
-std::string join_lines(const std::vector<std::string>& lines){
+std::string join_lines(const std::vector<std::string>& lines, Language language){
+    const bool spaces = language_info(language).spaces;
     std::u32string text;
     for (const std::string& line : lines){
         const std::u32string next = decode_utf8(line);
         if (next.empty()) continue;
         if (!text.empty()){
-            if (ends_sentence(text.back())) text += U'\n';
-            else if (is_latin(text.back()) && is_latin(next.front())) text += U' ';
+            if (spaces ? ends_latin_sentence(text.back()) : ends_sentence(text.back())) text += U'\n';
+            else if (spaces || (is_latin(text.back()) && is_latin(next.front()))) text += U' ';
         }
         text += next;
     }

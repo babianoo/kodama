@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "core/latin.h"
 #include "core/old_encoding.h"
 
 // ---- Text ----
@@ -98,16 +99,10 @@ static bool is_utf8(std::string_view text){
     return broken * 10 <= good;
 }
 
-// The file's text as UTF-8, without a BOM. Throws if it's in an encoding
-// that can't be told.
-static std::string as_utf8(std::string_view file){
-    if (file.starts_with("\xEF\xBB\xBF")) return std::string(file.substr(3));
-    if (file.starts_with("\xFF\xFE")) return from_utf16(file.substr(2), true);
-    if (file.starts_with("\xFE\xFF")) return from_utf16(file.substr(2), false);
-    if (is_utf8(file)) return std::string(file);
-
+// Japanese text in one of its older encodings, or nothing if it's in neither
+static std::optional<std::string> from_old_japanese(std::string_view file){
     // Many bytes are valid in both, so it's the one that reads as Japanese
-    std::string best;
+    std::optional<std::string> best;
     size_t most = 0;
     for (OldEncoding encoding : {OldEncoding::ShiftJis, OldEncoding::EucJp}){
         std::optional<std::string> text = from_old_encoding(file, encoding);
@@ -115,12 +110,28 @@ static std::string as_utf8(std::string_view file){
         const size_t hiragana = count_hiragana(*text);
         if (hiragana <= most) continue;
         most = hiragana;
-        best = std::move(*text);
+        best = std::move(text);
     }
-    if (most == 0)
+    return best;
+}
+
+// The file's text as UTF-8, without a BOM. Throws if it's in an encoding
+// that can't be told.
+static std::string as_utf8(std::string_view file, Language language){
+    if (file.starts_with("\xEF\xBB\xBF")) return std::string(file.substr(3));
+    if (file.starts_with("\xFF\xFE")) return from_utf16(file.substr(2), true);
+    if (file.starts_with("\xFE\xFF")) return from_utf16(file.substr(2), false);
+    if (is_utf8(file)) return std::string(file);
+
+    std::optional<std::string> text;
+    switch (language){
+    case Language::Japanese: text = from_old_japanese(file); break;
+    case Language::Spanish: text = from_old_encoding(file, OldEncoding::Windows1252); break;
+    }
+    if (!text)
         throw std::runtime_error("Kodama can't tell how its text is encoded. Open it in a text editor, save it as "
                                  "UTF-8, then import it again.");
-    return best;
+    return std::move(*text);
 }
 
 // Its lines, without the "\r" of a "\r\n"
@@ -330,8 +341,8 @@ std::string video_time_text(double seconds){
 
 // ---- Files ----
 
-std::vector<SubtitleLine> parse_subtitles(std::string_view file){
-    const std::string text = as_utf8(file);
+std::vector<SubtitleLine> parse_subtitles(std::string_view file, Language language){
+    const std::string text = as_utf8(file, language);
     const bool ass = text.find("[Events]") != std::string::npos || text.find("[Script Info]") != std::string::npos;
     std::vector<SubtitleLine> lines = ass ? parse_ass(text) : parse_srt(text);
     if (lines.empty())
@@ -347,19 +358,23 @@ std::vector<SubtitleLine> parse_subtitles(std::string_view file){
     return lines;
 }
 
-std::vector<SubtitleLine> load_subtitles(const std::filesystem::path& file, Language){
+std::vector<SubtitleLine> load_subtitles(const std::filesystem::path& file, Language language){
     std::ifstream in(file, std::ios::binary);
     if (!in) throw std::runtime_error("Couldn't open the file.");
     const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     if (in.bad()) throw std::runtime_error("Couldn't read the file.");
-    return parse_subtitles(bytes);
+    return parse_subtitles(bytes, language);
 }
 
 // ---- Matching ----
 
-std::string unbroken_line(std::string_view text, Language){
+std::string unbroken_line(std::string_view text, Language language){
+    const bool spaces = language_info(language).spaces;
     std::string line;
-    for (char c : text) if (c != '\n') line += c;
+    for (char c : text){
+        if (c != '\n') line += c;
+        else if (spaces) line += ' ';
+    }
     return line;
 }
 
@@ -377,6 +392,7 @@ static bool is_filler(char32_t c){
         || (c >= 0xFF1A && c <= 0xFF20)     // ：；＜ ... ＠
         || (c >= 0xFF3B && c <= 0xFF40)     // ［＼］ ... ｀
         || (c >= 0xFF5B && c <= 0xFF65)     // ｛｜｝～ and half-width 。「」、・
+        || is_latin_punctuation(c)          // ¿ ¡ « »
         || c == 0x00A0;                     // No-break space
 }
 
@@ -387,7 +403,7 @@ std::u32string normalized_for_match(std::string_view text){
         if (is_filler(c)) continue;
         // Full-width letters and digits
         if (c >= 0xFF10 && c <= 0xFF5A) c -= 0xFEE0;
-        if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+        c = latin_lower(c);
         // Katakana as hiragana, ァ to ヶ
         if (c >= 0x30A1 && c <= 0x30F6) c -= 0x60;
         out += c;
@@ -463,6 +479,7 @@ std::optional<SubtitleMatch> match_subtitles(const std::vector<SubtitleLine>& li
     SubtitleMatch match{.begin = pick->begin, .end = pick->end, .score = pick->score,
                         .text = "", .start = lines[pick->begin].start, .stop = lines[pick->end - 1].end};
     for (size_t i = pick->begin; i < pick->end; ++i){
+        if (i > pick->begin && language_info(language).spaces) match.text += ' ';
         match.text += unbroken_line(lines[i].text, language);
     }
     return match;

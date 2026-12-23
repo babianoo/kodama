@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "core/image.h"
+#include "core/language.h"
 
 // The parts of reading text in a screenshot (OCR) that don't need the
 // models, so they can be tested without them: what goes into the models
@@ -97,7 +98,10 @@ struct TextLine {
 // Horizontal lines are read top to bottom, vertical ones right to left
 // (reading_order), and whichever of the two starts higher on the screen
 // comes first.
-std::vector<TextLine> layout_lines(const std::vector<Rect>& boxes);
+//
+// A language in Latin script has neither columns nor furigana: every line is
+// horizontal then, and a short one over another is a line of its own.
+std::vector<TextLine> layout_lines(const std::vector<Rect>& boxes, Language language = Language::Japanese);
 
 // Drops the boxes of furigana: a box less than about two thirds as tall
 // as the line right below it (as wide as the column to its left, in
@@ -124,10 +128,14 @@ std::vector<std::vector<size_t>> reading_order(const std::vector<Rect>& boxes, b
 //   。, ！ or ？ is dropped: the text doesn't end with a sentence one
 //   character long. Not after a closing bracket, as in 「…」と.
 // Empty if nothing but such a symbol is left.
-std::string tidy_line(std::string_view text, bool last_line = false);
+// In Spanish only the symbols are dropped: letters after a sentence's end are
+// the next one's first word, like the Sí of "¿Qué? Sí".
+std::string tidy_line(std::string_view text, bool last_line = false, Language language = Language::Japanese);
 
 // The lines of a screen, in reading order, as one text: a line is joined
 // to the one before it, since Japanese wraps lines in the middle of words,
 // unless that one ended a sentence (。！？ or a closing quote), which
-// starts a new line. Latin words on either side of a join get a space.
-std::string join_lines(const std::vector<std::string>& lines);
+// starts a new line. Latin words on either side of a join get a space, and
+// so does every line in a language that puts spaces between words. There a
+// full stop ends a sentence too.
+std::string join_lines(const std::vector<std::string>& lines, Language language = Language::Japanese);

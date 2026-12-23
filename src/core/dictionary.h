@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -51,6 +52,10 @@ struct DictionaryInfo {
     std::string styles;
     // When this file was made from the zip, in seconds since 1970
     std::int64_t converted = 0;
+    // What the tags its rows have stand for, e.g. "masc" for "masculine",
+    // from the tag banks in its zip. Empty in a file made before they were
+    // kept.
+    std::map<std::string, std::string> tag_names;
 };
 
 // One way of writing and reading a word, as a row of a term bank has it.

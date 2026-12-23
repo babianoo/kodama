@@ -20,6 +20,7 @@
 #include "core/jisho.h"
 #include "core/pitch_accent.h"
 #include "core/structured_content.h"
+#include "core/whole_words.h"
 
 using json = nlohmann::json;
 
@@ -83,6 +84,43 @@ static const json* find_marked(const json& node, const std::string& wanted){
     return nullptr;
 }
 
+// The senses in wty's list of glosses, an item each:
+//   li: a div with the tags of this gloss alone, the gloss, then examples;
+//       and if it has narrower ones, a ul with an item laid out like the div
+//       for each
+static void add_gloss_items(const json& list, std::vector<WordSense>& senses){
+    const auto add_gloss = [](const json& node, WordSense& sense, bool with_tags){
+        std::string text;
+        for_children(node, [&](const json& child){
+            if (child.is_string()) text += child.get_ref<const std::string&>();
+            else if (with_tags && marked_as(child) == "tags")
+                for_children(child, [&](const json& tag){
+                    // In full if it says, e.g. "intransitive verb" for "vi"
+                    std::string name = tag.is_object() ? tag.value("title", "") : "";
+                    if (name.empty()) add_text(tag, name);
+                    if (!name.empty()) sense.parts_of_speech.push_back(std::move(name));
+                });
+        });
+        if (!(text = tidied(text)).empty()) sense.definitions.push_back(std::move(text));
+    };
+    for_children(list, [&](const json& item){
+        if (!item.is_object()) return;
+        WordSense sense;
+        for_children(item, [&](const json& part){
+            if (!part.is_object()) return;
+            if (part.value("tag", "") == "div") add_gloss(part, sense, true);
+            else if (part.value("tag", "") == "ul")
+                // Deeper ones are rare, and read the same
+                for_children(part, [&](const json& narrower){
+                    if (!narrower.is_object()) return;
+                    if (narrower.value("tag", "") == "li") add_gloss(narrower, sense, false);
+                    else for_children(narrower, [&](const json& deeper){ if (deeper.is_object()) add_gloss(deeper, sense, false); });
+                });
+        });
+        if (!sense.definitions.empty()) senses.push_back(std::move(sense));
+    });
+}
+
 // Adds the senses in node, which Jitendex lays out as
 //   sense-group: part-of-speech-info..., then sense...
 //   sense: glossary (a list, a gloss an item), then examples and notes
@@ -114,6 +152,8 @@ static void add_senses(const json& node, const std::vector<std::string>& parts_o
             });
         }
         if (!sense.definitions.empty()) senses.push_back(std::move(sense));
+    } else if (mark == "glosses"){
+        add_gloss_items(node, senses);
     } else {
         for_children(node, [&](const json& child){ add_senses(child, parts_of_speech, senses); });
     }
@@ -157,9 +197,12 @@ struct Hit {
     bool redirected;
     // What was looked up is its reading, not how it's written
     bool by_reading;
+    // In a language looked up by whole words, how far down it goes: see
+    // Place
+    int place = 0;
 
     // Lower is better
-    auto rank() const { return std::tuple(inflected, redirected, by_reading, -row.score, row.index); }
+    auto rank() const { return std::tuple(place, inflected, redirected, by_reading, -row.score, row.index); }
 };
 
 // The most entries one lookup gives. A reading like こう has hundreds of
@@ -198,9 +241,147 @@ static std::vector<Hit> hits_for(const Dictionary& dictionary, std::string_view 
     return hits;
 }
 
+// ---- Whole words ----
+
+// The most words of a selection tried as one entry, e.g. "a lo mejor"
+static constexpr size_t MAX_WORDS = 6;
+// How many pointers from one spelling to another are followed: cacahuates
+// is under cacahuate, which is under cacahuete
+static constexpr int MAX_REDIRECTS = 4;
+// What wty writes between a verb and the pronouns on its end
+static constexpr std::string_view COMBINED = " combined with ";
+
+// Where a hit goes among the others: the word, then one only found with
+// other capitals, then what's only a form of another word, then what's
+// hardly ever meant. The ones found through a pointer to a pointer go after
+// those found through one, e.g. haber before the old her (hacer) for han.
+enum Place { WORD = 0, FAR_WORD = 1, OTHER_CAPITALS = 2, ONLY_A_FORM = 10, HARDLY_MEANT = 20 };
+
+static bool has_tag(std::string_view tags, std::string_view wanted){
+    while (!tags.empty()){
+        const size_t space = tags.find(' ');
+        if (tags.substr(0, space) == wanted) return true;
+        if (space == std::string_view::npos) break;
+        tags.remove_prefix(space + 1);
+    }
+    return false;
+}
+
+// What kind of word rules are for: "v", or "n" for a noun's "np" (plural)
+// and "ns" (singular) too
+static std::string_view word_class(std::string_view rules){
+    const std::string_view first = rules.substr(0, rules.find(' '));
+    return first == "np" || first == "ns" ? "n" : first;
+}
+
+// The verb a row is only a form of with pronouns on it, e.g. ayudar for
+// ayúdame's "second-person singular imperative of ayudar combined with me".
+// Nothing if any of its senses says more than that.
+static std::optional<std::string> only_a_form_of(const Dictionary& dictionary, const DictionaryRow& row){
+    if (word_class(row.rules) != "v") return std::nullopt;
+    std::string verb;
+    for (const WordSense& sense : plain_senses(dictionary.definitions(row)))
+        for (const std::string& gloss : sense.definitions){
+            const size_t combined = gloss.find(COMBINED);
+            const size_t of = combined == std::string::npos ? combined : gloss.rfind(" of ", combined);
+            if (of == std::string::npos) return std::nullopt;
+            // Without what it means, e.g. entanar (“to settle down”)
+            const std::string name = gloss.substr(of + 4, combined - of - 4);
+            verb = name.substr(0, name.find(" ("));
+        }
+    return verb.empty() ? std::nullopt : std::optional(verb);
+}
+
+// Whether a row is for the name of a letter, or a word nobody uses any more
+static bool hardly_meant(const Dictionary& dictionary, const DictionaryRow& row){
+    if (has_tag(row.tags, "char") || has_tag(row.tags, "obs") || has_tag(row.tags, "arch")) return true;
+    // Letters are nouns too, the shortest there are: "de", "ese"
+    if (row.term.size() > 4 || word_class(row.rules) != "n") return false;
+    const std::vector<WordSense> senses = plain_senses(dictionary.definitions(row));
+    return !senses.empty() && std::ranges::all_of(senses, [](const WordSense& sense){
+        return sense.definitions.front().find("name of the Latin") != std::string::npos;
+    });
+}
+
+// Adds the rows listed as word to hits, or for one that points at another
+// spelling, that one's. place is where they go at best; wanted the kind of
+// word they have to be, if there are any of that kind.
+static void add_whole_word(const Dictionary& dictionary, std::string_view word, int place, std::string_view wanted,
+                           int redirects, std::unordered_set<std::uint32_t>& seen, std::vector<Hit>& hits){
+    std::vector<DictionaryRow> rows = dictionary.find(word);
+    const auto other_kind = [&](const DictionaryRow& row){ return row.term != word || word_class(row.rules) != wanted; };
+    if (!wanted.empty() && !std::ranges::all_of(rows, other_kind)) std::erase_if(rows, other_kind);
+
+    for (const DictionaryRow& row : rows){
+        if (!seen.insert(row.index).second) continue;
+        if (!row.redirect.empty()){
+            // "decir combined with indirect object me and direct object lo"
+            const std::string_view target = row.redirect.substr(0, row.redirect.find(COMBINED));
+            if (redirects < MAX_REDIRECTS)
+                add_whole_word(dictionary, target, place, word_class(row.rules), redirects + 1, seen, hits);
+            continue;
+        }
+        Hit hit{row, false, redirects > 0, false, place + (redirects > 1 ? FAR_WORD : WORD)};
+        if (const std::optional<std::string> verb = only_a_form_of(dictionary, row)){
+            hit.place = ONLY_A_FORM;
+            if (redirects < MAX_REDIRECTS) add_whole_word(dictionary, *verb, place, "v", redirects + 1, seen, hits);
+        } else if (hardly_meant(dictionary, row)){
+            hit.place = HARDLY_MEANT;
+        }
+        hits.push_back(hit);
+    }
+}
+
+// The rows a whole word, or a few, are in language, whatever its capitals
+static std::vector<Hit> whole_word_hits(const Dictionary& dictionary, std::string_view text, Language language){
+    std::vector<Hit> hits;
+    std::unordered_set<std::uint32_t> seen;
+    const std::string word = as_headword(text);
+    add_whole_word(dictionary, word, WORD, "", 0, seen, hits);
+    add_whole_word(dictionary, capitalized(word), OTHER_CAPITALS, "", 0, seen, hits);
+    // E.g. ONU
+    add_whole_word(dictionary, text, OTHER_CAPITALS, "", 0, seen, hits);
+    if (!hits.empty()) return hits;
+
+    // An abbreviation, whose dot was taken off with the punctuation: Sr.
+    add_whole_word(dictionary, word + '.', WORD, "", 0, seen, hits);
+    add_whole_word(dictionary, capitalized(word) + '.', OTHER_CAPITALS, "", 0, seen, hits);
+    if (!hits.empty()) return hits;
+
+    // What it could be a form of that the dictionary doesn't list
+    switch (language){
+    case Language::Japanese: break;
+    case Language::Spanish:
+        for (const std::string& verb : spanish_without_pronouns(word)){
+            add_whole_word(dictionary, verb, WORD, "v", 0, seen, hits);
+            std::erase_if(hits, [](const Hit& hit){ return word_class(hit.row.rules) != "v"; });
+            if (!hits.empty()) break;
+        }
+        break;
+    }
+    return hits;
+}
+
+// What row's tags stand for, for the start of each sense's parts of speech
+static std::vector<std::string> tag_names(const DictionaryInfo& info, std::string_view tags){
+    std::vector<std::string> names;
+    while (!tags.empty()){
+        const size_t space = tags.find(' ');
+        const std::string tag(tags.substr(0, space));
+        const auto found = info.tag_names.find(tag);
+        if (!tag.empty()) names.push_back(found == info.tag_names.end() ? tag : found->second);
+        if (space == std::string_view::npos) break;
+        tags.remove_prefix(space + 1);
+    }
+    return names;
+}
+
+// ---- Entries ----
+
 // The hits as entries: the rows of one word together, best first, at most
 // max of them
-static std::vector<WordEntry> entries_of(const Dictionary& dictionary, std::vector<Hit> hits, size_t max){
+static std::vector<WordEntry> entries_of(const Dictionary& dictionary, std::vector<Hit> hits, size_t max,
+                                         Language language = Language::Japanese){
     std::ranges::sort(hits, {}, &Hit::rank);
 
     // Rows with the same sequence number are spellings of one word. One
@@ -218,17 +399,22 @@ static std::vector<WordEntry> entries_of(const Dictionary& dictionary, std::vect
         words.push_back({hit});
     }
 
+    // Written the way it's read, and tagged with its part of speech
+    const bool whole_words = language_info(language).spaces;
     const DictionaryInfo& info = dictionary.info();
     const std::string styles = scope_styles(info.styles, info.title);
     std::vector<WordEntry> entries;
     for (const std::vector<Hit>& word : words){
         WordEntry entry;
-        entry.source = info.title;
+        // wty's title is only its file's name
+        entry.source = whole_words ? std::format("{}, {} {}", language_info(language).lookup_name, info.title, info.revision)
+                                   : info.title;
         for (const Hit& hit : word){
             const DictionaryRow& row = hit.row;
             // Written in kana, a word only has a reading
             const bool kana = row.reading.empty() || row.reading == row.term;
-            WordForm form{.word = kana ? "" : std::string(row.term), .reading = std::string(kana ? row.term : row.reading)};
+            WordForm form = whole_words ? WordForm{.word = std::string(row.term), .reading = {}}
+                          : WordForm{.word = kana ? "" : std::string(row.term), .reading = std::string(kana ? row.term : row.reading)};
             const bool listed = std::ranges::any_of(entry.forms, [&](const WordForm& f){
                 return f.word == form.word && f.reading == form.reading;
             });
@@ -239,6 +425,17 @@ static std::vector<WordEntry> entries_of(const Dictionary& dictionary, std::vect
         // Every spelling of a word has the same definitions
         const json definitions = dictionary.definitions(word.front().row);
         entry.senses = plain_senses(definitions);
+        if (whole_words){
+            const std::vector<std::string> names = tag_names(info, word.front().row.tags);
+            for (WordSense& sense : entry.senses){
+                // Not "verb" beside its own "intransitive verb"
+                std::vector<std::string> parts;
+                for (const std::string& name : names)
+                    if (std::ranges::none_of(sense.parts_of_speech, [&](const std::string& own){ return own.ends_with(name); }))
+                        parts.push_back(name);
+                sense.parts_of_speech.insert(sense.parts_of_speech.begin(), parts.begin(), parts.end());
+            }
+        }
         entry.glossary_html = card_glossary(info.title, render_definitions(definitions), styles);
         entries.push_back(std::move(entry));
     }
@@ -285,8 +482,20 @@ static std::vector<size_t> character_ends(std::string_view text){
     return ends;
 }
 
-WordLookup look_up_in(const Dictionary& dictionary, std::string_view text, bool from_start){
+WordLookup look_up_in(const Dictionary& dictionary, std::string_view text, bool from_start, Language language){
     if (text.empty()) return {};
+    if (language_info(language).spaces){
+        std::vector<size_t> ends = from_start ? whole_word_ends(text, MAX_WORDS) : std::vector<size_t>{text.size()};
+        // Longest first
+        std::ranges::reverse(ends);
+        for (size_t end : ends){
+            std::vector<Hit> hits = whole_word_hits(dictionary, text.substr(0, end), language);
+            if (hits.empty()) continue;
+            return {.entries = entries_of(dictionary, std::move(hits), MAX_ENTRIES, language),
+                    .matched = std::string(text.substr(0, end))};
+        }
+        return {};
+    }
     std::vector<size_t> ends = from_start ? character_ends(text) : std::vector<size_t>{text.size()};
     // Longest first
     std::ranges::reverse(ends);
@@ -367,7 +576,7 @@ WordLookup look_up_word(std::string_view text, bool from_start, Language languag
         if (!dictionary)
             throw std::runtime_error(std::format("The {} dictionary isn't on this computer yet. Settings > Sources "
                                                  "shows how its download is going, and can start it again.", name));
-        return look_up_in(*dictionary, text, from_start);
+        return look_up_in(*dictionary, text, from_start, language);
     }
 
     WordLookup found;

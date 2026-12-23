@@ -91,7 +91,7 @@ TextReader::TextReader(const std::filesystem::path& detection_model, const std::
 
 TextReader::~TextReader() = default;
 
-std::string TextReader::read(const Image& image, Language, std::stop_token stop){
+std::string TextReader::read(const Image& image, Language language, std::stop_token stop){
     if (image.empty()) return "";
     try {
         // --- Finding the lines ---
@@ -123,14 +123,14 @@ std::string TextReader::read(const Image& image, Language, std::stop_token stop)
         // --- Reading them ---
         constexpr std::array<float, 3> HALF{0.5f, 0.5f, 0.5f};
         std::vector<std::string> lines;
-        const std::vector<TextLine> rows = layout_lines(boxes);
+        const std::vector<TextLine> rows = layout_lines(boxes, language);
         for (const TextLine& row : rows){
             std::string line;
             for (size_t i : row.boxes){
-                if (stop.stop_requested()) return join_lines(lines);
+                if (stop.stop_requested()) return join_lines(lines, language);
                 Image part = crop(image, boxes[i]);
                 if (part.empty()) continue;
-                if (is_vertical(boxes[i])) part = rotate_left(part);
+                if (!language_info(language).spaces && is_vertical(boxes[i])) part = rotate_left(part);
 
                 const auto [scaled_w, padded_w] = recognition_width(part.width, part.height);
                 // Zero after normalizing: the padding is mid-grey
@@ -140,11 +140,13 @@ std::string TextReader::read(const Image& image, Language, std::stop_token stop)
                                                  {1, 3, RECOGNITION_HEIGHT, padded_w});
                 if (shape.size() != 3 || shape[2] != static_cast<int64_t>(models->characters.size()))
                     throw std::runtime_error("The text reading model doesn't match its list of characters");
+                // The boxes of a line are split where there's a gap
+                if (!line.empty() && language_info(language).spaces) line += ' ';
                 line += decode_line(scores, static_cast<int>(shape[1]), static_cast<int>(shape[2]), models->characters);
             }
-            lines.push_back(tidy_line(line, lines.size() + 1 == rows.size()));
+            lines.push_back(tidy_line(line, lines.size() + 1 == rows.size(), language));
         }
-        return join_lines(lines);
+        return join_lines(lines, language);
     } catch (const Ort::Exception& e){
         throw std::runtime_error(std::format("Couldn't read the text: {}", e.what()));
     }

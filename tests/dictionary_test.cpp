@@ -1,5 +1,5 @@
 // Tests for ZipArchive, import_dictionary(), Dictionary, look_up_in(),
-// dictionary_age_days(), the frequency list and pitch accents on entries,
+// dictionary_age_days(), Spanish in all of those, the frequency list and pitch accents on entries,
 // on small made-up dictionaries in Yomitan's format. No framework, like
 // sample_ring_test.cpp.
 
@@ -467,6 +467,220 @@ static void test_age(){
     CHECK(is_newer({.title = "", .revision = "2026.09.01.0", .download_url = ""}, nullptr));
 }
 
+// ---- Spanish ----
+
+// A gloss as wty lays one out: the tags only it has, short and in full, the
+// gloss, then its examples
+static json wty_gloss(const char* tag, const std::string& gloss, const std::vector<std::pair<std::string, std::string>>& tags = {},
+                      const char* example = nullptr){
+    json content = json::array();
+    if (!tags.empty()){
+        json spans = json::array();
+        for (const auto& [name, title] : tags)
+            spans.push_back({{"tag", "span"}, {"title", title}, {"data", {{"content", "tag"}, {"category", "partOfSpeech"}}}, {"content", name}});
+        content.push_back({{"tag", "div"}, {"data", {{"content", "tags"}}}, {"content", spans}});
+    }
+    content.push_back(gloss);
+    if (example)
+        content.push_back({{"tag", "details"}, {"data", {{"content", "details-entry-examples"}}}, {"content", json::array({
+            {{"tag", "summary"}, {"data", {{"content", "summary-entry"}}}, {"content", "1 example"}},
+            {{"tag", "div"}, {"data", {{"content", "extra-info"}}}, {"content", example}},
+        })}});
+    return {{"tag", tag}, {"content", content}};
+}
+
+// An entry as wty lays one out: notes on its grammar and origin, the
+// glosses, and where it's from
+static json wty_entry(const std::vector<json>& glosses){
+    json items = json::array();
+    for (const json& gloss : glosses)
+        items.push_back({{"tag", "li"}, {"content", gloss.is_array() ? gloss : json::array({gloss})}});
+    const json notes = {{"tag", "div"}, {"content", json::array({{{"tag", "div"}, {"data", {{"content", "preamble"}}},
+        {"content", json::array({{{"tag", "details"}, {"data", {{"content", "details-entry-Etymology"}}}, {"content", json::array({
+            {{"tag", "summary"}, {"data", {{"content", "summary-entry"}}}, {"content", "Etymology"}},
+            {{"tag", "div"}, {"data", {{"content", "Etymology-content"}}}, {"content", "Inherited from Latin."}}})}}})}}})}};
+    const json source = {{"tag", "div"}, {"data", {{"content", "backlink"}}}, {"content", json::array({
+        {{"tag", "a"}, {"href", "https://en.wiktionary.org/wiki/x#Spanish"}, {"content", "Wiktionary"}}})}};
+    return json::array({{{"type", "structured-content"}, {"content", json::array({
+        notes, {{"tag", "ol"}, {"data", {{"content", "glosses"}}}, {"lang", "en"}, {"content", items}}, source})}}});
+}
+
+static json wty_word(const char* term, const char* tags, const char* rules, const std::string& gloss){
+    return row(term, "", tags, rules, 0, wty_entry({wty_gloss("div", gloss)}), 0);
+}
+
+// A row that only points at the word term is a form of
+static json wty_form(const char* term, const char* rules, const char* of, const char* what){
+    return row(term, "", "non-lemma", rules, 0, json::array({json::array({of, json::array({what})})}), 0);
+}
+
+static void test_spanish(const fs::path& folder){
+    // Rows as wty has them, in its order
+    const json bank = json::array({
+        row("vivir", "", "v", "v", 0, wty_entry({
+            wty_gloss("div", "to live; to be alive", {{"vi", "intransitive verb"}}),
+            wty_gloss("div", "to experience, to live through", {{"vt", "transitive verb"}}, "Vive de migas.")}), 0),
+        wty_word("hola", "intj", "", "hello, hi, hey"),
+        wty_word("casa", "n fem", "n", "house"),
+        wty_word("H", "char", "", "The eighth letter of the Spanish alphabet"),
+        wty_word("d", "char", "", "The fourth letter of the Spanish alphabet"),
+        wty_word("k", "conj net", "", "abbreviation of que"),
+        wty_word("e", "n fem", "n", "The name of the Latin script letter E/e."),
+        wty_word("e", "conj", "", "and"),
+        wty_word("como", "conj", "", "as, since"),
+        wty_word("Como", "name", "", "Como (a city in Lombardy)"),
+        wty_word("España", "name fem", "", "Spain"),
+        wty_word("ONU", "name abbv", "", "UN"),
+        wty_word("Sr.", "n abbv", "n", "Mr."),
+        wty_word("sin embargo", "adv", "", "however"),
+        wty_word("embargo", "n masc", "n", "seizure"),
+        wty_word("ayúdame", "v sg", "v", "second-person singular imperative of ayudar combined with me"),
+        wty_word("ayudar", "v vt", "v", "to help"),
+        wty_word("dime", "v sg", "v", "second-person singular imperative of decir combined with me"),
+        wty_word("dile", "v sg", "v", "second-person singular imperative of decir combined with le"),
+        wty_word("decir", "v", "v", "to say, to tell"),
+        wty_word("dar", "v", "v", "to give"),
+        wty_word("contar", "v", "v", "to count; to tell"),
+        wty_word("tráeme", "v sg", "v", "second-person singular imperative of traer combined with me"),
+        wty_word("traer", "v", "v", "to bring"),
+        wty_word("cagarla", "v", "v", "to screw up combined with mess up"),
+        wty_word("ir", "v", "v", "to go"),
+        wty_word("ser", "v", "v", "to be"),
+        wty_word("haber", "v", "v", "to have; forms the perfect aspect"),
+        wty_word("haber", "n masc", "n", "asset"),
+        wty_word("hacer", "v", "v", "to do"),
+        wty_word("cacahuete", "n masc", "n", "peanut"),
+        wty_word("comer", "v", "v", "to eat"),
+        wty_form("vivieron", "v", "vivir", "third-person plural indicative preterite"),
+        wty_form("fue", "v", "ir", "third-person singular indicative preterite"),
+        wty_form("fue", "v", "ser", "third-person singular indicative preterite"),
+        wty_form("es", "np", "e", "plural"),
+        wty_form("es", "v", "ser", "third-person singular present indicative"),
+        wty_form("como", "v", "comer", "first-person singular present indicative"),
+        wty_form("her", "v", "hacer", "obsolete"),
+        wty_form("han", "v", "her", "third-person plural present subjunctive"),
+        wty_form("han", "v", "haber", "third-person plural present indicative"),
+        wty_form("cacahuate", "n", "cacahuete", "alt-of"),
+        wty_form("cacahuates", "np", "cacahuate", "plural"),
+        wty_form("ayúdame", "v", "ayudar", "imperative"),
+        wty_form("dámelo", "v", "dar", "second-person singular imperative"),
+        wty_form("dímelo", "v", "decir combined with indirect object me and direct object lo", "second-person singular imperative"),
+        wty_form("díselo", "v", "decir combined with indirect object le/les and direct object lo", "second-person singular imperative"),
+        wty_form("contártelo", "v", "contar combined with indirect object te and direct object lo", "infinitive"),
+        // Pointing at each other, and at nothing
+        wty_form("uno", "", "dos", "alt-of"),
+        wty_form("dos", "", "uno", "alt-of"),
+        wty_form("wa", "v", "voy a", "contraction"),
+    });
+    const json index = {{"title", "wty-es-en"}, {"revision", "2026.12.13"}, {"format", 3}};
+    const json tags = json::parse(R"([["v", "partOfSpeech", -2, "verb", 2], ["n", "partOfSpeech", -2, "noun", 2],
+        ["fem", "gender-feminine", 0, "feminine", 0], ["vi", "partOfSpeech", -2, "intransitive verb", 2], ["bad"]])");
+    const fs::path zip = folder / "wty.zip", file = folder / "Kodama" / "dictionary" / "wty-es-en.kdict";
+    write_file(zip, make_zip({{"index.json", index.dump(), false}, {"tag_bank_1.json", tags.dump(), true},
+                              {"tag_bank_2.json", "not JSON", false}, {"term_bank_1.json", bank.dump(), true}}));
+    import_dictionary(zip, file);
+    const Dictionary dictionary(file);
+    CHECK(dictionary.info().tag_names.size() == 4 && dictionary.info().tag_names.at("fem") == "feminine");
+    CHECK(dictionary_age_days(dictionary.info(), std::chrono::sys_days(std::chrono::year(2026) / 12 / 23)) == 10);
+
+    const auto find = [&](const char* text, bool from_start = true){ return look_up_in(dictionary, text, from_start, Language::Spanish); };
+    const auto words = [&](const char* text){ return described(find(text)); };
+    const auto matched = [&](const char* text){ return find(text).matched; };
+
+    // The meanings, not the notes on its origin and the examples, with their
+    // parts of speech in full
+    WordLookup found = find("vivir");
+    CHECK(found.entries.size() == 1);
+    if (found.entries.size() == 1){
+        const WordEntry& entry = found.entries[0];
+        CHECK(entry.source == "Wiktionary, wty-es-en 2026.12.13" && entry.forms[0].word == "vivir" && entry.forms[0].reading.empty());
+        CHECK(entry.senses.size() == 2 && entry.senses[0].definitions == std::vector<std::string>({"to live; to be alive"}));
+        CHECK(entry.senses.size() == 2 && entry.senses[0].parts_of_speech == std::vector<std::string>({"intransitive verb"}));
+        CHECK(find("casa").entries[0].senses[0].parts_of_speech == std::vector<std::string>({"noun", "feminine"}));
+        CHECK(entry.senses.size() == 2 && entry.senses[1].definitions == std::vector<std::string>({"to experience, to live through"}));
+        // The card still has all of it
+        CHECK(entry.glossary_html.find("Vive de migas.") != std::string::npos);
+        CHECK(entry.glossary_html.find("https://en.wiktionary.org/wiki/x#Spanish") != std::string::npos);
+    }
+    // One without a name for a tag shows the tag
+    CHECK(find("embargo").entries[0].senses[0].parts_of_speech == std::vector<std::string>({"noun", "masc"}));
+    // Narrower meanings, after the one they're under
+    const auto nested = plain_senses(wty_entry({json::array({wty_gloss("div", "to make:"),
+        {{"tag", "ul"}, {"content", json::array({wty_gloss("li", "to create", {{"fig", "figurative"}}), wty_gloss("li", "to produce")})}}})}));
+    CHECK(nested.size() == 1 && nested[0].definitions == std::vector<std::string>({"to make:", "to create", "to produce"}));
+
+    // A capital doesn't matter, and doesn't cut a word down to its first
+    // letter: Hola isn't H
+    CHECK(words("Hola") == "hola" && matched("Hola") == "Hola");
+    CHECK(words("HOLA") == "hola" && words("Vivieron") == "vivir" && words("Casa") == "casa");
+    // A name that's also a word comes after it; one that isn't is found from
+    // small letters too
+    CHECK(words("Como") == "como comer Como" && words("como") == "como comer Como");
+    CHECK(words("España") == "España" && words("españa") == "España" && words("ONU") == "ONU");
+
+    // Whole words only: never the start of one
+    CHECK(words("km").empty() && matched("km").empty());
+    CHECK(words("casarse").empty() && words("desayuno").empty() && words("holas").empty());
+    CHECK(words("casa, vale") == "casa" && matched("casa, vale") == "casa");
+    // A few words that are one entry
+    CHECK(words("sin embargo no") == "sin embargo" && matched("Sin embargo no") == "Sin embargo");
+    CHECK(matched("sin\nembargo") == "sin\nembargo");
+    // All of what's typed in the search bar
+    CHECK(find("casa vale", false).entries.empty() && find("Casa", false).entries.size() == 1);
+
+    // An abbreviation without the dot a selection loses
+    CHECK(words("Sr") == "Sr." && matched("Sr") == "Sr" && words("sr. López") == "Sr.");
+
+    // The forms it lists, and both words one is a form of
+    CHECK(words("vivieron") == "vivir" && words("fue") == "ir ser");
+    // Through another spelling
+    CHECK(words("cacahuates") == "cacahuete" && matched("cacahuates") == "cacahuates");
+    // The one found straight away first, and only as the kind of word the
+    // form is: not haber the noun
+    CHECK(words("han") == "haber hacer" && find("han").entries[0].senses[0].definitions[0].starts_with("to have"));
+    // The letter's name last
+    CHECK(words("es") == "ser e" && words("e") == "e e");
+    CHECK(find("e").entries[0].senses[0].definitions[0] == "and");
+    CHECK(words("uno").empty() && words("wa").empty());
+
+    // With pronouns on its end, the verb comes before the entry that only
+    // says which form it is
+    CHECK(words("ayúdame") == "ayudar ayúdame" && words("Ayúdame") == "ayudar ayúdame");
+    CHECK(words("dime") == "decir dime" && words("dámelo") == "dar" && words("contártelo") == "contar");
+    // Not d, and not diésel
+    CHECK(words("dímelo") == "decir" && words("díselo") == "decir");
+    // One that says more than that is a word of its own
+    CHECK(words("cagarla") == "cagarla");
+    // Not listed: without its pronouns
+    CHECK(words("tráemelo") == "traer tráeme" && matched("tráemelo") == "tráemelo");
+    CHECK(words("dándoselo").empty());
+
+#ifndef _WIN32
+    // The language's own dictionary, and nothing from jisho.org, which would
+    // answer with Japanese words. It can't be reached here: asking it would
+    // throw.
+    setenv("XDG_DATA_HOME", folder.c_str(), 1);
+    setenv("https_proxy", "http://127.0.0.1:1", 1);
+    CHECK(updated_dictionary_path(Language::Spanish) == file);
+    CHECK(updated_dictionary_path(Language::Japanese) == folder / "Kodama" / "dictionary" / "jitendex.kdict");
+    CHECK(described(look_up_word("Hola", true, Language::Spanish)) == "hola");
+    CHECK(look_up_word("perro", true, Language::Spanish).entries.empty());
+    CHECK(THROWS(look_up_word("猫", true, Language::Japanese)));
+    // One in the other's place isn't opened for it, and each gets its own
+    // after a switch
+    fs::copy_file(folder / "made" / "test.kdict", updated_dictionary_path(Language::Japanese));
+    reload_dictionary();
+    CHECK(current_dictionary(Language::Japanese)->info().title == "Test [2026-10-03]");
+    CHECK(current_dictionary(Language::Spanish)->info().title == "wty-es-en");
+    CHECK(described(look_up_word("紙", true, Language::Japanese)).starts_with("紙"));
+    // Without it there's nothing to look in, and it says so
+    fs::remove(file);
+    reload_dictionary();
+    CHECK(!current_dictionary(Language::Spanish));
+    CHECK(THROWS(look_up_word("hola", true, Language::Spanish)));
+#endif
+}
+
 // A frequency dictionary shaped like JPDBv2㋕, in two banks, with a pitch
 // accent row among them that isn't a frequency
 static void test_frequencies(const fs::path& folder){
@@ -573,6 +787,7 @@ int main(){
         test_import(folder);
         test_lookup(folder);
         test_age();
+        test_spanish(folder);
         test_frequencies(folder);
         test_pitch_accents(folder);
     } catch (const std::exception& e){
