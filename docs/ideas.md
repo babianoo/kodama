@@ -2,6 +2,8 @@
 
 Things to add or improve, none of them started or promised. Take one out when it's built.
 
+How each could be built, and in what order: [ideas-plan.md](ideas-plan.md).
+
 ## From trying 0.6.0-beta.2 (2026-12-23)
 The first feedback from someone new to the app, who tried the beta on a show. *Today* is what the app does now, from the code.
 
