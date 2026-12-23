@@ -11,6 +11,8 @@
 #include <mutex>
 #include <stdexcept>
 #include <system_error>
+#include <unordered_set>
+#include <utility>
 
 // JSON
 #include <nlohmann/json.hpp>
@@ -118,6 +120,16 @@ std::vector<std::string> FrequencyList::find(std::string_view term, std::string_
     return shown;
 }
 
+std::optional<int> FrequencyList::rank(std::string_view term) const {
+    for (const std::string& shown : find(term, term)){
+        int rank = 0;
+        const char* const end = shown.data() + shown.size();
+        const auto [after, error] = std::from_chars(shown.data(), end, rank);
+        if (error == std::errc() && after == end && rank > 0) return rank;
+    }
+    return std::nullopt;
+}
+
 // ---- Making one ----
 
 // The N of "term_meta_bank_N.json", or -1 if name isn't one
@@ -190,6 +202,10 @@ static void add_bank(std::vector<ImportedRow>& rows, const std::string& bank, st
     }
 }
 
+// Writes the file, with the rest of info filled in, and returns that
+static FrequencyInfo write_file(std::vector<ImportedRow> imported, FrequencyInfo info, const fs::path& file,
+                                std::stop_token stop);
+
 FrequencyInfo import_frequencies(const fs::path& zip_file, const fs::path& file, std::stop_token stop){
     const ZipArchive zip(zip_file);
     const std::runtime_error not_one(std::format("{} isn't a frequency dictionary in Yomitan's format",
@@ -213,8 +229,6 @@ FrequencyInfo import_frequencies(const fs::path& zip_file, const fs::path& file,
     } catch (const json::exception&){
         throw not_one;
     }
-    info.converted = std::chrono::duration_cast<std::chrono::seconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count();
 
     std::vector<std::pair<int, const ZipArchive::Entry*>> banks;
     for (const ZipArchive::Entry& entry : zip.entries())
@@ -228,6 +242,67 @@ FrequencyInfo import_frequencies(const fs::path& zip_file, const fs::path& file,
     }
     if (imported.empty())
         throw std::runtime_error(std::format("{} has no frequencies in it", zip_file.filename().string()));
+    return write_file(std::move(imported), std::move(info), file, stop);
+}
+
+// The fields of the CSV line that starts at text[at], which moves past it. A
+// field in quotes can have commas and line breaks in it, and "" for a quote.
+// Throws std::runtime_error if one's quotes don't end.
+static std::vector<std::string> csv_line(std::string_view text, size_t& at){
+    std::vector<std::string> fields(1);
+    bool quoted = false;
+    for (; at < text.size(); ++at){
+        const char c = text[at];
+        if (quoted){
+            if (c != '"') fields.back() += c;
+            else if (text.substr(at + 1, 1) == "\"") fields.back() += text[++at];
+            else quoted = false;
+        } else if (c == '"'){
+            quoted = true;
+        } else if (c == ','){
+            fields.emplace_back();
+        } else if (c == '\n'){
+            ++at;
+            return fields;
+        } else if (c != '\r'){
+            fields.back() += c;
+        }
+    }
+    if (quoted) throw std::runtime_error("The frequency list is cut short");
+    return fields;
+}
+
+FrequencyInfo import_frequency_csv(const fs::path& csv, const fs::path& file, FrequencyInfo info, std::stop_token stop){
+    std::ifstream in(csv, std::ios::binary);
+    if (!in) throw std::runtime_error(std::format("Couldn't open {}", csv.string()));
+    const std::string bytes{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    std::string_view text = bytes;
+    if (text.starts_with("\xEF\xBB\xBF")) text.remove_prefix(3);
+
+    size_t at = 0;
+    const std::vector<std::string> columns = csv_line(text, at);
+    const auto word_column = static_cast<size_t>(std::ranges::find(columns, "spanish") - columns.begin());
+    if (word_column == columns.size())
+        throw std::runtime_error(std::format("{} isn't a list of words Kodama knows", csv.filename().string()));
+
+    std::vector<ImportedRow> imported;
+    std::unordered_set<std::string> seen;
+    for (int rank = 1; at < text.size(); ++rank){
+        if (stop.stop_requested()) throw DownloadCancelled();
+        const std::vector<std::string> fields = csv_line(text, at);
+        if (fields.size() != columns.size())
+            throw std::runtime_error(std::format("Line {} of the frequency list isn't as the first says", rank + 1));
+        std::string word = one_field(fields[word_column]);
+        if (!word.empty() && seen.insert(word).second) imported.push_back({std::move(word), "", std::to_string(rank)});
+    }
+    if (imported.empty()) throw std::runtime_error(std::format("{} has no words in it", csv.filename().string()));
+    return write_file(std::move(imported), std::move(info), file, stop);
+}
+
+static FrequencyInfo write_file(std::vector<ImportedRow> imported, FrequencyInfo info, const fs::path& file,
+                                std::stop_token stop){
+    info.converted = std::chrono::duration_cast<std::chrono::seconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
     // A term's rows together, and still in the order the dictionary has
     // them, which is the order they're shown in
     std::ranges::stable_sort(imported, {}, &ImportedRow::term);
@@ -271,22 +346,47 @@ FrequencyInfo import_frequencies(const fs::path& zip_file, const fs::path& file,
     return info;
 }
 
-// ---- The app's frequency list ----
+// ---- The app's frequency lists ----
 
-fs::path frequency_path(){
-    return data_dir() / "dictionary" / FREQUENCY_FILE_NAME;
+const FrequencySource& frequency_source(Language language){
+    // JPDBv2㋕, from Kuuuube's collection of Yomitan dictionaries. A new
+    // revision gets a new name.
+    static constexpr FrequencySource JAPANESE = {
+        .title = "JPDBv2㋕",
+        .url = "https://github.com/Kuuuube/yomitan-dictionaries/raw/main/dictionaries/"
+               "JPDB_v2.2_Frequency_Kana_2024-10-13.zip",
+        .sha1 = "79f8b85354ad49c20cc17752b8f6feaaa245aa71", .mb = 6, .file_name = "frequencies.kfreq"};
+    // doozan's list, made again every month with hardly a change, so it's
+    // one month's: that of the commit in the address
+    static constexpr FrequencySource SPANISH = {
+        .title = "Subtitles",
+        .url = "https://raw.githubusercontent.com/doozan/spanish_data/d23e4048b98f58fa75da92aa44295af418c31cd6/"
+               "frequency.csv",
+        .sha1 = "771cc0d0cacdfcae89ad26b51ad685c68ccbab1a", .mb = 3, .file_name = "frequencies-es.kfreq"};
+    switch (language){
+    case Language::Japanese: break;
+    case Language::Spanish: return SPANISH;
+    }
+    return JAPANESE;
+}
+
+fs::path frequency_path(Language language){
+    return data_dir() / "dictionary" / frequency_source(language).file_name;
 }
 
 static std::mutex current_mutex;
 static std::shared_ptr<const FrequencyList> current;
-static bool current_loaded = false;
+// Which language's current is, even if it has none. Nothing until one is
+// asked for, and after a download.
+static std::optional<Language> current_language;
 
-std::shared_ptr<const FrequencyList> current_frequencies(){
+std::shared_ptr<const FrequencyList> current_frequencies(Language language){
     const std::lock_guard lock(current_mutex);
-    if (!current_loaded){
-        current_loaded = true;
+    if (current_language != language){
+        current.reset();
+        current_language = language;
         try {
-            const fs::path file = frequency_path();
+            const fs::path file = frequency_path(language);
             std::error_code error;
             if (fs::exists(file, error)) current = std::make_shared<const FrequencyList>(file);
         } catch (const std::exception&){
@@ -300,27 +400,46 @@ std::shared_ptr<const FrequencyList> current_frequencies(){
 void reload_frequencies(){
     const std::lock_guard lock(current_mutex);
     current.reset();
-    current_loaded = false;
+    current_language.reset();
 }
 
-FrequencyInfo download_frequencies(const DownloadProgress& on_download, std::stop_token stop){
-    const fs::path file = frequency_path();
-    const fs::path zip = file.parent_path() / "frequencies.zip";
+// Converts what frequency_source() has for language, once downloaded
+static FrequencyInfo import_source(Language language, const fs::path& download, const fs::path& file, std::stop_token stop){
+    switch (language){
+    case Language::Japanese: break;
+    case Language::Spanish:
+        return import_frequency_csv(download, file, {
+            .title = frequency_source(language).title,
+            .revision = "2026-12-01",
+            .author = "doozan, from Hermit Dave's FrequencyWords",
+            .url = "https://github.com/doozan/spanish_data",
+            .attribution = "frequency.csv, from github.com/doozan/spanish_data (CC BY-SA 3.0), made from "
+                           "github.com/hermitdave/FrequencyWords (CC BY-SA 4.0), which counts the words of OpenSubtitles.",
+            .description = "How common Spanish words are in film and TV subtitles, by their dictionary form",
+        }, stop);
+    }
+    return import_frequencies(download, file, stop);
+}
+
+FrequencyInfo download_frequencies(Language language, const DownloadProgress& on_download, std::stop_token stop){
+    const FrequencySource& source = frequency_source(language);
+    const fs::path file = frequency_path(language);
+    const fs::path download = file.parent_path() / "frequencies.download";
     try {
-        download_verified(FREQUENCY_URL, zip, FREQUENCY_SHA1, on_download, stop);
-        FrequencyInfo info = import_frequencies(zip, file, stop);
+        download_verified(source.url, download, source.sha1, on_download, stop);
+        FrequencyInfo info = import_source(language, download, file, stop);
         std::error_code error;
-        fs::remove(zip, error);
+        fs::remove(download, error);
         reload_frequencies();
         return info;
     } catch (...){
         std::error_code error;
-        fs::remove(zip, error);
+        fs::remove(download, error);
         throw;
     }
 }
 
-void delete_frequencies(){
-    fs::remove(frequency_path());
+void delete_frequencies(Language language){
+    fs::remove(frequency_path(language));
     reload_frequencies();
 }

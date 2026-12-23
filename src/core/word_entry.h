@@ -37,7 +37,8 @@ struct WordEntry {
     std::string glossary_html;
     // How common its first form is, from the frequency list
     // (frequency_list.h) if one is installed: the list's name, e.g.
-    // "JPDBv2㋕", and what it has for the form, e.g. {"312", "19896㋕"}.
+    // "JPDBv2㋕", and what it has for the form, e.g. {"312", "19896㋕"}, or
+    // "Subtitles" and {"111"} for a Spanish one.
     // Both empty if there's no list or it doesn't have the word.
     std::string frequency_source;
     std::vector<std::string> frequencies;
@@ -51,4 +52,8 @@ struct WordEntry {
     // way as the best match, e.g. 溜める after 貯める. Listed after the
     // matches, under their own heading.
     bool same_reading = false;
+    // Not a word that was looked up either, but one that means it: what was
+    // looked up is English, e.g. casa for "house". Listed after the matches,
+    // under a heading of their own.
+    bool by_meaning = false;
 };

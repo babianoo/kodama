@@ -100,6 +100,10 @@ bool is_newer(const DictionaryRelease& release, const DictionaryInfo* installed)
     return !installed || release.revision > installed->revision;
 }
 
+bool lacks_english(Language language, const Dictionary& dictionary){
+    return language != Language::Japanese && !dictionary.has_english();
+}
+
 DictionaryInfo update_dictionary(Language language, const DictionaryRelease& release, const DownloadProgress& on_download,
                                  const ImportProgress& on_import, std::stop_token stop){
     const fs::path file = updated_dictionary_path(language);
@@ -108,7 +112,7 @@ DictionaryInfo update_dictionary(Language language, const DictionaryRelease& rel
     try {
         http_download(release.download_url, zip, on_download, stop);
         // Checks the zip as it reads it: every file in one has a checksum
-        DictionaryInfo info = import_dictionary(zip, file, on_import, stop);
+        DictionaryInfo info = import_dictionary(zip, file, language, on_import, stop);
         std::error_code error;
         fs::remove(zip, error);
         return info;

@@ -174,7 +174,7 @@ Four questions say what any new language takes:
 4. Can the OCR model read them?
 
 ### Left out for now
-Searching by pinyin, colours for tones, frequency lists, word audio, Cantonese, and an interface in other languages.
+Searching by pinyin, colours for tones, frequency lists (Spanish has one now), word audio, Cantonese, and an interface in other languages.
 
 ## What was built
 Steps 1 and 3, with these differences from the plan:
@@ -197,6 +197,20 @@ Steps 1 and 3, with these differences from the plan:
 - **Furigana:** a short line of small letters, like `es`, over a taller one was dropped as furigana. Spanish has none, and no columns, so neither is looked for.
 - **Not found:** `km` and `pH`, which the dictionary hasn't got. Of the 4,202 different words in 1,316 FLEURS sentences, 262 weren't found: names, foreign words, typos and those.
 - `son` and `era` still give the noun before the form of `ser`. Both are real words, so this needs to know how common each is.
+
+**English in the search bar,** for the languages that don't have jisho.org for it
+- **`hello` lists `hola`:** a word typed in the search bar is also looked for among the English meanings. A selection in a capture never is, since it's Spanish.
+- **The list is in the dictionary file,** made with it: 101,533 English phrases of up to 4 words, each with its Spanish words already in order. The file went from 28.3 to 29.6 MB, and importing it takes 23 MB more memory and no noticeable time. Kodama's versions from before still open such a file, and this one opens theirs, but has to download the dictionary again to find English in it.
+- **Only a whole meaning counts,** e.g. `live` for "to live; to be alive". Every word inside the longer ones would be mostly noise.
+- **The order is a guess,** since wty doesn't say how common a word is. `english_index.cpp` lists what it goes by. Its weights were picked on 134 everyday English words. Of 86 others, written down after that, an expected word came first for 63, and in the first three for 81. Still wrong: `write` gives `poner` first, and `beer` slang, `fría`.
+- **With the frequency list the order is better:** 74 of the same 86 come first and 83 in the first three. The dictionary file keeps where in its entry each meaning is, so the list works whichever of the two is downloaded first.
+- **Spanish comes first:** 43 of 218 everyday English words tried are also listed as Spanish, some of them far-fetched: `time` gives `timar`, `bread` gives `brear`. So the words that mean it come below, at most 5, under a line that says so. When there's no Spanish one, up to 10 are listed.
+
+**A frequency list for Spanish**
+- **[doozan's](https://github.com/doozan/spanish_data),** from film and TV subtitles: 24,750 words by their dictionary form, so `es`, `fue` and `era` all count as `ser`. A word's rank is its place in the list, the first one if it's there as a noun and as a verb. It's only downloaded when asked for, like the Japanese one.
+- **Every row is kept.** The ones without a part of speech (`NOUSAGE`) are mostly names and English words the dictionary doesn't have, but also `a`, the 6th.
+- **Its flaws:** `ella` is second, since every `la` and `las` counts as it, and `sin embargo` isn't in it. For ordering, an expression it doesn't have counts as the 10,000th word, a word as the 60,000th.
+- **It's made again every month,** so the app fetches one month's, by its commit, and checks its SHA-1.
 
 **Not tried:** a real show, a real screenshot of one, Windows, and Anki itself (a stand-in for AnkiConnect was used).
 

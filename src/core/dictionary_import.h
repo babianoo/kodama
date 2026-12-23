@@ -6,6 +6,7 @@
 #include <stop_token>
 
 #include "core/dictionary.h"
+#include "core/language.h"
 
 // Called as an import goes, on its thread, with how many of the zip's
 // term banks are done and how many there are
@@ -14,6 +15,11 @@ using ImportProgress = std::function<void(std::size_t done, std::size_t total)>;
 // Makes the app's dictionary file (dictionary.h) from a dictionary in
 // Yomitan's format, as its zip is downloaded: index.json, term_bank_*.json
 // and, if it has them, tag_bank_*.json and styles.css. Its pictures aren't taken along.
+//
+// language is the one its words are in. In any but Japanese, the file also
+// lists the English words its definitions have as a meaning
+// (english_index.h), so that a word can be looked up by one. Japanese has
+// jisho.org for that, and its file is in the installer, which would grow.
 //
 // For Jitendex that's reading 544 MB of JSON, which takes about half a
 // minute, so not on the UI thread. It's written to <file>.part and only
@@ -27,4 +33,4 @@ using ImportProgress = std::function<void(std::size_t done, std::size_t total)>;
 // the zip is damaged or isn't such a dictionary, or
 // std::filesystem::filesystem_error.
 DictionaryInfo import_dictionary(const std::filesystem::path& zip, const std::filesystem::path& file,
-                                 const ImportProgress& on_progress = {}, std::stop_token stop = {});
+                                 Language language, const ImportProgress& on_progress = {}, std::stop_token stop = {});

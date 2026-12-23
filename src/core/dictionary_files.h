@@ -64,6 +64,11 @@ DictionaryRelease latest_dictionary_release(Language language, const DictionaryI
 // nothing is
 bool is_newer(const DictionaryRelease& release, const DictionaryInfo* installed);
 
+// Whether dictionary, language's, was made by a version of the app that
+// didn't list the English meanings of words yet (Dictionary::has_english()).
+// Making it again adds them, even from the same revision.
+bool lacks_english(Language language, const Dictionary& dictionary);
+
 // Downloads release's zip and converts it to updated_dictionary_path(),
 // replacing the one there. Blocks for about a minute, so not on the UI
 // thread. The zip is deleted afterwards. Call reload_dictionary() once

@@ -1,6 +1,7 @@
 #include "core/word_lookup.h"
 
 #include <algorithm>
+#include <cmath>
 #include <format>
 #include <mutex>
 #include <optional>
@@ -16,175 +17,15 @@
 #include "core/deinflect.h"
 #include "core/dictionary.h"
 #include "core/dictionary_files.h"
+#include "core/english_index.h"
 #include "core/frequency_list.h"
 #include "core/jisho.h"
 #include "core/pitch_accent.h"
+#include "core/plain_senses.h"
 #include "core/structured_content.h"
 #include "core/whole_words.h"
 
 using json = nlohmann::json;
-
-// ---- Plain senses ----
-
-// What a dictionary marked node as, e.g. "sense" for
-// {"data": {"content": "sense"}}. Empty if it didn't.
-static std::string marked_as(const json& node){
-    if (!node.is_object()) return "";
-    const auto data = node.find("data");
-    if (data == node.end() || !data->is_object()) return "";
-    const auto content = data->find("content");
-    return content != data->end() && content->is_string() ? content->get<std::string>() : "";
-}
-
-// node's text without its markup, or the readings written over kanji
-static void add_text(const json& node, std::string& text){
-    if (node.is_string()){
-        text += node.get_ref<const std::string&>();
-    } else if (node.is_array()){
-        for (const json& child : node) add_text(child, text);
-    } else if (node.is_object()){
-        const auto tag = node.find("tag");
-        if (tag != node.end() && tag->is_string() && (*tag == "rt" || *tag == "rp")) return;
-        if (const auto content = node.find("content"); content != node.end()) add_text(*content, text);
-    }
-}
-
-// text with each run of spaces and line breaks as one space, and none
-// around it
-static std::string tidied(const std::string& text){
-    std::string out;
-    for (char c : text){
-        const bool blank = c == ' ' || c == '\n' || c == '\t' || c == '\r';
-        if (!blank) out += c;
-        else if (!out.empty() && out.back() != ' ') out += ' ';
-    }
-    while (!out.empty() && out.back() == ' ') out.pop_back();
-    return out;
-}
-
-// Calls each for node's content: the one thing it holds, or each of
-// several
-template <typename Each>
-static void for_children(const json& node, const Each& each){
-    const auto content = node.find("content");
-    if (content == node.end()) return;
-    if (content->is_array()) for (const json& child : *content) each(child);
-    else each(*content);
-}
-
-// The first thing in node marked as wanted, or nullptr
-static const json* find_marked(const json& node, const std::string& wanted){
-    if (node.is_array()){
-        for (const json& child : node)
-            if (const json* found = find_marked(child, wanted)) return found;
-    } else if (node.is_object()){
-        if (marked_as(node) == wanted) return &node;
-        if (const auto content = node.find("content"); content != node.end()) return find_marked(*content, wanted);
-    }
-    return nullptr;
-}
-
-// The senses in wty's list of glosses, an item each:
-//   li: a div with the tags of this gloss alone, the gloss, then examples;
-//       and if it has narrower ones, a ul with an item laid out like the div
-//       for each
-static void add_gloss_items(const json& list, std::vector<WordSense>& senses){
-    const auto add_gloss = [](const json& node, WordSense& sense, bool with_tags){
-        std::string text;
-        for_children(node, [&](const json& child){
-            if (child.is_string()) text += child.get_ref<const std::string&>();
-            else if (with_tags && marked_as(child) == "tags")
-                for_children(child, [&](const json& tag){
-                    // In full if it says, e.g. "intransitive verb" for "vi"
-                    std::string name = tag.is_object() ? tag.value("title", "") : "";
-                    if (name.empty()) add_text(tag, name);
-                    if (!name.empty()) sense.parts_of_speech.push_back(std::move(name));
-                });
-        });
-        if (!(text = tidied(text)).empty()) sense.definitions.push_back(std::move(text));
-    };
-    for_children(list, [&](const json& item){
-        if (!item.is_object()) return;
-        WordSense sense;
-        for_children(item, [&](const json& part){
-            if (!part.is_object()) return;
-            if (part.value("tag", "") == "div") add_gloss(part, sense, true);
-            else if (part.value("tag", "") == "ul")
-                // Deeper ones are rare, and read the same
-                for_children(part, [&](const json& narrower){
-                    if (!narrower.is_object()) return;
-                    if (narrower.value("tag", "") == "li") add_gloss(narrower, sense, false);
-                    else for_children(narrower, [&](const json& deeper){ if (deeper.is_object()) add_gloss(deeper, sense, false); });
-                });
-        });
-        if (!sense.definitions.empty()) senses.push_back(std::move(sense));
-    });
-}
-
-// Adds the senses in node, which Jitendex lays out as
-//   sense-group: part-of-speech-info..., then sense...
-//   sense: glossary (a list, a gloss an item), then examples and notes
-static void add_senses(const json& node, const std::vector<std::string>& parts_of_speech,
-                       std::vector<WordSense>& senses){
-    if (node.is_array()){
-        for (const json& child : node) add_senses(child, parts_of_speech, senses);
-        return;
-    }
-    if (!node.is_object()) return;
-
-    const std::string mark = marked_as(node);
-    if (mark == "sense-group"){
-        std::vector<std::string> parts;
-        for_children(node, [&](const json& child){
-            if (marked_as(child) != "part-of-speech-info") return;
-            std::string text;
-            add_text(child, text);
-            if (!(text = tidied(text)).empty()) parts.push_back(std::move(text));
-        });
-        for_children(node, [&](const json& child){ add_senses(child, parts, senses); });
-    } else if (mark == "sense"){
-        WordSense sense{.definitions = {}, .parts_of_speech = parts_of_speech};
-        if (const json* glossary = find_marked(node, "glossary")){
-            for_children(*glossary, [&](const json& gloss){
-                std::string text;
-                add_text(gloss, text);
-                if (!(text = tidied(text)).empty()) sense.definitions.push_back(std::move(text));
-            });
-        }
-        if (!sense.definitions.empty()) senses.push_back(std::move(sense));
-    } else if (mark == "glosses"){
-        add_gloss_items(node, senses);
-    } else {
-        for_children(node, [&](const json& child){ add_senses(child, parts_of_speech, senses); });
-    }
-}
-
-std::vector<WordSense> plain_senses(const json& definitions){
-    std::vector<WordSense> senses;
-    if (!definitions.is_array()) return senses;
-
-    // Plain definitions are the glosses of one sense
-    WordSense plain;
-    for (const json& definition : definitions){
-        if (definition.is_string()){
-            plain.definitions.push_back(definition.get<std::string>());
-        } else if (definition.is_object() && definition.value("type", "") == "text"){
-            plain.definitions.push_back(definition.value("text", ""));
-        } else if (definition.is_object() && definition.value("type", "") == "structured-content"
-                   && definition.contains("content")){
-            const size_t before = senses.size();
-            add_senses(definition["content"], {}, senses);
-            // Not marked up the way Jitendex does it: its text, whole
-            if (senses.size() == before){
-                std::string text;
-                add_text(definition["content"], text);
-                if (!(text = tidied(text)).empty()) senses.push_back({.definitions = {std::move(text)}, .parts_of_speech = {}});
-            }
-        }
-    }
-    if (!plain.definitions.empty()) senses.insert(senses.begin(), std::move(plain));
-    return senses;
-}
 
 // ---- Looking up ----
 
@@ -248,8 +89,6 @@ static constexpr size_t MAX_WORDS = 6;
 // How many pointers from one spelling to another are followed: cacahuates
 // is under cacahuate, which is under cacahuete
 static constexpr int MAX_REDIRECTS = 4;
-// What wty writes between a verb and the pronouns on its end
-static constexpr std::string_view COMBINED = " combined with ";
 
 // Where a hit goes among the others: the word, then one only found with
 // other capitals, then what's only a form of another word, then what's
@@ -265,31 +104,6 @@ static bool has_tag(std::string_view tags, std::string_view wanted){
         tags.remove_prefix(space + 1);
     }
     return false;
-}
-
-// What kind of word rules are for: "v", or "n" for a noun's "np" (plural)
-// and "ns" (singular) too
-static std::string_view word_class(std::string_view rules){
-    const std::string_view first = rules.substr(0, rules.find(' '));
-    return first == "np" || first == "ns" ? "n" : first;
-}
-
-// The verb a row is only a form of with pronouns on it, e.g. ayudar for
-// ayúdame's "second-person singular imperative of ayudar combined with me".
-// Nothing if any of its senses says more than that.
-static std::optional<std::string> only_a_form_of(const Dictionary& dictionary, const DictionaryRow& row){
-    if (word_class(row.rules) != "v") return std::nullopt;
-    std::string verb;
-    for (const WordSense& sense : plain_senses(dictionary.definitions(row)))
-        for (const std::string& gloss : sense.definitions){
-            const size_t combined = gloss.find(COMBINED);
-            const size_t of = combined == std::string::npos ? combined : gloss.rfind(" of ", combined);
-            if (of == std::string::npos) return std::nullopt;
-            // Without what it means, e.g. entanar (“to settle down”)
-            const std::string name = gloss.substr(of + 4, combined - of - 4);
-            verb = name.substr(0, name.find(" ("));
-        }
-    return verb.empty() ? std::nullopt : std::optional(verb);
 }
 
 // Whether a row is for the name of a letter, or a word nobody uses any more
@@ -322,7 +136,7 @@ static void add_whole_word(const Dictionary& dictionary, std::string_view word, 
             continue;
         }
         Hit hit{row, false, redirects > 0, false, place + (redirects > 1 ? FAR_WORD : WORD)};
-        if (const std::optional<std::string> verb = only_a_form_of(dictionary, row)){
+        if (const std::optional<std::string> verb = only_a_form_of(row.rules, plain_senses(dictionary.definitions(row)))){
             hit.place = ONLY_A_FORM;
             if (redirects < MAX_REDIRECTS) add_whole_word(dictionary, *verb, place, "v", redirects + 1, seen, hits);
         } else if (hardly_meant(dictionary, row)){
@@ -358,6 +172,53 @@ static std::vector<Hit> whole_word_hits(const Dictionary& dictionary, std::strin
             if (!hits.empty()) break;
         }
         break;
+    }
+    return hits;
+}
+
+// The most words that mean an English one a lookup gives, and the most after
+// words of the language written the same, which are likelier to be wanted
+static constexpr size_t MAX_BY_MEANING = 10;
+static constexpr size_t MAX_BY_MEANING_AFTER = 5;
+
+// Puts matches in order by how common each word is: that, how far down its
+// entry the meaning is, whether it's the word's biggest entry (the greeting
+// ave shares its rank with the bird), and tags like slang. A word the list
+// hasn't got counts as rarer than any it has, but not an expression: it has
+// hardly any of those, however common. The weights were picked on 218
+// everyday English words, which 196 then give an expected word for first; of
+// 86 others, 74 do, and 63 in the dictionary file's own order.
+static void sort_by_frequency(std::vector<EnglishMatch>& matches, const FrequencyList& frequencies){
+    static constexpr int NOT_LISTED = 60000, EXPRESSION_NOT_LISTED = 10000;
+    std::vector<std::pair<double, EnglishMatch>> scored;
+    for (const EnglishMatch& match : matches){
+        const bool expression = match.row.term.find(' ') != std::string_view::npos;
+        const int rank = frequencies.rank(match.row.term).value_or(expression ? EXPRESSION_NOT_LISTED : NOT_LISTED);
+        scored.emplace_back(match.position + 0.5 * std::log2(rank) + (match.main_entry ? 0 : 1)
+                            + (is_uncommon(match.row.tags) ? 1.5 : 0), match);
+    }
+    std::ranges::stable_sort(scored, {}, [](const auto& entry){ return std::pair(entry.first, entry.second.row.index); });
+    for (size_t i = 0; i < matches.size(); ++i) matches[i] = scored[i].second;
+}
+
+// The rows that have the English text as a meaning, without the ones already
+// in shown: the likeliest ones first, going by frequencies if there's a
+// list and otherwise by the dictionary file's order, but those of one
+// word after each other, as a noun and a verb written the same can both mean
+// it
+static std::vector<Hit> english_hits(const Dictionary& dictionary, std::string_view text, const std::vector<Hit>& shown,
+                                     const FrequencyList* frequencies){
+    const size_t max = shown.empty() ? MAX_BY_MEANING : MAX_BY_MEANING_AFTER;
+    std::vector<Hit> hits;
+    std::unordered_map<std::string_view, int> place_of;
+    std::vector<EnglishMatch> matches = dictionary.find_english(english_phrase(text));
+    if (frequencies) sort_by_frequency(matches, *frequencies);
+    for (const EnglishMatch& match : matches){
+        if (hits.size() == max) break;
+        const DictionaryRow& row = match.row;
+        if (std::ranges::any_of(shown, [&](const Hit& hit){ return hit.row.index == row.index; })) continue;
+        const int place = place_of.try_emplace(row.term, static_cast<int>(place_of.size())).first->second;
+        hits.push_back({row, false, false, false, place});
     }
     return hits;
 }
@@ -482,10 +343,23 @@ static std::vector<size_t> character_ends(std::string_view text){
     return ends;
 }
 
-WordLookup look_up_in(const Dictionary& dictionary, std::string_view text, bool from_start, Language language){
+WordLookup look_up_in(const Dictionary& dictionary, std::string_view text, bool from_start, Language language,
+                      const FrequencyList* frequencies){
     if (text.empty()) return {};
     if (language_info(language).spaces){
-        std::vector<size_t> ends = from_start ? whole_word_ends(text, MAX_WORDS) : std::vector<size_t>{text.size()};
+        if (!from_start){
+            std::vector<Hit> hits = whole_word_hits(dictionary, text, language);
+            std::vector<Hit> meaning = english_hits(dictionary, text, hits, frequencies);
+            if (hits.empty() && meaning.empty())
+                return {.entries = {}, .matched = {}, .english_unknown = !dictionary.has_english()};
+            std::vector<WordEntry> entries = entries_of(dictionary, std::move(hits), MAX_ENTRIES, language);
+            for (WordEntry& entry : entries_of(dictionary, std::move(meaning), MAX_BY_MEANING, language)){
+                entry.by_meaning = true;
+                entries.push_back(std::move(entry));
+            }
+            return {.entries = std::move(entries), .matched = std::string(text)};
+        }
+        std::vector<size_t> ends = whole_word_ends(text, MAX_WORDS);
         // Longest first
         std::ranges::reverse(ends);
         for (size_t end : ends){
@@ -569,14 +443,17 @@ void add_pitch_accents(const PitchAccents& list, std::vector<WordEntry>& entries
 
 WordLookup look_up_word(std::string_view text, bool from_start, Language language){
     const std::shared_ptr<const Dictionary> dictionary = current_dictionary(language);
+    const std::shared_ptr<const FrequencyList> frequencies = current_frequencies(language);
     if (language != Language::Japanese){
-        // jisho.org would answer with Japanese words, and the frequencies
-        // and pitch accents are of Japanese ones
+        // jisho.org would answer with Japanese words, and the pitch accents
+        // are of Japanese ones
         const char* const name = language_info(language).name;
         if (!dictionary)
             throw std::runtime_error(std::format("The {} dictionary isn't on this computer yet. Settings > Sources "
                                                  "shows how its download is going, and can start it again.", name));
-        return look_up_in(*dictionary, text, from_start, language);
+        WordLookup found = look_up_in(*dictionary, text, from_start, language, frequencies.get());
+        if (frequencies) add_frequencies(*frequencies, found.entries);
+        return found;
     }
 
     WordLookup found;
@@ -585,7 +462,7 @@ WordLookup look_up_word(std::string_view text, bool from_start, Language languag
         found = {.entries = jisho_search(text), .matched = {}};
         if (!found.entries.empty()) found.matched = text;
     }
-    if (const std::shared_ptr<const FrequencyList> list = current_frequencies()) add_frequencies(*list, found.entries);
+    if (frequencies) add_frequencies(*frequencies, found.entries);
     if (const std::shared_ptr<const PitchAccents> list = current_pitch_accents()) add_pitch_accents(*list, found.entries);
     return found;
 }

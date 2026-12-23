@@ -17,7 +17,8 @@ static const TextStyle PART_OF_SPEECH{FL_HELVETICA_ITALIC, 12, DIM};
 static const TextStyle OTHER_FORMS{FL_HELVETICA, 13, DIM};
 static const TextStyle FREQUENCY_SOURCE{FL_HELVETICA_BOLD, 12, DENIM};
 static const TextStyle FREQUENCY{FL_HELVETICA, 12, DIM};
-// The heading over words read the same way as the match
+// The heading over words read the same way as the match, or found by what
+// they mean
 static const TextStyle SECTION{FL_HELVETICA_BOLD, 13, DIM};
 // The circles that pick an entry: 12 pixels wide, outlined in grey, and
 // the picked entry's in cognac with a cognac dot: the word picked for the
@@ -89,9 +90,10 @@ std::vector<TextSpan> format_pitch(const std::string& reading, const std::vector
 // same way, each with only its first sense. The reading is drawn with its
 // pitch (format_pitch()) when the pitch accents have the word; a word
 // written in kana gets that after it, in the reading's place.
-std::vector<TextSpan> format_entries(const std::vector<WordEntry>& entries, std::optional<size_t> picked){
+std::vector<TextSpan> format_entries(const std::vector<WordEntry>& entries, std::optional<size_t> picked,
+                                     const std::string& by_meaning){
     std::vector<TextSpan> spans;
-    bool headed = false;
+    bool headed = false, meaning_headed = false;
     for (size_t i = 0; i < entries.size(); ++i){
         const WordEntry& entry = entries[i];
         const bool is_picked = picked == i;
@@ -99,6 +101,10 @@ std::vector<TextSpan> format_entries(const std::vector<WordEntry>& entries, std:
         if (compact && !headed && !entry.forms.empty()){
             spans.push_back({"Same reading: " + entry.forms.front().reading + '\n', SECTION});
             headed = true;
+        }
+        if (entry.by_meaning && !meaning_headed && !by_meaning.empty()){
+            spans.push_back({by_meaning + '\n', SECTION});
+            meaning_headed = true;
         }
         // Each part of the entry, tinted if it's the picked one
         auto add = [&](std::string text, TextStyle style = {}, int link = -1){

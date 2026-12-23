@@ -212,7 +212,7 @@ SettingsWindow::SettingsWindow(SettingsStore& settings, HistoryStore& history, M
         controller->on_connected = [this]{ refresh_controller(); };
     refresh_controller();
     dictionary_listener = dictionary.add_listener([this]{ refresh_sources(); });
-    frequencies = std::make_unique<FrequencyDownloader>([this]{ refresh_sources(); });
+    frequencies = std::make_unique<FrequencyDownloader>(shown_language, [this]{ refresh_sources(); });
 }
 
 SettingsWindow::~SettingsWindow(){
@@ -342,6 +342,16 @@ void SettingsWindow::refresh_language(){
     set_tip({dictionary_label, dictionary_name}, japanese
         ? "Words are looked up in this file on your computer. Without one, on jisho.org."
         : std::format("{} words are looked up in this file on your computer. Without one, they can't be.", info.name));
+    const char* const frequency_title = frequency_source(shown_language).title;
+    set_tip({frequency_label, frequency_name}, japanese
+        ? std::format("How common each word is, shown beside it as Yomitan shows it, e.g. \"{} 312, 19896㋕\" "
+                      "for 読む: its rank among the words on jpdb.io, lower being more common, and with ㋕ "
+                      "its rank written in kana.", frequency_title)
+        : std::format("How common each word is, shown beside it, e.g. \"{} 111\" for hola: its rank among the words "
+                      "in film and TV subtitles, lower being more common. A verb's forms count towards it.\nIt also "
+                      "puts the words found by an English one in a better order.", frequency_title));
+    // Null while the constructor makes it
+    if (frequencies) frequencies->set_language(shown_language);
     // Parts its cards don't have can't be given a field
     for (size_t i = 0; i < CARD_PART_COUNT; ++i){
         if (has_card_part(shown_language, static_cast<CardPart>(i))) field_choices[i]->activate();
@@ -1416,15 +1426,11 @@ void SettingsWindow::add_sources(int x, int w){
                                           "this one is over {} days old.", DICTIONARY_MAX_AGE_DAYS));
     y += MODEL_BTN_H + GROUP_GAP;
 
-    // The frequency list, laid out the same
-    Fl_Box* frequency_label = new Fl_Box(left, y, LABEL_W, 20, "Frequency");
+    // The frequency list, laid out the same. refresh_language() explains it.
+    frequency_label = new Fl_Box(left, y, LABEL_W, 20, "Frequency");
     frequency_label->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
     frequency_name = new Fl_Box(left + LABEL_W, y, right - left - LABEL_W, 20);
     frequency_name->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_CLIP);
-    set_tip({frequency_label, frequency_name},
-            std::format("How common each word is, shown beside it as Yomitan shows it, e.g. \"{} 312, 19896㋕\" "
-                        "for 読む: its rank among the words on jpdb.io, lower being more common, and with ㋕ "
-                        "its rank written in kana.", FREQUENCY_TITLE));
     y += 20 + 6;
     frequency_status = dim_line(left, y, btn_x - 8 - left, MODEL_BTN_H);
     frequency_progress = new Fl_Progress(left, y + (MODEL_BTN_H - 18) / 2, btn_x - 8 - left, 18);
@@ -1491,7 +1497,7 @@ struct Credits {
 };
 
 // The Spanish dictionary's: Wiktionary (CC BY-SA 4.0), as Kaikki reads it
-// and wty lays it out
+// and wty lays it out. Then the frequency list's.
 static std::vector<TextSpan> spanish_credit_spans(const std::string& file){
     Credits credits;
     credits.heading("Wiktionary");
@@ -1507,6 +1513,13 @@ static std::vector<TextSpan> spanish_credit_spans(const std::string& file){
     credits.line("Kodama keeps it as one file, rearranged so a word can be found quickly. Its text isn't changed. "
                  "The file is under the same licence, so you may copy and share it on the same terms.");
     credits.link(file.empty() ? "Not installed" : file.c_str());
+    credits.heading("How common words are");
+    credits.line("The list you can download is frequency.csv from doozan's spanish_data, under the Creative Commons "
+                 "Attribution-ShareAlike 3.0 licence. It's made from Hermit Dave's FrequencyWords, under "
+                 "Attribution-ShareAlike 4.0, which counts the words of the subtitles on OpenSubtitles. Kodama keeps each "
+                 "word's place in it, in a file under the same licence.");
+    credits.link("github.com/doozan/spanish_data\ngithub.com/hermitdave/FrequencyWords\n"
+                 "creativecommons.org/licenses/by-sa/3.0\ncreativecommons.org/licenses/by-sa/4.0");
     credits.font();
     return credits.spans;
 }
@@ -1552,10 +1565,11 @@ static std::vector<TextSpan> credit_spans(const DictionaryInfo* info, const std:
         spans.push_back({info->attribution + "\n\n", CREDIT_SMALL});
     }
 
-    heading(FREQUENCY_TITLE);
+    const char* const frequency_title = frequency_source(Language::Japanese).title;
+    heading(frequency_title);
     line(std::format("How common words are comes from {}, Kuuube's Yomitan dictionary of jpdb.io's frequency "
                      "list, by jpdb, Kuuube and Gecko. Its licence isn't stated, so Kodama doesn't come with it: "
-                     "it's downloaded from where Kuuube publishes it when you ask for it.", FREQUENCY_TITLE));
+                     "it's downloaded from where Kuuube publishes it when you ask for it.", frequency_title));
     link("jpdb.io\ngithub.com/Kuuuube/yomitan-dictionaries");
     if (frequency && !frequency->attribution.empty()){
         heading("In its own words");
@@ -1627,13 +1641,18 @@ void SettingsWindow::refresh_sources(){
             dictionary_status->copy_tooltip(state.error.c_str());
         } else if (!info){
             dictionary_status->copy_label(japanese ? "Words are looked up on jisho.org" : "Words can't be looked up yet");
+        } else if (dictionary.installed_lacks_english()){
+            dictionary_status->copy_label("Can't look up English words yet");
+            dictionary_status->copy_tooltip("This dictionary was downloaded before Kodama could find a word by what it "
+                                            "means in English. Downloading it again adds that.");
         } else {
             const int age = dictionary_age_days(*info);
             const std::string days = age == 1 ? "1 day old" : std::format("{} days old", age);
             dictionary_status->copy_label(state.up_to_date ? (days + ", the latest").c_str() : days.c_str());
         }
     }
-    dictionary_btn->copy_label(dictionary.busy() ? "Cancel" : info ? "Check for updates" : "Download");
+    dictionary_btn->copy_label(dictionary.busy() ? "Cancel" : !info ? "Download"
+                               : dictionary.installed_lacks_english() ? "Download again" : "Check for updates");
 
     // The frequency list, like the dictionary
     using FrequencyStatus = FrequencyDownloader::Status;
@@ -1648,8 +1667,11 @@ void SettingsWindow::refresh_sources(){
         const double done = frequency_state.total
             ? static_cast<double>(frequency_state.done) / static_cast<double>(frequency_state.total) : 0;
         frequency_progress->value(static_cast<float>(done));
+        // The language there was before a switch is finished first
+        const std::string doing = "Downloading" + (frequency_state.language == shown_language ? ""
+                                                   : std::string(" ") + language_info(frequency_state.language).name);
         frequency_progress->copy_label(frequency_state.total
-            ? std::format("Downloading {}%", static_cast<int>(done * 100)).c_str() : "Downloading...");
+            ? std::format("{} {}%", doing, static_cast<int>(done * 100)).c_str() : (doing + "...").c_str());
     } else {
         frequency_progress->hide();
         frequency_status->show();
@@ -1661,12 +1683,12 @@ void SettingsWindow::refresh_sources(){
             frequency_status->copy_label("Couldn't download");
             frequency_status->labelcolor(ERROR_COLOR);
             frequency_status->copy_tooltip(frequency_state.error.c_str());
-        } else if (!japanese){
-            frequency_status->copy_label("For Japanese words only");
         } else if (frequency){
             frequency_status->copy_label("Shown beside each word");
         } else {
-            frequency_status->copy_label(std::format("{} from jpdb.io, about 6 MB", FREQUENCY_TITLE).c_str());
+            const FrequencySource& source = frequency_source(shown_language);
+            frequency_status->copy_label((japanese ? std::format("{} from jpdb.io, about {} MB", source.title, source.mb)
+                                                   : std::format("From film and TV subtitles, {} MB", source.mb)).c_str());
         }
     }
     frequency_btn->copy_label(frequencies->busy() ? "Cancel" : frequency ? "Delete" : "Download");

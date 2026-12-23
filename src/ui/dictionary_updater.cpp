@@ -41,6 +41,7 @@ void DictionaryUpdater::follow_language(){
     language = settings.get().general.language;
     installed_.reset();
     installed_path_.clear();
+    installed_lacks_english_ = false;
     looked = false;
     // Otherwise on_update() does it once what's running is done
     if (!busy()) start(Reason::Picked);
@@ -92,11 +93,9 @@ void DictionaryUpdater::start(Reason reason, std::optional<DictionaryRelease> re
         // Opens the dictionary if nothing has yet, which takes a moment
         std::shared_ptr<const Dictionary> dictionary = current_dictionary(language);
         // And the frequency list and pitch accents, for the same reason.
-        // They're of Japanese words.
-        if (language == Language::Japanese){
-            current_frequencies();
-            current_pitch_accents();
-        }
+        // The accents are of Japanese words.
+        current_frequencies(language);
+        if (language == Language::Japanese) current_pitch_accents();
         // Without one, the language that was just picked can't look anything
         // up. Japanese has jisho.org meanwhile, so there it's asked first.
         const bool get_it = reason == Reason::Picked && !dictionary && language != Language::Japanese;
@@ -106,6 +105,7 @@ void DictionaryUpdater::start(Reason reason, std::optional<DictionaryRelease> re
             if (dictionary){
                 update.installed = dictionary->info();
                 update.installed_path = dictionary->path();
+                update.installed_lacks_english = lacks_english(language, *dictionary);
             }
             post(std::move(update));
         };
@@ -129,7 +129,10 @@ void DictionaryUpdater::start(Reason reason, std::optional<DictionaryRelease> re
                     if (unasked) return finish(idle_state());
                     throw;
                 }
-                if (!is_newer(latest, dictionary ? &dictionary->info() : nullptr))
+                // The same one is worth getting again for its English words,
+                // but only if it's asked for
+                const bool again = reason == Reason::Asked && dictionary && lacks_english(language, *dictionary);
+                if (!again && !is_newer(latest, dictionary ? &dictionary->info() : nullptr))
                     return finish(idle_state(true));
                 // The user decides, on the UI thread
                 if (unasked) return finish(idle_state(), std::move(latest));
@@ -177,6 +180,7 @@ void DictionaryUpdater::on_update(void* data){
         self->looked = true;
         self->installed_ = std::move(update->installed);
         self->installed_path_ = std::move(update->installed_path);
+        self->installed_lacks_english_ = update->installed_lacks_english;
     }
     self->notify();
     // Switched meanwhile: on to the language there is now
