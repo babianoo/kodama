@@ -52,10 +52,12 @@ struct WordLookup {
 // words that mean it come after those it is (WordEntry::by_meaning), the
 // likeliest first: "hello" gives hola, and "red" the Spanish red, then rojo.
 // A selection is from something said in the language, so it never is.
+// frequencies, the language's list if there is one, puts them in a better
+// order than the dictionary file's own.
 //
 // Throws std::runtime_error if the dictionary file can't be read any more.
 WordLookup look_up_in(const Dictionary& dictionary, std::string_view text, bool from_start,
-                      Language language = Language::Japanese);
+                      Language language = Language::Japanese, const FrequencyList* frequencies = nullptr);
 
 // The dictionary lookups in language use: the one shipped next to the program, or the
 // newer of it and the one the user updated to, in
@@ -81,8 +83,8 @@ void add_pitch_accents(const PitchAccents& list, std::vector<WordEntry>& entries
 // Looks text up in language's current_dictionary(), like look_up_in(). If
 // it's Japanese and there's no dictionary, or it has nothing, on jisho.org
 // instead, which also takes English and romaji. Either way, with frequencies from
-// current_frequencies() if there's a list, and pitch accents from
-// current_pitch_accents() if the app has them. Blocks while that runs, so not on the UI
+// language's current_frequencies() if there's a list, and Japanese pitch accents
+// from current_pitch_accents() if the app has them. Blocks while that runs, so not on the UI
 // thread. Throws std::runtime_error if jisho.org was needed and couldn't
 // be reached, if there's no dictionary in another language, or what
 // look_up_in() throws.

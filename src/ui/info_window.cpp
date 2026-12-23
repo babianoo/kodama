@@ -369,7 +369,9 @@ Page other_languages(const Settings& s){
              "finds decir. Expressions like sin embargo work too.");
     p.bullet("The search bar takes English too: hello lists hola and other words that mean it. For a word that's also "
              "Spanish, like red, the Spanish one comes first and those that mean it, like rojo, below.");
-    p.bullet("There's no reading, pitch accent, frequency list or word audio, and jisho.org isn't asked.");
+    p.bullet("Settings > Sources can download a list of how common words are in film and TV subtitles. Each word then "
+             "shows its rank, and the words found by an English one come in a better order.");
+    p.bullet("There's no reading, pitch accent or word audio, and jisho.org isn't asked.");
     p.bullet("Reading the screen misses the ¡ at the start of a sentence.");
     p.end_list();
     p.note("For subtitles, import a Spanish .srt or .ass file. Older ones in Windows-1252 work too.");

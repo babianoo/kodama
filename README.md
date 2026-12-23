@@ -607,9 +607,12 @@ What's different in Spanish:
   like `red` (net), the Spanish one comes first, and up to five that mean it,
   like rojo, below. A dictionary downloaded before Kodama could do this has
   to be downloaded again, in Settings > Sources.
-- Cards have no reading or pitch accent, and there's no frequency list or
-  word audio. jisho.org isn't asked, so without the dictionary nothing can
-  be looked up.
+- The frequency list is another one: how common words are in film and TV
+  subtitles, by their dictionary form. Download it in Settings > Sources
+  (3 MB) to see it beside each word, e.g. `Subtitles 111` for hola. It also
+  puts the words found by an English one in a better order.
+- Cards have no reading or pitch accent, and there's no word audio.
+  jisho.org isn't asked, so without the dictionary nothing can be looked up.
 - Reading the screen misses the ¡ at the start of a sentence.
 - DeepL takes what you type in the search bar to be Spanish then, and
   Japanese while you're learning that, instead of guessing.
@@ -703,7 +706,7 @@ copy what you need back.
 | The dictionary it shipped with | `jitendex.kdict`, next to `kodama.exe` | next to `kodama`, or in `../share/kodama` from it (inside the AppImage) |
 | A dictionary it updated to | `%LOCALAPPDATA%\Kodama\dictionary` | `$XDG_DATA_HOME/Kodama/dictionary` |
 | Another language's dictionary | `wty-es-en.kdict` for Spanish, in the same folder | the same |
-| The frequency list, once downloaded | `frequencies.kfreq`, in the same folder | the same |
+| The frequency list, once downloaded | `frequencies.kfreq`, in the same folder; the Spanish one is `frequencies-es.kfreq` | the same |
 | A card's audio and picture | Anki's own media folder, through AnkiConnect | the same |
 | Start at sign-in | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, if ticked when installing | `~/.config/autostart`, if you put it there |
 
@@ -1066,6 +1069,19 @@ in kana. Its licence isn't stated, so it isn't shipped with Kodama:
 the app downloads it (about 6 MB, checked against its SHA-1) only when
 you press Download, and converts it to `frequencies.kfreq`, whose layout
 is described in [src/core/frequency_list.h](src/core/frequency_list.h).
+
+For Spanish it's `frequency.csv` from
+[doozan's spanish_data](https://github.com/doozan/spanish_data), used under
+the [Creative Commons Attribution-ShareAlike 3.0 licence](https://creativecommons.org/licenses/by-sa/3.0/).
+It's made from [FrequencyWords](https://github.com/hermitdave/FrequencyWords)
+by Hermit Dave, under
+[Attribution-ShareAlike 4.0](https://creativecommons.org/licenses/by-sa/4.0/),
+which counts the words of the subtitles on
+[OpenSubtitles](https://www.opensubtitles.org). The app downloads it the same
+way, only when you press Download, and keeps each word's place in it in
+`frequencies-es.kfreq`, which is under the same licence. The list has its
+flaws: *ella* is second, because every *la* and *las* counts as it, and it has
+few expressions, so *sin embargo* shows no rank.
 
 ## Acknowledgements
 

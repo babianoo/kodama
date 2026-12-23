@@ -24,6 +24,10 @@ std::vector<std::string> english_phrases(std::string_view definition);
 // Empty if it isn't one phrase.
 std::string english_phrase(std::string_view typed);
 
+// Whether a row's tags say it's not the everyday word for what it means:
+// slang, obsolete, literary... or only said in some countries
+bool is_uncommon(std::string_view tags);
+
 // Collects a dictionary's phrases, and puts each one's rows in order
 class EnglishIndex {
 public:

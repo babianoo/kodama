@@ -93,11 +93,9 @@ void DictionaryUpdater::start(Reason reason, std::optional<DictionaryRelease> re
         // Opens the dictionary if nothing has yet, which takes a moment
         std::shared_ptr<const Dictionary> dictionary = current_dictionary(language);
         // And the frequency list and pitch accents, for the same reason.
-        // They're of Japanese words.
-        if (language == Language::Japanese){
-            current_frequencies();
-            current_pitch_accents();
-        }
+        // The accents are of Japanese words.
+        current_frequencies(language);
+        if (language == Language::Japanese) current_pitch_accents();
         // Without one, the language that was just picked can't look anything
         // up. Japanese has jisho.org meanwhile, so there it's asked first.
         const bool get_it = reason == Reason::Picked && !dictionary && language != Language::Japanese;

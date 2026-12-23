@@ -1,6 +1,7 @@
 #include "core/word_lookup.h"
 
 #include <algorithm>
+#include <cmath>
 #include <format>
 #include <mutex>
 #include <optional>
@@ -180,15 +181,39 @@ static std::vector<Hit> whole_word_hits(const Dictionary& dictionary, std::strin
 static constexpr size_t MAX_BY_MEANING = 10;
 static constexpr size_t MAX_BY_MEANING_AFTER = 5;
 
+// Puts matches in order by how common each word is: that, how far down its
+// entry the meaning is, whether it's the word's biggest entry (the greeting
+// ave shares its rank with the bird), and tags like slang. A word the list
+// hasn't got counts as rarer than any it has, but not an expression: it has
+// hardly any of those, however common. The weights were picked on 218
+// everyday English words, which 196 then give an expected word for first; of
+// 86 others, 74 do, and 63 in the dictionary file's own order.
+static void sort_by_frequency(std::vector<EnglishMatch>& matches, const FrequencyList& frequencies){
+    static constexpr int NOT_LISTED = 60000, EXPRESSION_NOT_LISTED = 10000;
+    std::vector<std::pair<double, EnglishMatch>> scored;
+    for (const EnglishMatch& match : matches){
+        const bool expression = match.row.term.find(' ') != std::string_view::npos;
+        const int rank = frequencies.rank(match.row.term).value_or(expression ? EXPRESSION_NOT_LISTED : NOT_LISTED);
+        scored.emplace_back(match.position + 0.5 * std::log2(rank) + (match.main_entry ? 0 : 1)
+                            + (is_uncommon(match.row.tags) ? 1.5 : 0), match);
+    }
+    std::ranges::stable_sort(scored, {}, [](const auto& entry){ return std::pair(entry.first, entry.second.row.index); });
+    for (size_t i = 0; i < matches.size(); ++i) matches[i] = scored[i].second;
+}
+
 // The rows that have the English text as a meaning, without the ones already
-// in shown: the first ones in the dictionary file's order, but those of one
+// in shown: the likeliest ones first, going by frequencies if there's a
+// list and otherwise by the dictionary file's order, but those of one
 // word after each other, as a noun and a verb written the same can both mean
 // it
-static std::vector<Hit> english_hits(const Dictionary& dictionary, std::string_view text, const std::vector<Hit>& shown){
+static std::vector<Hit> english_hits(const Dictionary& dictionary, std::string_view text, const std::vector<Hit>& shown,
+                                     const FrequencyList* frequencies){
     const size_t max = shown.empty() ? MAX_BY_MEANING : MAX_BY_MEANING_AFTER;
     std::vector<Hit> hits;
     std::unordered_map<std::string_view, int> place_of;
-    for (const EnglishMatch& match : dictionary.find_english(english_phrase(text))){
+    std::vector<EnglishMatch> matches = dictionary.find_english(english_phrase(text));
+    if (frequencies) sort_by_frequency(matches, *frequencies);
+    for (const EnglishMatch& match : matches){
         if (hits.size() == max) break;
         const DictionaryRow& row = match.row;
         if (std::ranges::any_of(shown, [&](const Hit& hit){ return hit.row.index == row.index; })) continue;
@@ -318,12 +343,13 @@ static std::vector<size_t> character_ends(std::string_view text){
     return ends;
 }
 
-WordLookup look_up_in(const Dictionary& dictionary, std::string_view text, bool from_start, Language language){
+WordLookup look_up_in(const Dictionary& dictionary, std::string_view text, bool from_start, Language language,
+                      const FrequencyList* frequencies){
     if (text.empty()) return {};
     if (language_info(language).spaces){
         if (!from_start){
             std::vector<Hit> hits = whole_word_hits(dictionary, text, language);
-            std::vector<Hit> meaning = english_hits(dictionary, text, hits);
+            std::vector<Hit> meaning = english_hits(dictionary, text, hits, frequencies);
             if (hits.empty() && meaning.empty())
                 return {.entries = {}, .matched = {}, .english_unknown = !dictionary.has_english()};
             std::vector<WordEntry> entries = entries_of(dictionary, std::move(hits), MAX_ENTRIES, language);
@@ -417,14 +443,17 @@ void add_pitch_accents(const PitchAccents& list, std::vector<WordEntry>& entries
 
 WordLookup look_up_word(std::string_view text, bool from_start, Language language){
     const std::shared_ptr<const Dictionary> dictionary = current_dictionary(language);
+    const std::shared_ptr<const FrequencyList> frequencies = current_frequencies(language);
     if (language != Language::Japanese){
-        // jisho.org would answer with Japanese words, and the frequencies
-        // and pitch accents are of Japanese ones
+        // jisho.org would answer with Japanese words, and the pitch accents
+        // are of Japanese ones
         const char* const name = language_info(language).name;
         if (!dictionary)
             throw std::runtime_error(std::format("The {} dictionary isn't on this computer yet. Settings > Sources "
                                                  "shows how its download is going, and can start it again.", name));
-        return look_up_in(*dictionary, text, from_start, language);
+        WordLookup found = look_up_in(*dictionary, text, from_start, language, frequencies.get());
+        if (frequencies) add_frequencies(*frequencies, found.entries);
+        return found;
     }
 
     WordLookup found;
@@ -433,7 +462,7 @@ WordLookup look_up_word(std::string_view text, bool from_start, Language languag
         found = {.entries = jisho_search(text), .matched = {}};
         if (!found.entries.empty()) found.matched = text;
     }
-    if (const std::shared_ptr<const FrequencyList> list = current_frequencies()) add_frequencies(*list, found.entries);
+    if (frequencies) add_frequencies(*frequencies, found.entries);
     if (const std::shared_ptr<const PitchAccents> list = current_pitch_accents()) add_pitch_accents(*list, found.entries);
     return found;
 }

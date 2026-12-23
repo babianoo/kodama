@@ -74,11 +74,9 @@ std::string english_phrase(std::string_view typed){
 
 // ---- The order ----
 
-// Whether a row's tags say it's not the everyday word for what it means:
-// slang, obsolete, literary... or only said in some countries, which wty tags
-// with their flags. "reltnl" is an adjective that only means "of" something:
-// lácteo is "milk" too.
-static bool is_uncommon(std::string_view tags){
+// wty tags a word only said in some countries with their flags. "reltnl" is
+// an adjective that only means "of" something: lácteo is "milk" too.
+bool is_uncommon(std::string_view tags){
     static constexpr std::string_view UNCOMMON[] = {
         "arch", "child", "col", "dated", "derog", "dial", "dialect", "euph", "fam", "hist", "humor", "inf", "jar", "lit",
         "neol", "net", "non-std", "obs", "offens", "pej", "poet", "rare", "regio", "reltnl", "sl", "uncmmn", "vulg"};
@@ -138,6 +136,7 @@ void EnglishIndex::add(std::uint32_t index, std::string_view term, std::string_v
 //   - tags like slang or obsolete
 //   - how far down the dictionary it is. wty keeps the order Wiktionary's
 //     pages were made in, and the everyday words were made first.
+// With a frequency list, look_up_in() puts them in a better order.
 // The weights were picked on 134 everyday English words. Of 86 others,
 // written down after that, 63 give a word one would expect first, and 81
 // among the first three. docs/other-languages.md has more on that.

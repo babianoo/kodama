@@ -3,16 +3,18 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <stop_token>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "core/http.h"
+#include "core/language.h"
 
-// How common words are, from a frequency dictionary in Yomitan's format,
-// shown beside a word the way Yomitan shows it: the dictionary's name, then
-// what it has for that spelling and reading, e.g.
+// How common words are, one list per language, shown beside a word the way
+// Yomitan shows it: the list's name, then what it has for that spelling and
+// reading, e.g.
 //
 //   JPDBv2㋕  312, 19896㋕
 //
@@ -24,8 +26,17 @@
 // stated, so it's only downloaded, from where its author publishes it, when
 // the user asks for it in Settings > Sources.
 //
-// The zip's term_meta_bank_*.json are about 30 MB of JSON. The app keeps
-// what it needs from them in a file of its own:
+// For Spanish it's doozan's list of the words in film and TV subtitles, by
+// their dictionary form: es, fue and era all count as ser. It's downloaded
+// the same way, and shown as
+//
+//   Subtitles  111
+//
+// for hola. Its flaws are its own: ella is second, since every la and las
+// counts as it, and it has few expressions, not even sin embargo.
+//
+// JPDBv2's term_meta_bank_*.json are about 30 MB of JSON. The app keeps
+// what it needs from a list in a file of its own:
 //   "KFREQ\0\0\0", u32 version, u32 size of the metadata, the metadata as
 //   JSON (a FrequencyInfo's fields), u64 size of the rows unpacked, then
 //   the rows deflated with zlib: one per line, "term\treading\tshown\n",
@@ -42,7 +53,7 @@ struct FrequencyInfo {
     std::string url;
     std::string attribution;
     std::string description;
-    // When the file was made from the zip, in seconds since 1970
+    // When the file was made from the download, in seconds since 1970
     std::int64_t converted = 0;
 };
 
@@ -65,6 +76,10 @@ public:
     // reading. Empty if the list doesn't have it. Safe from any thread.
     std::vector<std::string> find(std::string_view term, std::string_view reading) const;
 
+    // term's rank as a number, for a list that has ranks, like the Spanish
+    // one: 1 is the most common word. Nothing if the list doesn't have it.
+    std::optional<int> rank(std::string_view term) const;
+
 private:
     FrequencyInfo info_;
     std::string rows;
@@ -83,35 +98,54 @@ private:
 FrequencyInfo import_frequencies(const std::filesystem::path& zip, const std::filesystem::path& file,
                                  std::stop_token stop = {});
 
-// ---- The app's frequency list ----
+// Makes a frequency file from a list of words in CSV, the most common first,
+// whose first line names its columns. The one called "spanish" has the
+// words; a word's rank is its place in the list, and for one that's there
+// more than once, as a verb and as a noun, its first place. info says what
+// the list is, since the CSV doesn't. Otherwise like import_frequencies():
+// throws std::runtime_error if the file isn't such a list, or has a line cut
+// short.
+FrequencyInfo import_frequency_csv(const std::filesystem::path& csv, const std::filesystem::path& file,
+                                   FrequencyInfo info, std::stop_token stop = {});
 
-// The one the app uses: JPDBv2㋕, from Kuuuube's collection of Yomitan
-// dictionaries. The file is fixed (a new revision gets a new name), so it's
-// checked against its SHA-1.
-inline constexpr const char* FREQUENCY_TITLE = "JPDBv2㋕";
-inline constexpr const char* FREQUENCY_URL =
-    "https://github.com/Kuuuube/yomitan-dictionaries/raw/main/dictionaries/JPDB_v2.2_Frequency_Kana_2024-10-13.zip";
-inline constexpr const char* FREQUENCY_SHA1 = "79f8b85354ad49c20cc17752b8f6feaaa245aa71";
-inline constexpr const char* FREQUENCY_FILE_NAME = "frequencies.kfreq";
+// ---- The app's frequency lists ----
 
-// data_dir()/dictionary/frequencies.kfreq. Throws std::runtime_error if
-// data_dir() can't be found. Creates nothing.
-std::filesystem::path frequency_path();
+// Where a language's list is from
+struct FrequencySource {
+    // What's shown beside each word
+    const char* title;
+    // Fixed files, so they're checked against their SHA-1
+    const char* url;
+    const char* sha1;
+    // About how big that is, in MB
+    int mb;
+    // The app's own file, in data_dir()/dictionary. Never rename one: the
+    // list already downloaded would no longer be found.
+    const char* file_name;
+};
+const FrequencySource& frequency_source(Language language);
 
-// The installed list, opened the first time it's asked for. nullptr if
-// there's none or it can't be read. Safe from any thread.
-std::shared_ptr<const FrequencyList> current_frequencies();
+// Where language's list is once it's downloaded. Throws std::runtime_error
+// if data_dir() can't be found. Creates nothing.
+std::filesystem::path frequency_path(Language language);
+
+// language's installed list, opened the first time it's asked for. nullptr
+// if there's none or it can't be read. Only the last language's is kept
+// open. Safe from any thread.
+std::shared_ptr<const FrequencyList> current_frequencies(Language language);
 // Makes current_frequencies() look again, after one was downloaded or
 // deleted. Lookups already running keep the one they have.
 void reload_frequencies();
 
-// Downloads FREQUENCY_URL, checks it and converts it to frequency_path(),
-// then reload_frequencies(). About 6 MB, and a few seconds to convert, so
-// not on the UI thread. The zip is deleted afterwards. If it throws, the
-// list there was is left as it was. Throws what download_verified() and
-// import_frequencies() throw.
-FrequencyInfo download_frequencies(const DownloadProgress& on_download = {}, std::stop_token stop = {});
+// Downloads language's list from its frequency_source(), checks it and
+// converts it to frequency_path(), then reload_frequencies(). A few MB, and
+// a few seconds to convert, so not on the UI thread. The download is deleted
+// afterwards. If it throws, the list there was is left as it was. Throws
+// what download_verified(), import_frequencies() and import_frequency_csv()
+// throw.
+FrequencyInfo download_frequencies(Language language, const DownloadProgress& on_download = {},
+                                   std::stop_token stop = {});
 
-// Deletes the installed list, then reload_frequencies(). Throws
+// Deletes language's installed list, then reload_frequencies(). Throws
 // std::filesystem::filesystem_error if it can't be deleted.
-void delete_frequencies();
+void delete_frequencies(Language language);

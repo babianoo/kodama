@@ -920,6 +920,127 @@ static void test_frequencies(const fs::path& folder){
     CHECK(THROWS(FrequencyList(folder / "missing.kfreq")));
 }
 
+// The Spanish frequency list: its CSV, each language's own list, and what it
+// does to the order of words found by an English one
+static void test_spanish_frequencies(const fs::path& folder){
+    const fs::path csv = folder / "frequency.csv", file = folder / "made" / "es.kfreq";
+    FrequencyInfo source;
+    source.title = "Subtitles";
+    const auto import = [&](const std::string& text){
+        write_file(csv, text);
+        return import_frequency_csv(csv, file, source);
+    };
+    const FrequencyInfo info = import("count,spanish,pos,flags,usage\n"
+                                      "90,de,prep,,90:de\n"
+                                      "80,poder,v,,\n"
+                                      "70,\"a, \"\"b\"\"\",none,NOUSAGE,\"70:a|\n1:b\"\r\n"
+                                      "60,poder,n,DUPLICATE,60:poder\n"
+                                      "50,,none,NOUSAGE,\n"
+                                      "40,EE. UU.,prop,,40:ee.uu.\n"
+                                      "30,perro,n,,30:perro");
+    CHECK(info.title == "Subtitles" && info.converted > 1700000000 && !fs::exists(file.string() + ".part"));
+    {
+        using Shown = std::vector<std::string>;
+        const FrequencyList list(file);
+        CHECK(list.size() == 5 && list.find("de", "") == Shown({"1"}));
+        // Its first place, and the ones after keep theirs
+        CHECK(list.find("poder", "") == Shown({"2"}) && list.rank("poder") == 2);
+        CHECK(list.rank("a, \"b\"") == 3 && list.rank("EE. UU.") == 6 && list.rank("perro") == 7);
+        CHECK(!list.rank("gato") && !list.rank(""));
+        std::vector<WordEntry> entries(2);
+        entries[0].forms = {{"perro", ""}};
+        entries[1].forms = {{"gato", ""}};
+        add_frequencies(list, entries);
+        CHECK(entries[0].frequency_source == "Subtitles" && entries[0].frequencies == Shown({"7"}));
+        CHECK(entries[1].frequencies.empty() && entries[1].frequency_source.empty());
+    }
+    // With a mark for Windows programs, as Excel saves one
+    import("\xEF\xBB\xBFspanish,count\nhola,3\n");
+    CHECK(FrequencyList(file).rank("hola") == 1);
+    // Not such a list, or a damaged one. The one there was stays.
+    CHECK(THROWS(import("")));
+    CHECK(THROWS(import("404: Not Found")));
+    CHECK(THROWS(import("count,word\n3,hola\n")));
+    CHECK(THROWS(import("count,spanish\n")));
+    CHECK(THROWS(import("count,spanish\n3,hola\n2\n")));
+    CHECK(THROWS(import("count,spanish\n3,hola\n2,\"per")));
+    CHECK(THROWS(import_frequency_csv(folder / "none.csv", file, source)));
+    write_file(csv, "count,spanish\n3,hola\n");
+    std::stop_source stop;
+    stop.request_stop();
+    CHECK(THROWS(import_frequency_csv(csv, file, source, stop.get_token())));
+    CHECK(FrequencyList(file).rank("hola") == 1);
+
+    // The order of words found by an English one, without the list and with it
+    const json bank = json::array({
+        wty_word("s\u00ed", "adv", "", "yes, indeed, truly"),
+        row("s\u00ed", "", "intj", "", 0, wty_entry({wty_gloss("div", "hello")}), 0),
+        wty_word("jelo", "intj", "", "hello"),
+        wty_word("hola", "intj", "", "hello"),
+        wty_word("quiubo", "intj col", "", "hello"),
+        row("s\u00ed", "", "n", "n", 0, wty_entry({wty_gloss("div", "yes"), wty_gloss("div", "consent"), wty_gloss("div", "aye")}), 0),
+        wty_word("empero", "conj", "", "however"),
+        wty_word("sin embargo", "adv", "", "however"),
+        wty_word("house", "n masc", "n", "house music"),
+        wty_word("morada", "n fem", "n", "house"),
+        wty_word("casa", "n fem", "n", "house"),
+    });
+    const fs::path zip = folder / "ranked.zip", dictionary_file = folder / "ranked.kdict";
+    write_file(zip, make_zip({{"index.json", R"({"title": "T", "revision": "1", "format": 3})", false},
+                              {"term_bank_1.json", bank.dump(), true}}));
+    import_dictionary(zip, dictionary_file, Language::Spanish);
+    const Dictionary dictionary(dictionary_file);
+    // s\u00ed is the commonest, but hello isn't what it mostly means; quiubo is
+    // slang; and empero is there, but further down than any expression is
+    // taken to be
+    std::string words = "spanish\ns\u00ed\nquiubo\nhola\ncasa\n";
+    for (int i = 0; i < 12000; ++i) words += std::format("palabra{}\n", i);
+    import(words + "empero\nmorada\njelo\n");
+    const FrequencyList list(file);
+    const auto find = [&](const char* text, const FrequencyList* frequencies){
+        return described(look_up_in(dictionary, text, false, Language::Spanish, frequencies));
+    };
+    CHECK(find("hello", nullptr) == "s\u00ed jelo hola quiubo");
+    CHECK(find("hello", &list) == "hola s\u00ed quiubo jelo");
+    CHECK(find("however", nullptr) == "empero sin embargo" && find("however", &list) == "sin embargo empero");
+    CHECK(find("house", nullptr) == "house morada casa" && find("house", &list) == "house casa morada");
+    // It doesn't touch what's found as Spanish
+    CHECK(find("s\u00ed", nullptr) == find("s\u00ed", &list));
+
+    // Each language's own, in the app's folder: this test's, not the user's
+#ifdef _WIN32
+    _putenv_s("LOCALAPPDATA", folder.string().c_str());
+#else
+    setenv("XDG_DATA_HOME", folder.c_str(), 1);
+#endif
+    const fs::path japanese = frequency_path(Language::Japanese), spanish = frequency_path(Language::Spanish);
+    CHECK(japanese == folder / "Kodama" / "dictionary" / "frequencies.kfreq");
+    CHECK(spanish == folder / "Kodama" / "dictionary" / "frequencies-es.kfreq");
+    if (japanese.parent_path().parent_path().parent_path() != folder) return;
+    fs::create_directories(japanese.parent_path());
+    fs::copy_file(folder / "made" / "test.kfreq", japanese, fs::copy_options::overwrite_existing);
+    reload_frequencies();
+    CHECK(current_frequencies(Language::Japanese) && !current_frequencies(Language::Spanish));
+    fs::copy_file(file, spanish, fs::copy_options::overwrite_existing);
+    reload_frequencies();
+    CHECK(current_frequencies(Language::Japanese)->info().title == "JPDBv2\u32d5");
+    CHECK(current_frequencies(Language::Spanish)->info().title == "Subtitles");
+    CHECK(current_frequencies(Language::Japanese)->find("猫", "ねこ") == std::vector<std::string>({"1500"}));
+
+    // On a lookup, for the words found either way
+    fs::copy_file(dictionary_file, updated_dictionary_path(Language::Spanish), fs::copy_options::overwrite_existing);
+    reload_dictionary();
+    const WordLookup found = look_up_word("house", false, Language::Spanish);
+    CHECK(described(found) == "house casa morada" && found.entries[0].frequencies.empty());
+    CHECK(found.entries.size() == 3 && found.entries[1].frequency_source == "Subtitles"
+          && found.entries[1].frequencies == std::vector<std::string>({"4"}));
+
+    // Deleting one leaves the other
+    delete_frequencies(Language::Spanish);
+    CHECK(!fs::exists(spanish) && !current_frequencies(Language::Spanish) && current_frequencies(Language::Japanese));
+    CHECK(described(look_up_word("house", false, Language::Spanish)) == "house morada casa");
+}
+
 // Pitch accents on entries, from a small accents.txt like Kanjium's
 static void test_pitch_accents(const fs::path& folder){
     write_file(folder / "accents.txt", "悩む\tなやむ\t2\n"
@@ -966,6 +1087,7 @@ int main(){
         test_spanish(folder);
         test_english(folder);
         test_frequencies(folder);
+        test_spanish_frequencies(folder);
         test_pitch_accents(folder);
     } catch (const std::exception& e){
         std::fprintf(stderr, "Threw: %s\n", e.what());

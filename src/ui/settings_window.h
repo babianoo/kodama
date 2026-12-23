@@ -196,6 +196,7 @@ private:
     Fl_Button* dictionary_btn = nullptr;
     // Under them, the same for the frequency list, whose button downloads
     // it, cancels that, or deletes it
+    Fl_Box* frequency_label = nullptr;
     Fl_Box* frequency_name = nullptr;
     Fl_Box* frequency_status = nullptr;
     Fl_Progress* frequency_progress = nullptr;
