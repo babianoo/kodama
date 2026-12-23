@@ -64,7 +64,12 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Kodama"; Flags: deletevalue; Tasks: not startup
 
 [Run]
-Filename: "{app}\kodama.exe"; Description: "Start Kodama now"; Flags: nowait postinstall skipifsilent
+; Through Explorer, as from the Start menu, rather than from Setup itself. A
+; Setup opened from Firefox's downloads inherits Firefox's rule that DLLs in
+; System32 win over the ones next to the .exe, and would pass it on: Kodama
+; would get the old onnxruntime.dll that Windows has there, and fail to start
+; with error 0xc000007b.
+Filename: "{win}\explorer.exe"; Parameters: """{app}\kodama.exe"""; Description: "Start Kodama now"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 Type: dirifempty; Name: "{app}"
