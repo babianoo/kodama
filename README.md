@@ -610,6 +610,8 @@ Settings > Anki:
   GPU**: it's slower, but leaves the game all of it.
 - Leave **Transcribe stashed lines right away** (Settings > Recording)
   off while playing.
+- Now and then a single line takes 3 to 4 times as long: whisper wrote it
+  several times over, so Kodama has it listen again, more thoroughly.
 
 **"The model isn't downloaded"**: download one in Settings >
 Speech-to-Text and choose it.

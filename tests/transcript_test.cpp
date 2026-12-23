@@ -1,4 +1,4 @@
-// Tests for make_transcript(). No framework, like sample_ring_test.cpp.
+// Tests for make_transcript() and has_invented_repeat(). No framework, like sample_ring_test.cpp.
 
 #include <cstdio>
 #include <string>
@@ -76,12 +76,44 @@ static void test_cut_off(){
     if (transcript.unsure.size() == 1) CHECK(transcript.unsure[0].begin == 3 && transcript.unsure[0].end == 5);
 }
 
+static void test_invented_repeats(){
+    // As whisper wrote them, for lines said once, in as many seconds
+    CHECK(has_invented_repeat("El torneo más importante del año tiene lugar en diciembre en los campos de polo de Las "
+                              "Cañitas. El torneo más importante del año tiene lugar en diciembre en los campos de "
+                              "polo de Las Cañitas.", 6.72));
+    CHECK(has_invented_repeat("亚马逊河也是地球上最宽的河流,有些河段的宽度可达6英里。亚马逊河也是地球上最宽的河流,"
+                              "有些河段的宽度可达6英里。亚马逊河也是地球上最宽的河流,有些河段的宽度可达6英里。", 7.56));
+    // Only its end, and just long enough
+    CHECK(has_invented_repeat("もう、一人だけ走ってばかり一人だけ走ってばかり", 3));
+    // Written a little differently each time, and cut off the last time
+    CHECK(has_invented_repeat("The train leaves at nine. the train leaves at nine, The tr", 2));
+    // After something people do say over and over
+    CHECK(has_invented_repeat("はい、はい、はい、はい、はい、はい、はい、はい、はい、はい。"
+                              "明日の朝には着くと思います。明日の朝には着くと思います。", 5));
+
+    // There was time to say it twice
+    CHECK(!has_invented_repeat("もう、一人だけ走ってばかり一人だけ走ってばかり", 6));
+    // People say these over and over, however fast
+    CHECK(!has_invented_repeat("ちょっと待って、ちょっと待って！", 1));
+    CHECK(!has_invented_repeat("はい、はい、はい、はい、はい、はい、はい、はい、はい、はい", 1));
+    CHECK(!has_invented_repeat("逃げちゃダメだ、逃げちゃダメだ、逃げちゃダメだ、逃げちゃダメだ、逃げちゃダメだ", 1));
+    CHECK(!has_invented_repeat("No, no, no, por favor, por favor.", 1));
+    // The same words, but not one right after the other
+    CHECK(!has_invented_repeat("一人だけ走ってばかりで、また一人だけ走ってばかり", 1));
+    CHECK(!has_invented_repeat("一人だけ走ってばかり", 1));
+    CHECK(!has_invented_repeat("", 1));
+    CHECK(!has_invented_repeat("。。。。。。。。。。。。。。。。。。。。。。。。", 1));
+    // Ends partway through a character
+    CHECK(!has_invented_repeat("猫\xE7\x8C", 0.1));
+}
+
 int main(){
     test_japanese();
     test_latin();
     test_threshold();
     test_empty();
     test_cut_off();
+    test_invented_repeats();
     if (failures == 0) std::puts("All transcript tests passed");
     return failures == 0 ? 0 : 1;
 }
