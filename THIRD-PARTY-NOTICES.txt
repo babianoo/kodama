@@ -1245,6 +1245,13 @@ Part 5. Downloaded by the app when you use it (not shipped)
   https://huggingface.co/ggerganov/whisper.cpp.
 - PaddleOCR text-reading models (PaddlePaddle, Apache License 2.0).
 - Newer Jitendex releases (as in Part 4).
+- The Spanish dictionary, wty-es-en, only if you pick Spanish: the English
+  Wiktionary's Spanish entries, (c) its contributors, as extracted by Kaikki
+  (https://kaikki.org) and converted by wty
+  (https://github.com/yomidevs/wiktionary-to-yomitan), under the Creative
+  Commons Attribution-ShareAlike 4.0 International licence,
+  https://creativecommons.org/licenses/by-sa/4.0/. Kodama converts it into
+  one file, wty-es-en.kdict, under the same licence; its text isn't changed.
 - JPDBv2 frequency list, from https://github.com/Kuuuube/yomitan-dictionaries,
   only if you press Download in Settings > Sources. Its licence isn't stated.
 - Word audio from JapanesePod101, only if you turn it on in Settings > Anki.

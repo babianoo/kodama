@@ -45,6 +45,9 @@ The main window is also a lookup tool: type or paste text, or record it
 from the microphone (Record Input in the **+** menu), and search Jisho, DeepL or MyMemory. Successful
 searches are kept in a history window.
 
+Spanish can be learnt the same way, as an experimental feature: see
+[Other languages](#other-languages).
+
 It's written in C++23 with [FLTK](https://www.fltk.org/), and runs on
 Windows and Linux.
 
@@ -154,6 +157,13 @@ only mentions them if you're already running one: it then tells you about
 newer betas, and about the finished version once it's out. A beta installs
 over your current version and uses the same settings, history and stash.
 
+You can go back from a beta by installing the finished version over it. It
+reads the beta's settings, history and stash, but it doesn't know what's
+new in them, so once it saves them again, that's gone: after going back
+from one with [other languages](#other-languages) to 0.5.6, their deck and
+note type have to be chosen again, and the searches made in them count as
+Japanese. Your Japanese settings and your stashed lines aren't affected.
+
 ## Uninstalling
 
 - **Windows**: Settings > Apps > Installed apps > Kodama > Uninstall. It
@@ -198,7 +208,8 @@ red while it's listening.
 
 Everything is in **Settings**:
 
-- **General**: your DeepL key (free or Pro). It can also come from the
+- **General**: the language you're learning (see
+  [Other languages](#other-languages)). Your DeepL key (free or Pro). It can also come from the
   `DEEPL_API_KEY` environment variable, which is never saved. With a key,
   transcripts and screen text are translated as soon as they're there;
   untick **Translate automatically** to only translate with the Translate
@@ -359,7 +370,7 @@ under the waveform and kept for the next captures until you press
   found.
 - Click a line on the subtitles to use it as the text.
 - Files in UTF-8, UTF-16, Shift-JIS and EUC-JP can be read, so older
-  Japanese ones work too. For any other, Kodama asks you to save it as
+  Japanese ones work too, and Windows-1252 while learning Spanish. For any other, Kodama asks you to save it as
   UTF-8.
 
 ## Using the stash
@@ -534,8 +545,10 @@ only when you need it.
 
 Without a key, [MyMemory](https://mymemory.translated.net) in the main
 window's **+** menu still translates what you type there, but less well.
-It allows a few thousand characters a day for free. It only translates
-from Japanese, and the capture window doesn't use it.
+It allows a few thousand characters a day for free. The capture window
+doesn't use it.
+
+Both are told which language the text is in: the one you're learning.
 
 ### How cards get into Anki
 
@@ -556,6 +569,47 @@ made by hand. So:
   field is empty: look one up, or type it in **Word**.
 - The app points out *duplicate* cards if it spots one in your deck.
   You can choose to "Add anyway".
+
+## Other languages
+
+Kodama was made for Japanese. It can now be used to learn **Spanish** as
+well, with definitions and the app itself in English. This is
+**experimental**: it has been tried on Spanish read aloud and on made-up
+pictures of subtitles, but not on real shows yet. Please
+[say](https://github.com/babianoo/kodama/issues) what's wrong or missing.
+More languages are [planned](docs/other-languages.md).
+
+1. Switch the language with the box at the top left of the main window, or
+   in Settings > General.
+2. The first time, its dictionary is downloaded (Wiktionary's, 22 MB) and
+   unpacked, which takes a minute or so. The bottom left of the main window
+   says how far it is.
+3. Choose a deck for it in Settings > Anki. Each language has its own deck,
+   note type and fields: Spanish cards get a note type of their own, Kodama
+   Spanish, unless you choose another.
+
+Then use Kodama as before. Switch *before* you capture: a capture is
+transcribed, read, looked up and translated in the language it was taken
+in, and a stashed line in the one it was stashed in, whatever you've
+switched to since. A search from another language, made again from History,
+switches back to that one.
+
+What's different in Spanish:
+
+- Select whole words. Capitals and the ¿ and ¡ around them don't matter, and
+  forms are found: `vivieron` finds vivir, `dímelo` finds decir. A few words
+  that go together can be selected too, like `sin embargo`.
+- The word people mean comes first: a name after the word it's also written
+  like (*Como* after como), and an entry that only says which form of a verb
+  something is after the verb.
+- Cards have no reading or pitch accent, and there's no frequency list or
+  word audio. jisho.org isn't asked, so without the dictionary nothing can
+  be looked up.
+- Reading the screen misses the ¡ at the start of a sentence.
+- DeepL takes what you type in the search bar to be Spanish then, and
+  Japanese while you're learning that, instead of guessing.
+
+The same whisper and screen reading models are used for every language.
 
 ## Troubleshooting
 
@@ -643,6 +697,7 @@ copy what you need back.
 | Screen reading models | the same, in `ocr` | the same, in `ocr` |
 | The dictionary it shipped with | `jitendex.kdict`, next to `kodama.exe` | next to `kodama`, or in `../share/kodama` from it (inside the AppImage) |
 | A dictionary it updated to | `%LOCALAPPDATA%\Kodama\dictionary` | `$XDG_DATA_HOME/Kodama/dictionary` |
+| Another language's dictionary | `wty-es-en.kdict` for Spanish, in the same folder | the same |
 | The frequency list, once downloaded | `frequencies.kfreq`, in the same folder | the same |
 | A card's audio and picture | Anki's own media folder, through AnkiConnect | the same |
 | Start at sign-in | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, if ticked when installing | `~/.config/autostart`, if you put it there |
@@ -874,7 +929,9 @@ The app listens to everything your computer plays, so:
   sent to JapanesePod101, or to the URL you gave, each time the card
   window opens. Both are off until you turn them on.
 - When the dictionary is over 30 days old, the app asks jitendex.org
-  whether there's a newer one, which sends nothing but the request.
+  whether there's a newer one, which sends nothing but the request. The
+  Spanish one is asked for, and downloaded when you first pick Spanish, from
+  huggingface.co.
 - At each start, the app asks GitHub whether a newer Kodama has been
   released (a beta asks about newer betas too), and if so says so in the
   main window, with a link to the release. It's the only request Kodama
@@ -953,7 +1010,16 @@ and the app looks for a newer one whenever the one it has is over 30
 days old, offering to download it. Settings > Sources does the same on
 demand.
 
-Without the dictionary file, or for a search it has nothing for (in
+The Spanish dictionary isn't shipped but downloaded, when you first pick
+Spanish. Its definitions, examples and word forms are from the English
+[Wiktionary](https://en.wiktionary.org), by its contributors, under the
+[Creative Commons Attribution-ShareAlike 4.0 licence](https://creativecommons.org/licenses/by-sa/4.0/).
+[Kaikki](https://kaikki.org) turns Wiktionary's pages into data, and
+[wty](https://github.com/yomidevs/wiktionary-to-yomitan) turns that into a
+dictionary for Yomitan, under the same licence. Kodama keeps it as
+`wty-es-en.kdict`, laid out like the Japanese one, on the same terms.
+
+Without the Japanese dictionary file, or for a search it has nothing for (in
 English, say), words are looked up on [jisho.org](https://jisho.org)
 instead.
 
