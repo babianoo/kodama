@@ -1,0 +1,25 @@
+# Ideas for later
+
+Things to add or improve, none of them started or promised. Take one out when it's built.
+
+## From trying 0.6.0-beta.2 (2026-12-23)
+The first feedback from someone new to the app, who tried the beta on a show. *Today* is what the app does now, from the code.
+
+### New features
+- **Live subtitles.** Kodama keeps transcribing while the show plays, in a window that can stay on a second monitor, so any line can be translated or looked up right away without capturing it first.
+  - *Today:* nothing like it. Whisper only runs on a selection, when asked, or on a stashed line.
+  - *To work out:* where one line ends and the next starts (whisper.cpp comes with voice detection, which the app doesn't use yet), and how to keep up. The default model takes 0.9 s a line on a GTX 1050 Ti but 4.4 s on a desktop CPU ([tests](transcription-tests.md)), so it may need a GPU. Translating every line would also use up a DeepL key's quota faster.
+- **Transcribe as soon as the capture opens.** A setting so the capture shortcut transcribes the selection by itself, without pressing Enter.
+  - *Today:* only stashed lines can do this (Settings > Recording > Transcribe stashed lines right away).
+  - *To work out:* it depends on the next point, or it often transcribes the wrong part.
+
+### Improvements
+- **Select the line, not the last 8 seconds.** A capture starts with a fixed length selected at the end, and a stashed line is transcribed from only that part, so a longer or earlier line is cut off or missed. Voice detection could find where the speech starts and ends.
+  - *Today:* the length can be changed in Settings > Recording (Selected at first), but it's the same for every line.
+- **Make automatic translation easier to find.** It was asked for as a new button, though it's there and on by default with a DeepL key. A switch in the capture window, beside the transcript, would show it, and the one for automatic transcription could go next to it.
+- **Say which whisper model to take, in Settings.** Which one to pick, and how `large-v3-turbo` differs from `large-v3-turbo-q5_0`, had to be asked. Settings > Speech-to-Text could mark the recommended one, perhaps by the GPU found, and say in a few words what each is for.
+  - *Today:* it lists names and sizes, with one tooltip saying larger is more accurate but slower. The advice is in the README and the help window.
+- **Show how it works on the first start.** "So how does this work?" came right after installing, and the stash shortcut had to be guessed later. A short first-run guide could go through the model, the two shortcuts and a first capture.
+  - *Today:* the main window shows the shortcuts until the first search, and the help window explains the rest.
+- **Translating without a DeepL account.** DeepL asks for billing details, an address among them, even for the free plan, which put the tester off. The capture window could offer MyMemory when there's no key.
+  - *Today:* MyMemory is only in the main window. It translates less well, and allows a few thousand characters a day.
