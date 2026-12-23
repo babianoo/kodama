@@ -81,6 +81,11 @@ TextReader::TextReader(const std::filesystem::path& detection_model, const std::
         models->characters = parse_character_list(read_file(recognition_settings));
         Ort::SessionOptions options;
         options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
+        // Its arena would keep the memory a reading takes, about 160 MB,
+        // until the app quits, and every capture reads the screen. Without
+        // it, that's freed after each reading, which takes about 10 ms longer
+        // (docs/performance.md).
+        options.DisableCpuMemArena();
         // Paths are wide on Windows, as onnxruntime takes them there
         models->detection = Ort::Session(models->env, detection_model.c_str(), options);
         models->recognition = Ort::Session(models->env, recognition_model.c_str(), options);
