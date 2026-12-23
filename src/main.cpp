@@ -23,6 +23,7 @@
 
 #include "core/config_dir.h"
 #include "core/crash_report.h"
+#include "core/heap.h"
 #include "core/http.h"
 #include "ui/capturer.h"
 #include "ui/dictionary_updater.h"
@@ -72,6 +73,9 @@ int main(int argc, char** argv){
                 return 1;
             }
         }
+
+    // So the app's memory shrinks again after a capture
+    return_big_blocks();
 
     // First, so a crash from here on leaves a report. With the models in
     // local AppData on Windows, which doesn't follow the user to another PC.

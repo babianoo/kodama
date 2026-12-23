@@ -47,6 +47,11 @@ class Fl_Widget;
 // the window deletes it. UI thread only, like its widgets.
 class ScreenPane {
 public:
+    // Seconds without reading before the models' memory is freed, like
+    // whisper's (SharedTranscriber). Loading them again takes a tenth of a
+    // second.
+    static constexpr double UNLOAD_AFTER = 5 * 60;
+
     // Adds its group to the current group, at x, y, w wide. settings has
     // to outlive it.
     ScreenPane(int x, int y, int w, SettingsStore& settings);
@@ -147,9 +152,10 @@ private:
     bool visible = false;
     bool translate_pending = false;
 
-    // Loaded by the first reading, and kept. Only used while reader_mutex
-    // is held: readings take turns, and the models are downloaded under
-    // it too. Before jobs, so it outlives their threads.
+    // Loaded by the first reading, and kept until UNLOAD_AFTER seconds
+    // after the last. Only used while reader_mutex is held: readings take
+    // turns, and the models are downloaded under it too. Before jobs, so it
+    // outlives their threads.
     std::mutex reader_mutex;
     std::unique_ptr<TextReader> reader;
 
@@ -166,6 +172,8 @@ private:
     static void on_translate(Fl_Widget* w, void* data);
     // Runs on the UI thread, called by Fl::awake() from a reading
     static void on_read_done(void* data);
+    // Frees reader
+    static void on_unload_timeout(void* data);
 
     // Shows frame index, and its text if it was read already
     void pick(int index);

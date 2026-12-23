@@ -204,6 +204,7 @@ add_executable(kodama
     src/core/card_format.cpp
     src/core/clip_player.cpp
     src/core/kodama_note_type.cpp
+    src/core/heap.cpp
     src/core/history.cpp
     src/core/http.cpp
     src/core/image.cpp
