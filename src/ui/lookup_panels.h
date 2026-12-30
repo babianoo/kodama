@@ -24,7 +24,7 @@ struct Translator;
 
 // The bottom half of each of the capture window's halves: the text on the
 // left, big, and a panel on the right. Selecting part of the text with the
-// mouse looks it up in the dictionary (look_up_word()), in the panel;
+// mouse, or a word by double-clicking it, looks it up in the dictionary (look_up_word()), in the panel;
 // translate() shows the whole text's translation there instead, and
 // so does auto_translate() for new text, if the settings say so. A text
 // that was translated before gets the same translation again, without
@@ -95,6 +95,14 @@ private:
         std::vector<WordEntry> entries{};
         std::string error{};    // Non-empty if it failed
     };
+    // What a thread that finds the word double-clicked hands back
+    struct WordResult {
+        LookupPanels* panels;
+        unsigned id;
+        // Of which text it is, and where in it
+        std::string text;
+        size_t begin = 0, end = 0;
+    };
     // What a translation thread hands back to the UI thread
     struct TranslationResult {
         LookupPanels* panels;
@@ -126,6 +134,8 @@ private:
     // Bumped on every lookup and translation, which share the panel, and
     // when the text changes. Only the latest lookup's result is shown.
     unsigned latest = 0;
+    // Bumped on every double-click. Only the latest one's word is selected.
+    unsigned latest_word = 0;
     // The service whose translation of the text the panel is waiting for,
     // if any. Not once a lookup has taken the panel, or the text changed:
     // the translation is then kept, but not shown.
@@ -142,12 +152,17 @@ private:
     // Run on the UI thread, called by Fl::awake() from a lookup or
     // translation thread
     static void on_lookup_done(void* data);
+    static void on_word_found(void* data);
     static void on_translation_done(void* data);
 
     void set_text(const std::vector<TextSpan>& spans);
     void set_panel(const std::vector<TextSpan>& spans);
     // Looks up what's selected in the text, if it's worth it
     void look_up_selection();
+    // Selects the word of the text that's at offset and looks it up, once
+    // it's found. False if finding it takes no dictionary, so the text can
+    // do it itself: in a language with spaces, or on what isn't Japanese.
+    bool select_word(size_t offset);
     // Makes entries[index] the one a card gets, and shows it's picked
     void pick(int index);
     // Translates the text into the panel with translator, which is ready()

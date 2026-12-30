@@ -3,6 +3,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "core/language.h"
@@ -58,6 +59,15 @@ struct WordLookup {
 // Throws std::runtime_error if the dictionary file can't be read any more.
 WordLookup look_up_in(const Dictionary& dictionary, std::string_view text, bool from_start,
                       Language language = Language::Japanese, const FrequencyList* frequencies = nullptr);
+
+// The word of a Japanese text that the character at offset, a byte offset
+// into it, is part of, as byte offsets, begin up to end, with the ending
+// it's inflected with: 悩んでた in 彼は悩んでたよ. Japanese has no spaces, so
+// the sentence is split into the words of dictionary it most likely is, the
+// fewest and plainest that make all of it. That can be wrong, mostly between
+// words in kana. Empty (begin == end) on what isn't Japanese. Takes some
+// milliseconds, so not on the UI thread. Throws like look_up_in().
+std::pair<size_t, size_t> word_in_sentence(const Dictionary& dictionary, std::string_view text, size_t offset);
 
 // The dictionary lookups in language use: the one shipped next to the program, or the
 // newer of it and the one the user updated to, in

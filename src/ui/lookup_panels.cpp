@@ -5,16 +5,19 @@
 #include <format>
 #include <memory>
 #include <thread>
+#include <tuple>
 
 // FLTK
 #include <FL/Fl.H>
 #include <FL/fl_ask.H>
 
 #include "core/deepl.h"
+#include "core/dictionary.h"
 #include "core/lookup_text.h"
 #include "core/word_lookup.h"
 #include "core/settings.h"
 #include "core/translator.h"
+#include "core/word_at.h"
 #include "ui/card_window.h"
 #include "ui/jisho_format.h"
 #include "ui/smooth_scroll.h"
@@ -53,6 +56,7 @@ static SmoothScroll* card(int x, int y, int w, int h, WrappedText*& view){
 LookupPanels::LookupPanels(int x, int y, int w, int h, TranslationMemory& translations) : translations(translations){
     text_scroll = card(x, y, TEXT_W, h, text_view);
     text_view->on_select([this]{ look_up_selection(); });
+    text_view->on_double_click([this](size_t offset){ return select_word(offset); });
 
     const int panel_x = x + TEXT_W + GAP;
     lookup_scroll = card(panel_x, y, x + w - panel_x, h, lookup_view);
@@ -80,8 +84,8 @@ void LookupPanels::show_text(const std::string& text, std::span<const UnsureWord
     // A lookup or translation still running is of the text there was
     ++latest;
     awaited.reset();
-    if (unsure.empty()) set_panel({{"Select a word in the text to look it up.", NOTE}});
-    else set_panel({{"Select a word in the text to look it up.\n\n"
+    if (unsure.empty()) set_panel({{"Double-click a word in the text to look it up, or drag over it.", NOTE}});
+    else set_panel({{"Double-click a word in the text to look it up, or drag over it.\n\n"
                      "Not sure about the highlighted words. Give them a listen.", NOTE}});
     if (change_listener) change_listener();
 }
@@ -111,6 +115,37 @@ void LookupPanels::set_panel(const std::vector<TextSpan>& spans){
     lookup_scroll->scroll_to_top();
     lookup_view->text(spans);
     lookup_scroll->redraw();
+}
+
+bool LookupPanels::select_word(size_t offset){
+    if (text_.empty() || language_ != Language::Japanese) return false;
+    const auto [run_begin, run_end] = japanese_run_at(text_, offset, 0);
+    if (run_begin == run_end) return false;
+
+    // Like a lookup: opening the dictionary takes a moment the first time
+    const unsigned id = ++latest_word;
+    std::thread([this, id, offset, text = text_]{
+        auto* result = new WordResult{.panels = this, .id = id, .text = text};
+        std::tie(result->begin, result->end) = word_at(text, offset);
+        try {
+            if (const std::shared_ptr<const Dictionary> dictionary = current_dictionary(Language::Japanese))
+                std::tie(result->begin, result->end) = word_in_sentence(*dictionary, text, offset);
+        } catch (const std::exception&){
+            // Then the guess without one will do. Looking it up says why.
+        }
+        Fl::awake(on_word_found, result);
+    }).detach();
+    return true;
+}
+
+void LookupPanels::on_word_found(void* data){
+    // unique_ptr so result is deleted when this returns
+    std::unique_ptr<WordResult> result(static_cast<WordResult*>(data));
+    LookupPanels* self = result->panels;
+    // Another was double-clicked since, or the text changed
+    if (result->id != self->latest_word || result->text != self->text_) return;
+    self->text_view->select(result->begin, result->end);
+    self->look_up_selection();
 }
 
 void LookupPanels::look_up_selection(){

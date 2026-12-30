@@ -346,7 +346,10 @@ the desktop's screenshot portal (xdg-desktop-portal), which:
    **Ctrl** to stop that. A line transcribed inside a longer one is a
    deeper gold, and clicking there gets that one. The text stays when you trim the selection, e.g.
    to cut a pause off a card's audio.
-4. Select text in the transcript to look it up. The card gets the first
+4. Double-click a word in the transcript, or drag over it, to look it up.
+   Japanese has no spaces, so the dictionary is used to find where the word
+   starts and ends, with its ending: 悩んでた, not only 悩. When it gets that
+   wrong, mostly in a row of kana, drag instead. The card gets the first
    entry found; to use another, click the circle before it. The picked
    entry's circle has a brown dot, and the entry is tinted.
 5. To make a card, press **Add to Anki**, check the fields, crop the
@@ -637,7 +640,7 @@ switches back to that one.
 
 What's different in Spanish:
 
-- Select whole words. Capitals and the ¿ and ¡ around them don't matter, and
+- Select whole words, or double-click one. Capitals and the ¿ and ¡ around them don't matter, and
   forms are found: `vivieron` finds vivir, `dímelo` finds decir. A few words
   that go together can be selected too, like `sin embargo`.
 - The word people mean comes first: a name after the word it's also written

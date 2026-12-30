@@ -252,6 +252,7 @@ add_executable(kodama
     src/core/translator.cpp
     src/core/whisper_models.cpp
     src/core/whole_words.cpp
+    src/core/word_at.cpp
     src/core/word_audio.cpp
     src/core/word_lookup.cpp
     src/core/zip_archive.cpp
@@ -698,6 +699,11 @@ target_include_directories(translator_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(translator_test PRIVATE CURL::libcurl nlohmann_json::nlohmann_json)
 add_test(NAME translator COMMAND translator_test)
 
+add_executable(word_at_test tests/word_at_test.cpp src/core/word_at.cpp)
+target_compile_options(word_at_test PRIVATE -Wall -Wextra)
+target_include_directories(word_at_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+add_test(NAME word_at COMMAND word_at_test)
+
 add_executable(transcribed_sections_test tests/transcribed_sections_test.cpp src/core/transcribed_sections.cpp)
 target_compile_options(transcribed_sections_test PRIVATE -Wall -Wextra)
 target_include_directories(transcribed_sections_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
@@ -770,7 +776,7 @@ add_test(NAME saved_files COMMAND saved_files_test)
 add_executable(dictionary_test tests/dictionary_test.cpp ${DICTIONARY_SOURCES}
                src/core/anki_fields.cpp src/core/atomic_write.cpp src/core/card_format.cpp src/core/config_dir.cpp
                src/core/deinflect.cpp src/core/dictionary_files.cpp src/core/frequency_list.cpp src/core/jisho.cpp
-               src/core/pitch_accent.cpp src/core/structured_content.cpp src/core/word_lookup.cpp)
+               src/core/pitch_accent.cpp src/core/structured_content.cpp src/core/word_at.cpp src/core/word_lookup.cpp)
 target_compile_options(dictionary_test PRIVATE -Wall -Wextra)
 target_include_directories(dictionary_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(dictionary_test PRIVATE ZLIB::ZLIB CURL::libcurl nlohmann_json::nlohmann_json)

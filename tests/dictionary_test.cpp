@@ -387,6 +387,20 @@ static void test_old_layout(const fs::path& folder){
 // Other words read the same way as the best match, after the matches
 static void test_same_reading(const Dictionary& dictionary){
     // 貯める is mostly written 溜める, a word of its own
+    // The word of a sentence a click is on, with its ending, whichever of its
+    // characters that is, and up to the next word
+    const auto clicked = [&](std::string_view text, std::string_view at){
+        const auto [begin, end] = word_in_sentence(dictionary, text, text.find(at));
+        return std::string(text.substr(begin, end - begin));
+    };
+    const std::string_view sentence = "神、高い紙を食べなかったイチジクした";
+    CHECK(clicked(sentence, "高") == "高い" && clicked(sentence, "い紙") == "高い" && clicked(sentence, "紙") == "紙");
+    CHECK(clicked(sentence, "食") == "食べなかった" && clicked(sentence, "った") == "食べなかった");
+    CHECK(clicked(sentence, "ジク") == "イチジク" && clicked(sentence, "した") == "した");
+    // What's in no word is on its own, and a name in katakana is one
+    CHECK(clicked(sentence, "を") == "を" && clicked("髪のパンダコパンダ", "ダコ") == "パンダコパンダ");
+    CHECK(clicked(sentence, "、").empty() && clicked("abc", "b").empty());
+
     WordLookup found = look_up_in(dictionary, "貯める", false);
     CHECK(described(found) == "貯める 溜める* 矯める*");
     CHECK(found.matched == "貯める");

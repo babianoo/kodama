@@ -169,7 +169,7 @@ Page capturing(const Settings& s, const Keys& k){
     p.bullet("Drag on the waveform to select the line. [Space] plays the selection, and stops it.");
     p.bullet("[Enter] turns the selection into text. [Esc] cancels while it's working.");
     p.bullet("Words whisper wasn't sure it heard right are tinted gold. Listen for those before trusting them.");
-    p.bullet("Select a word in the text with the mouse to look it up. Inflected words are found too: 悩んでた "
+    p.bullet("Double-click a word in the text, or drag over it, to look it up. Inflected words are found too: 悩んでた "
              "finds 悩む.");
     p.bullet("What's been transcribed stays gold on the waveform, also in the next capture while it's still in the "
              "buffer. Click it to get its text back without transcribing it again. What you drag snaps to its "
