@@ -73,7 +73,7 @@ static bool matches(const HistoryEntry& entry, std::string_view filter){
 }
 
 HistoryWindow::HistoryWindow(HistoryStore& history, SettingsStore& settings,
-                             std::function<void(const std::string& query, Api api)> search)
+                             std::function<void(const std::string& query, Api api, Language language)> search)
     : history(history), search(std::move(search)){
     // win is the current group here, like in MainWindow
 
@@ -108,11 +108,11 @@ HistoryWindow::HistoryWindow(HistoryStore& history, SettingsStore& settings,
 
     table = new HistoryTable(0, 0, win.w(), win.h());
     table->on_select([this]{ show_details(); });
-    table->on_activate([this](const std::string& query, Api api){ this->search(query, api); });
-    table->on_delete([this](const std::string& query, Api api){
+    table->on_activate([this](const std::string& query, Api api, Language language){ this->search(query, api, language); });
+    table->on_delete([this](const std::string& query, Api api, Language language){
         const int row = table->selected_row();
         const std::optional<TimeRange> range = shown_range;
-        this->history.remove(query, api);
+        this->history.remove(query, api, language);
         // The one that took its place, so Delete can be pressed again. Not
         // after the range's last one: refresh() shows every search then,
         // and pressing it again would delete one of another day.
@@ -179,6 +179,10 @@ void HistoryWindow::refresh(){
     // with the new day. All of them are shown instead.
     if (shown_range && !has_searches[static_cast<size_t>(*shown_range)]) shown_range.reset();
     refresh_sidebar(has_searches, now);
+
+    // Words looked up in every language are under the one item
+    const bool others = std::ranges::any_of(history.entries(), [](const HistoryEntry& e){ return e.language != Language::Japanese; });
+    api_choice->replace(1 + static_cast<int>(Api::Jisho), others ? "Dictionaries" : API_NAMES[static_cast<int>(Api::Jisho)]);
 
     const std::string filter_text = filter->text();
     std::vector<const HistoryEntry*> entries;
@@ -252,7 +256,10 @@ void HistoryWindow::show_details(){
             spans.push_back({"\nTranslation\n", LABEL});
             spans.push_back({*entry->translation + '\n'});
         }
-        spans.push_back({std::format("\n{} · {}", API_NAMES[static_cast<size_t>(entry->api)], long_time(entry->time)), INFO});
+        // Which language, unless it's the one the app is made for
+        const std::string language = entry->language == Language::Japanese ? ""
+                                   : std::format(" · {}", language_info(entry->language).name);
+        spans.push_back({std::format("\n{}{} · {}", api_name(entry->api, entry->language), language, long_time(entry->time)), INFO});
     } else {
         spans.push_back({"Select a search to see all of it here.", NOTE});
     }

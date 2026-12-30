@@ -68,6 +68,24 @@ int main(){
     fs::create_directories(dir / "broken");
     std::ofstream(dir / "broken" / "stash.json") << "{not json";
 
+    // Saved in the language it was stashed in, and Japanese without one, as
+    // it was before there were others. One from a newer version, in a
+    // language this one doesn't know, is left alone.
+    {
+        const fs::path other = dir.parent_path() / "languages";
+        StashCapture spanish = capture;
+        spanish.language = Language::Spanish;
+        const std::string id = stash_line(other, spanish).id;
+        CHECK(list_stash(other).size() == 1 && list_stash(other)[0].language == Language::Spanish);
+        set_stash_transcript(other, id, "¿Qué?", "");
+        CHECK(list_stash(other)[0].language == Language::Spanish && list_stash(other)[0].transcript == "¿Qué?");
+        const std::string before = R"({"time": 1793012345, "app": "mpv", "rate": 48000, "selection_seconds": 8, "version": 1)";
+        std::ofstream(other / id / "stash.json") << before << "}";
+        CHECK(list_stash(other).size() == 1 && list_stash(other)[0].language == Language::Japanese);
+        std::ofstream(other / id / "stash.json") << before << R"(, "language": "xx"})";
+        CHECK(list_stash(other).empty() && fs::exists(other / id / "stash.json"));
+    }
+
     const std::vector<StashEntry> entries = list_stash(dir);
     CHECK(entries.size() == 3);
     if (entries.size() == 3){

@@ -210,11 +210,13 @@ int AudioPane::height() const {
 }
 
 void AudioPane::open(std::vector<float> new_audio, int new_rate, int selection_seconds, Transcript transcript,
-                     double new_captured_at){
+                     double new_captured_at, Language new_language){
     stop_playing();
     // Its text would be of the capture there was
     cancel();
     captured_at = new_captured_at;
+    language = new_language;
+    panels_->language(language);
 
     audio = std::move(new_audio);
     rate_ = std::max(new_rate, 1);
@@ -402,11 +404,12 @@ void AudioPane::transcribe(){
     const bool gpu = settings.get().speech.use_gpu;
     transcriber.hold();
     // Waits its turn if the model is still loading
-    jobs.push_back({id, std::jthread([this, id, model, gpu, clip = std::move(clip), clip_rate = rate_](std::stop_token stop){
+    jobs.push_back({id, std::jthread([this, id, model, gpu, clip = std::move(clip), clip_rate = rate_,
+                                  spoken = language_info(language).whisper](std::stop_token stop){
         auto* result = new JobResult{.pane = this, .id = id};
         try {
             const std::vector<float> samples = resample(clip, clip_rate, Transcriber::SAMPLE_RATE);
-            result->text = transcriber.transcribe(*model, gpu, samples, "ja", stop);
+            result->text = transcriber.transcribe(*model, gpu, samples, spoken, stop);
         } catch (const TranscriptionCancelled&){
             result->cancelled = true;
         } catch (const std::exception& e){
@@ -484,7 +487,7 @@ void AudioPane::show_transcript(const Transcript& new_transcript){
     std::optional<double> near;
     if (sync) near = *sync - length + sel_from;
 
-    const std::optional<SubtitleMatch> match = match_subtitles(subtitles, transcript, near);
+    const std::optional<SubtitleMatch> match = match_subtitles(subtitles, transcript, near, 0.5, 3, language);
     if (!match){
         subtitle_info->copy_label(std::format("No line in {} is like the transcript", label_text(subtitles_name)).c_str());
         subtitle_info->redraw();
@@ -516,8 +519,7 @@ void AudioPane::show_transcript(const Transcript& new_transcript){
 void AudioPane::use_subtitle_line(size_t index){
     if (index >= subtitles.size()) return;
     // Lines broken for the screen are one sentence, as when matched
-    subtitle_text.clear();
-    for (char c : subtitles[index].text) if (c != '\n') subtitle_text += c;
+    subtitle_text = unbroken_line(subtitles[index].text, language);
     subtitle_track->highlight(index, index + 1);
     panels_->show_text(subtitle_text);
     panels_->auto_translate(settings.get());
@@ -542,7 +544,7 @@ void AudioPane::import_subtitles(){
     const std::filesystem::path path = utf8_path(chooser.filename());
     std::vector<SubtitleLine> loaded;
     try {
-        loaded = load_subtitles(path);
+        loaded = load_subtitles(path, language);
     } catch (const std::exception& e){
         // Modal: waits for OK before returning
         fl_alert("Couldn't import the subtitles from %s:\n\n%s", label_text(utf8_string(path.filename())).c_str(), e.what());

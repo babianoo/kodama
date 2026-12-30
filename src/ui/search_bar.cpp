@@ -330,7 +330,7 @@ SearchBar::SearchBar(int x, int y, int w) : Fl_Group(x, y, w, PILL_H){
     api_btn = new Fl_Button(x, y, w, PILL_H, "+");
     api_btn->box(FL_NO_BOX);
     api_btn->down_box(FL_ROUND_DOWN_BOX);
-    api_btn->tooltip(API_NAMES[static_cast<int>(current_api)]);
+    api_btn->tooltip(api_name(current_api, language));
     api_btn->clear_visible_focus();      // No dotted focus ring after a click
     api_btn->callback(on_api_btn, this);
 
@@ -354,7 +354,7 @@ void SearchBar::show_record_state(){
     api_btn->down_box(FL_ROUND_DOWN_BOX);
     api_btn->label("+");
     api_btn->image(nullptr);
-    api_btn->tooltip(API_NAMES[static_cast<int>(current_api)]);
+    api_btn->tooltip(api_name(current_api, language));
     api_btn->activate();
 
     if (current_record_state == RecordState::Recording){
@@ -399,7 +399,13 @@ void SearchBar::set_api(Api api){
     current_api = api;
     // Otherwise the tooltip is about recording, and shows the API again
     // once that's done
-    if (current_record_state == RecordState::Idle) api_btn->tooltip(API_NAMES[static_cast<int>(api)]);
+    if (current_record_state == RecordState::Idle) api_btn->tooltip(api_name(api, language));
+}
+
+void SearchBar::set_language(Language new_language){
+    language = new_language;
+    // Its tooltip has the API's name
+    set_api(current_api);
 }
 
 void SearchBar::on_input_hover(std::function<void(bool hovered)> listener){
@@ -535,7 +541,7 @@ void SearchBar::on_api_btn(Fl_Widget* w, void* data){
     items[RECORD].flags = FL_MENU_DIVIDER;
 
     for (int i = 0; i < static_cast<int>(std::size(API_NAMES)); ++i){
-        items[FIRST_API + i].label(API_NAMES[i]);
+        items[FIRST_API + i].label(api_name(static_cast<Api>(i), self->language));
         items[FIRST_API + i].flags = FL_MENU_RADIO | (i == current ? FL_MENU_VALUE : 0);
     }
 
@@ -550,7 +556,7 @@ void SearchBar::on_api_btn(Fl_Widget* w, void* data){
     const int index = static_cast<int>(picked - items) - FIRST_API;
     if (index == current) return;
     self->current_api = static_cast<Api>(index);
-    w->tooltip(API_NAMES[index]);
+    w->tooltip(api_name(self->current_api, self->language));
     if (self->api_listener) self->api_listener();
 }
 

@@ -209,6 +209,7 @@ Capture Capturer::take(){
     Capture capture;
     const double now = clock_now();
     capture.captured_at = now;
+    capture.language = settings.get().general.language;
     capture.selection_seconds = settings.get().buffer.selection_seconds;
     double seconds = settings.get().buffer.seconds;
     if (recording()){
@@ -271,7 +272,8 @@ void Capturer::stash_now(){
     StashCapture capture{.audio = audio, .rate = AudioBuffer::SAMPLE_RATE,
                          .selection_seconds = settings.get().buffer.selection_seconds, .screenshot = nullptr,
                          .screenshot_error = "", .app = focused_app(),
-                         .time = static_cast<std::int64_t>(std::floor(now)), .frames = frames, .precise_time = now};
+                         .time = static_cast<std::int64_t>(std::floor(now)), .frames = frames, .precise_time = now,
+                         .language = settings.get().general.language};
     Image screenshot;
     try {
         screenshot = take_screenshot();
@@ -295,7 +297,7 @@ void Capturer::stash_now(){
     if (settings.get().buffer.stash_transcribe){
         const size_t selected = std::min(audio.size(), static_cast<size_t>(entry.selection_seconds) * AudioBuffer::SAMPLE_RATE);
         stash_transcriber->transcribe(entry.id, std::vector<float>(audio.end() - static_cast<std::ptrdiff_t>(selected), audio.end()),
-                                      AudioBuffer::SAMPLE_RATE);
+                                      AudioBuffer::SAMPLE_RATE, entry.language);
     }
 }
 
@@ -310,7 +312,7 @@ void Capturer::open_stashed(const StashEntry& entry){
     }
     Capture capture{.audio = std::move(line.audio), .rate = line.rate, .selection_seconds = line.selection_seconds,
                     .frames = std::move(line.frames), .screenshot_error = std::move(line.screenshot_error),
-                    .app = entry.app, .captured_at = static_cast<double>(entry.time),
+                    .app = entry.app, .captured_at = static_cast<double>(entry.time), .language = entry.language,
                     .title = std::format("Stashed line, {}", format_time(local_time(entry.time), "%a %H:%M")),
                     // Called when a card is added, unless Keep it stashed is
                     // ticked. The line may be gone already, e.g. deleted in

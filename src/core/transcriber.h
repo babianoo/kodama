@@ -57,7 +57,7 @@ public:
     // Throws std::runtime_error if model isn't installed, can't be loaded,
     // or whisper fails.
     Transcript transcribe(const WhisperModel& model, bool gpu, std::span<const float> samples,
-                          const std::string& language = "ja", std::stop_token stop = {});
+                          const std::string& language, std::stop_token stop = {});
 
     // Loads model unless it's the one loaded, with the same gpu, so
     // transcribe() can start right away. Can't be stopped partway. Throws

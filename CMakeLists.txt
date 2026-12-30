@@ -213,6 +213,7 @@ add_executable(kodama
     src/core/dictionary.cpp
     src/core/dictionary_files.cpp
     src/core/dictionary_import.cpp
+    src/core/english_index.cpp
     src/core/frame_recorder.cpp
     src/core/frequency_list.cpp
     src/core/jisho.cpp
@@ -226,6 +227,7 @@ add_executable(kodama
     src/core/ocr_text.cpp
     src/core/old_encoding.cpp
     src/core/pitch_accent.cpp
+    src/core/plain_senses.cpp
     src/core/text_reader.cpp
     src/core/verified_download.cpp
     src/core/config_dir.cpp
@@ -246,6 +248,7 @@ add_executable(kodama
     src/core/transcriber.cpp
     src/core/transcript.cpp
     src/core/whisper_models.cpp
+    src/core/whole_words.cpp
     src/core/word_audio.cpp
     src/core/word_lookup.cpp
     src/core/zip_archive.cpp
@@ -442,9 +445,12 @@ set(DICTIONARY_URL "https://github.com/stephenmk/stephenmk.github.io/releases/la
 set(DICTIONARY_SOURCES
     src/core/dictionary.cpp
     src/core/dictionary_import.cpp
+    src/core/english_index.cpp
     src/core/http.cpp
+    src/core/plain_senses.cpp
     src/core/sha1.cpp
     src/core/verified_download.cpp
+    src/core/whole_words.cpp
     src/core/zip_archive.cpp
 )
 # Converts a dictionary's zip: tools/make_dictionary.cpp says how
@@ -709,6 +715,33 @@ target_compile_options(pitch_accent_test PRIVATE -Wall -Wextra)
 target_include_directories(pitch_accent_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(pitch_accent_test PRIVATE ZLIB::ZLIB nlohmann_json::nlohmann_json)
 add_test(NAME pitch_accent COMMAND pitch_accent_test)
+
+# What Spanish needs of the rest. Nothing is sent: it only looks at what the
+# translators would be.
+add_executable(spanish_test tests/spanish_test.cpp src/core/anki_connect.cpp src/core/anki_fields.cpp
+               src/core/atomic_write.cpp src/core/bad_file.cpp src/core/card_format.cpp src/core/config_dir.cpp
+               src/core/controller_combo.cpp src/core/deepl.cpp src/core/http.cpp src/core/lookup_text.cpp
+               src/core/media_encoding.cpp src/core/mymemory.cpp src/core/ocr_text.cpp src/core/old_encoding.cpp
+               src/core/pitch_accent.cpp
+               src/core/settings.cpp src/core/sha1.cpp src/core/shortcut.cpp src/core/subtitles.cpp
+               src/core/transcript.cpp src/core/verified_download.cpp src/core/whisper_models.cpp
+               src/core/whole_words.cpp)
+target_compile_options(spanish_test PRIVATE -Wall -Wextra)
+target_include_directories(spanish_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(spanish_test PRIVATE ZLIB::ZLIB CURL::libcurl nlohmann_json::nlohmann_json)
+if(NOT WIN32)
+    target_link_libraries(spanish_test PRIVATE Iconv::Iconv)
+endif()
+add_test(NAME spanish COMMAND spanish_test)
+
+add_executable(saved_files_test tests/saved_files_test.cpp src/core/atomic_write.cpp src/core/bad_file.cpp
+               src/core/config_dir.cpp src/core/controller_combo.cpp src/core/history.cpp src/core/http.cpp
+               src/core/settings.cpp src/core/sha1.cpp src/core/shortcut.cpp src/core/verified_download.cpp
+               src/core/whisper_models.cpp)
+target_compile_options(saved_files_test PRIVATE -Wall -Wextra)
+target_include_directories(saved_files_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(saved_files_test PRIVATE CURL::libcurl nlohmann_json::nlohmann_json)
+add_test(NAME saved_files COMMAND saved_files_test)
 
 # With what looks words up in it too
 add_executable(dictionary_test tests/dictionary_test.cpp ${DICTIONARY_SOURCES}

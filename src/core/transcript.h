@@ -38,7 +38,7 @@ inline constexpr float UNSURE_BELOW = 0.5f;
 // The transcript the tokens make, one after another, with the words whose
 // least likely token is below unsure_below. A word is the tokens up to a
 // whole character, and in Latin script, the letters and digits that run
-// on; so in Japanese it's usually one to a few characters. Spaces and
+// on, accented ones too; so in Japanese it's usually one to a few characters. Spaces and
 // punctuation at a word's edges aren't part of it, and a word that's only
 // those isn't unsure.
 Transcript make_transcript(std::span<const TranscriptToken> tokens, float unsure_below = UNSURE_BELOW);

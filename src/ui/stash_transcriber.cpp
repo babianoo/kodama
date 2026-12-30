@@ -26,7 +26,7 @@ StashTranscriber::~StashTranscriber(){
     for (Job& job : jobs) job.thread.request_stop();
 }
 
-void StashTranscriber::transcribe(const std::string& id, std::vector<float> clip, int rate){
+void StashTranscriber::transcribe(const std::string& id, std::vector<float> clip, int rate, Language language){
     const WhisperModel* model = find_model(settings.get().speech.whisper_model);
     if (!model || !is_installed(*model)){
         stash.finish_transcribing(id, {}, "No whisper model is ready. Download one in Settings > Speech-to-Text.");
@@ -39,11 +39,12 @@ void StashTranscriber::transcribe(const std::string& id, std::vector<float> clip
     transcriber.hold();
     // model points into WHISPER_MODELS, which lives for the whole program.
     // Waits its turn behind another line, or the capture window.
-    jobs.push_back({job_id, std::jthread([this, job_id, id, model, gpu, clip = std::move(clip), rate](std::stop_token stop){
+    jobs.push_back({job_id, std::jthread([this, job_id, id, model, gpu, clip = std::move(clip), rate,
+                                      spoken = language_info(language).whisper](std::stop_token stop){
         auto* result = new JobResult{.self = this, .job = job_id, .line = id};
         try {
             const std::vector<float> samples = resample(clip, rate, Transcriber::SAMPLE_RATE);
-            result->text = transcriber.transcribe(*model, gpu, samples, "ja", stop);
+            result->text = transcriber.transcribe(*model, gpu, samples, spoken, stop);
             if (result->text.text.empty()) result->error = "No speech found in the selection.";
         } catch (const TranscriptionCancelled&){
             result->cancelled = true;

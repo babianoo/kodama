@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/language.h"
 #include "core/transcript.h"
 #include "core/word_entry.h"
 
@@ -36,6 +37,10 @@ public:
     // Its threads hold a pointer to it. One per window.
     LookupPanels(const LookupPanels&) = delete;
     LookupPanels& operator=(const LookupPanels&) = delete;
+
+    // The language of the text shown from now on: what it's looked up and
+    // translated from. A lookup still running ends in the one it started in.
+    void language(Language language){ language_ = language; }
 
     // Shows text, with a hint to select a word in the panel. The unsure
     // words in it, e.g. ones whisper wasn't sure it heard right, are
@@ -94,6 +99,7 @@ private:
     WrappedText* lookup_view = nullptr;
 
     std::string text_;
+    Language language_ = Language::Japanese;
     // The entries of the last lookup, if any, the one a card gets, picked
     // with the circle before it (the first, until another is picked), and what
     // was looked up

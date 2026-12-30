@@ -37,7 +37,7 @@ static void from_json(const json& j, Api& api){
 // Not the NLOHMANN_DEFINE macros: they'd save a missing translation as
 // null instead of leaving it out.
 static void to_json(json& j, const HistoryEntry& entry){
-    j = {{"query", entry.query}, {"api", entry.api}, {"time", entry.time}};
+    j = {{"query", entry.query}, {"api", entry.api}, {"language", language_info(entry.language).id}, {"time", entry.time}};
     if (entry.translation) j["translation"] = *entry.translation;
 }
 
@@ -45,6 +45,12 @@ static void to_json(json& j, const HistoryEntry& entry){
 static void from_json(const json& j, HistoryEntry& entry){
     j.at("query").get_to(entry.query);
     from_json(j.at("api"), entry.api);
+    if (j.contains("language")){
+        const auto id = j["language"].get<std::string>();
+        const std::optional<Language> language = find_language(id);
+        if (!language) throw std::runtime_error(std::format("unknown language \"{}\"", id));
+        entry.language = *language;
+    }
     j.at("time").get_to(entry.time);
     if (j.contains("translation")) entry.translation = j["translation"].get<std::string>();
 }
@@ -54,6 +60,13 @@ bool cacheable(std::string_view translation){
     // of bytes that are
     const auto chars = std::ranges::count_if(translation, [](char c){ return (c & 0xC0) != 0x80; });
     return static_cast<size_t>(chars) <= MAX_CACHED_TRANSLATION;
+}
+
+const std::string* find_translation(const std::vector<HistoryEntry>& entries, std::string_view query, Language language){
+    for (const HistoryEntry& entry : entries)
+        if (entry.api == Api::DeepL && entry.query == query && entry.language == language)
+            return entry.translation ? &*entry.translation : nullptr;
+    return nullptr;
 }
 
 std::vector<HistoryEntry> load_history(const fs::path& file){

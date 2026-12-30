@@ -41,7 +41,7 @@ public:
     // it was last closed. search is called to make a search again, e.g. on
     // a double-click.
     HistoryWindow(HistoryStore& history, SettingsStore& settings,
-                  std::function<void(const std::string& query, Api api)> search);
+                  std::function<void(const std::string& query, Api api, Language language)> search);
     // Stops listening to history
     ~HistoryWindow();
 
@@ -54,7 +54,7 @@ public:
 
 private:
     HistoryStore& history;
-    std::function<void(const std::string& query, Api api)> search;
+    std::function<void(const std::string& query, Api api, Language language)> search;
     // From history.add_listener
     int history_listener = -1;
 

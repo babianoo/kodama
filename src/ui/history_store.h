@@ -14,8 +14,8 @@
 // Owns the search history and keeps its file in step with it, like
 // SettingsStore does for the settings: changes are saved shortly after.
 //
-// Keeps the newest searches, up to its capacity, one entry per query and
-// API: a search made again moves its entry back to the top.
+// Keeps the newest searches, up to its capacity, one entry per query, API and
+// language: a search made again moves its entry back to the top.
 //
 // UI thread only, like the widgets. A search thread hands its result back
 // to the UI thread, which then adds it.
@@ -35,21 +35,22 @@ public:
     // Newest first
     const std::vector<HistoryEntry>& entries() const { return history; }
 
-    // Records a search that just succeeded, stamped with the time now.
-    // translation is DeepL's, which is kept if it's cacheable().
-    void add(std::string query, Api api, std::optional<std::string> translation = {});
+    // Records a search in language that just succeeded, stamped with the
+    // time now. translation is DeepL's, which is kept if it's cacheable().
+    void add(std::string query, Api api, Language language, std::optional<std::string> translation = {});
 
-    // Deletes the search for query with api, if there's one
-    void remove(std::string_view query, Api api);
+    // Deletes the search for query with api in language, if there's one
+    void remove(std::string_view query, Api api, Language language);
     // Deletes every search
     void clear();
     // Keeps up to capacity searches from now on. Lowering it deletes the
     // oldest searches over it.
     void set_capacity(size_t capacity);
 
-    // DeepL's translation of exactly query from an earlier search, or
-    // nullptr if there's none kept. Only valid until the history changes.
-    const std::string* cached_translation(std::string_view query) const;
+    // DeepL's translation of exactly query, as text in language, from an
+    // earlier search, or nullptr if there's none kept. Only valid until the
+    // history changes.
+    const std::string* cached_translation(std::string_view query, Language language) const;
 
     // listener is called after the entries change, e.g. to show them.
     // Returns an id for remove_listener. Remove a listener before what it

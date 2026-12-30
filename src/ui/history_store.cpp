@@ -26,10 +26,11 @@ HistoryStore::~HistoryStore(){
     if (unsaved) save();
 }
 
-void HistoryStore::add(std::string query, Api api, std::optional<std::string> translation){
+void HistoryStore::add(std::string query, Api api, Language language, std::optional<std::string> translation){
     HistoryEntry entry{
         .query = std::move(query),
         .api = api,
+        .language = language,
         .time = unix_now(),
         .translation = {},
     };
@@ -37,15 +38,18 @@ void HistoryStore::add(std::string query, Api api, std::optional<std::string> tr
 
     // The same search made before. Replaced rather than kept: its
     // translation may be older than the new one, or too long to keep.
-    std::erase_if(history, [&](const HistoryEntry& e){ return e.query == entry.query && e.api == entry.api; });
+    std::erase_if(history, [&](const HistoryEntry& e){
+        return e.query == entry.query && e.api == entry.api && e.language == entry.language;
+    });
 
     history.insert(history.begin(), std::move(entry));
     if (history.size() > capacity) history.pop_back();
     changed();
 }
 
-void HistoryStore::remove(std::string_view query, Api api){
-    if (std::erase_if(history, [&](const HistoryEntry& e){ return e.query == query && e.api == api; }) > 0) changed();
+void HistoryStore::remove(std::string_view query, Api api, Language language){
+    const auto it = [&](const HistoryEntry& e){ return e.query == query && e.api == api && e.language == language; };
+    if (std::erase_if(history, it) > 0) changed();
 }
 
 void HistoryStore::clear(){
@@ -62,10 +66,8 @@ void HistoryStore::set_capacity(size_t capacity){
     changed();
 }
 
-const std::string* HistoryStore::cached_translation(std::string_view query) const {
-    for (const HistoryEntry& entry : history)
-        if (entry.api == Api::DeepL && entry.query == query) return entry.translation ? &*entry.translation : nullptr;
-    return nullptr;
+const std::string* HistoryStore::cached_translation(std::string_view query, Language language) const {
+    return find_translation(history, query, language);
 }
 
 int HistoryStore::add_listener(std::function<void()> listener){

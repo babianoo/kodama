@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/language.h"
 #include "core/subtitles.h"
 #include "core/transcript.h"
 
@@ -75,8 +76,9 @@ public:
     // already, e.g. transcribed when it was stashed: it's shown at once,
     // with the words whisper wasn't sure of highlighted. captured_at is when
     // the audio ends, in seconds since 1970 (UTC), to carry the subtitles'
-    // sync over from capture to capture.
-    void open(std::vector<float> audio, int rate, int selection_seconds, Transcript transcript, double captured_at);
+    // sync over from capture to capture. language is what's spoken in it.
+    void open(std::vector<float> audio, int rate, int selection_seconds, Transcript transcript, double captured_at,
+              Language language);
     // Forgets the audio and the text, and stops playing and transcribing
     void close();
     // Called when it's shown: starts loading the whisper model, so it's
@@ -157,6 +159,7 @@ private:
     std::optional<double> video_minus_clock;
     // From open(), never 0
     double captured_at = 0;
+    Language language = Language::Japanese;
     // Whisper's transcript of the selection (or the stashed one), and the
     // subtitles' line shown in its place, if any. whisper_btn goes back
     // and forth between them.

@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <string_view>
 
+#include "core/latin.h"
+
 // Bytes in a UTF-8 character that starts with lead. 1 for a byte that
 // can't start one, so a broken byte is a character of its own.
 static size_t sequence_length(unsigned char lead){
@@ -48,10 +50,22 @@ static char32_t decode(std::string_view s, size_t i, size_t& length){
     return c;
 }
 
-// ASCII letters and digits, which run on from token to token into one
-// word, e.g. " wor" and "ld"
+// ASCII letters and digits
 static bool is_latin(char c){
     return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+}
+
+// Whether the characters on either side of text[at] are both Latin letters or
+// digits, accented ones too: canci and ón are one word
+static bool latin_runs_on(std::string_view text, size_t at){
+    if (at == 0) return false;
+    size_t before = at - 1, length = 1;
+    while (before > 0 && at - before < 4 && is_continuation(text[before])) --before;
+    const auto runs_on = [&](size_t i){
+        const char32_t c = decode(text, i, length);
+        return is_latin_letter(c) || (c >= '0' && c <= '9');
+    };
+    return runs_on(before) && runs_on(at);
 }
 
 // Spaces, punctuation and symbols, which aren't what's unsure about a word
@@ -87,7 +101,7 @@ Transcript make_transcript(std::span<const TranscriptToken> tokens, float unsure
         pending_p = std::min(pending_p, token.p);
         if (!ends_whole(text)) continue;
 
-        if (!words.empty() && is_latin(text[pending - 1]) && is_latin(text[pending])){
+        if (!words.empty() && latin_runs_on(text, pending)){
             words.back().end = text.size();
             words.back().p = std::min(words.back().p, pending_p);
         } else words.push_back({pending, text.size(), pending_p});

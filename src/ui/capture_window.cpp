@@ -152,14 +152,16 @@ void CaptureWindow::open(Capture new_capture, CaptureMode wanted){
         keep_check->hide();
     }
     fit_added_note();
+    if (capture.language != Language::Japanese)
+        capture.title += std::format(" · {}", language_info(capture.language).name);
     // Borrowed by the window, so kept in a member
     win.label(capture.title.c_str());
 
     // The audio is the pane's; the frames are borrowed by the screen's
     audio->open(std::move(capture.audio), capture.rate, capture.selection_seconds, std::move(capture.transcript),
-                capture.captured_at);
+                capture.captured_at, capture.language);
     capture.audio = {};
-    screen->open(&capture.frames, capture.captured_at, capture.app, capture.screenshot_error);
+    screen->open(&capture.frames, capture.captured_at, capture.app, capture.screenshot_error, capture.language);
 
     // A half with nothing to show can't be chosen
     const bool has_audio = audio->has_audio(), has_screen = !capture.frames.empty();

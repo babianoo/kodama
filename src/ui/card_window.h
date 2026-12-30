@@ -8,6 +8,7 @@
 
 #include "core/audio_decode.h"
 #include "core/image.h"
+#include "core/language.h"
 #include "core/pitch_accent.h"
 #include "core/screen_frames.h"
 #include "core/word_audio.h"
@@ -35,6 +36,8 @@ enum class CardSource { Audio, Screen };
 // What a card starts with, from a capture
 struct CardDraft {
     CardSource source = CardSource::Audio;
+    // The word's: which deck and note type it goes to, and which parts it has
+    Language language = Language::Japanese;
     std::string word;
     std::string reading;
     // Where the reading's pitch falls, as the pitch accents have it. Empty
@@ -127,6 +130,7 @@ private:
     // and whether the card gets it; or "None" in their place when the
     // pitch accents don't have the word, or none of theirs fits the
     // reading as it's typed
+    Fl_Box* pitch_label = nullptr;
     WrappedText* pitch_view = nullptr;
     Fl_Check_Button* pitch_check = nullptr;
     Fl_Box* pitch_info = nullptr;
@@ -155,6 +159,9 @@ private:
     Image screenshot;
     // Whether frame_strip is shown and the window grown for it
     bool strip_shown = false;
+    // Whether the reading, its pitch and the word's audio are there, which
+    // only Japanese words have. Without them the word has the whole row.
+    bool readings_shown = true;
     // Created on the first play, so a machine without audio output only
     // finds out then
     std::unique_ptr<ClipPlayer> player;
@@ -198,6 +205,11 @@ private:
     void show_frame(int index);
     // Shows or hides frame_strip, growing or shrinking the window for it
     void show_strip(bool show);
+    // The same for the reading, its pitch and the word's audio
+    void show_readings(bool show);
+    // Moves everything from from_y down but except by dy, and grows the
+    // window as much
+    void make_room(int from_y, int dy, const Fl_Widget* except);
     // Puts the crop where the last card's was, if it fits this screenshot
     void restore_crop();
     // Remembers the crop for the next card

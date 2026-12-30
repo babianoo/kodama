@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -33,10 +34,9 @@ static constexpr int API_W = 90;
 static constexpr int BADGE = 16;
 static constexpr int BADGE_GAP = 6;
 
-// Indexed by Api: the badge's color and letter. Jisho in denim, DeepL in
+// Indexed by Api: the badge's color. Jisho in denim, DeepL in
 // cognac, MyMemory in grey.
 static const Fl_Color BADGE_COLORS[] = {DENIM, COGNAC, DIM};
-static constexpr const char* BADGE_LETTERS[] = {"J", "D", "M"};
 
 // Left edges of the columns, for a table at x that's w wide
 struct Columns {
@@ -62,13 +62,14 @@ static std::string short_time(std::int64_t time, const std::tm& now){
     return format_time(t, "%Y-%m-%d");
 }
 
-// A circle in the API's color, with its first letter
-static void draw_badge(Api api, int x, int y){
-    const auto i = static_cast<size_t>(api);
+// A circle in the color of entry's API, with the first letter of its name
+static void draw_badge(const HistoryEntry& entry, int x, int y){
+    const auto i = static_cast<size_t>(entry.api);
+    const char letter[] = {api_name(entry.api, entry.language)[0], '\0'};
     fill_pill(x, y, BADGE, BADGE, BADGE_COLORS[i]);
     fl_font(FL_HELVETICA_BOLD, 11);
     fl_color(FL_WHITE);
-    fl_draw(BADGE_LETTERS[i], x, y, BADGE, BADGE, FL_ALIGN_CENTER);
+    fl_draw(letter, x, y, BADGE, BADGE, FL_ALIGN_CENTER);
 }
 
 // The rows: one per entry, at least as tall as the scroll it's in, so the
@@ -96,12 +97,12 @@ public:
     // Indexes into entries, -1 for none
     int selected = -1;
     int hovered = -1;
-    // The selected one's query and API, to find it again among new
+    // The selected one's query, API and language, to find it again among new
     // entries: the old ones may already be gone
-    std::optional<std::pair<std::string, Api>> selected_key;
+    std::optional<std::tuple<std::string, Api, Language>> selected_key;
     std::function<void()> select_listener;
-    std::function<void(const std::string& query, Api api)> activate_listener;
-    std::function<void(const std::string& query, Api api)> delete_listener;
+    std::function<void(const std::string& query, Api api, Language language)> activate_listener;
+    std::function<void(const std::string& query, Api api, Language language)> delete_listener;
 
     // Row at window y, or -1 if there's none there
     int row_at(int y) const {
@@ -119,7 +120,7 @@ public:
         static_cast<SmoothScroll*>(parent())->scroll_into_view(row * ROW_H, ROW_H);
         if (row == selected) return;
         selected = row;
-        selected_key.emplace(entries[row]->query, entries[row]->api);
+        selected_key.emplace(entries[row]->query, entries[row]->api, entries[row]->language);
         redraw();
         if (select_listener) select_listener();
     }
@@ -205,10 +206,10 @@ public:
 private:
     // Calls listener with the selected search. Copied first: making it
     // again or deleting it changes the history, and with it entries.
-    bool tell(const std::function<void(const std::string&, Api)>& listener) const {
+    bool tell(const std::function<void(const std::string&, Api, Language)>& listener) const {
         if (selected < 0 || !listener) return false;
         const std::string query = entries[selected]->query;
-        listener(query, entries[selected]->api);
+        listener(query, entries[selected]->api, entries[selected]->language);
         return true;
     }
 
@@ -252,7 +253,7 @@ private:
             fl_draw_box(FL_FLAT_BOX, x(), top, w(), ROW_H, fl_color_average(FL_FOREGROUND_COLOR, FL_BACKGROUND2_COLOR, 0.06f));
 
         const Columns col = text_columns();
-        draw_badge(entry.api, col.search + PAD, top + (ROW_H - BADGE) / 2);
+        draw_badge(entry, col.search + PAD, top + (ROW_H - BADGE) / 2);
 
         fl_font(FL_HELVETICA, FL_NORMAL_SIZE);
         const int baseline = top + (ROW_H + fl_height()) / 2 - fl_descent();
@@ -262,7 +263,7 @@ private:
         fl_draw(fit_line(entry.query, col.time - PAD - text_x).c_str(), text_x, baseline);
         fl_color(DIM);
         fl_draw(short_time(entry.time, now).c_str(), col.time + PAD, baseline);
-        fl_draw(API_NAMES[static_cast<size_t>(entry.api)], col.api + PAD, baseline);
+        fl_draw(api_name(entry.api, entry.language), col.api + PAD, baseline);
     }
 };
 
@@ -313,8 +314,10 @@ void HistoryTable::entries(std::vector<const HistoryEntry*> entries, const char*
     rows->empty_note = empty_note;
     int selected = -1;
     if (rows->selected_key){
-        const auto& [query, api] = *rows->selected_key;
-        const auto found = std::ranges::find_if(entries, [&](const HistoryEntry* e){ return e->query == query && e->api == api; });
+        const auto& [query, api, language] = *rows->selected_key;
+        const auto found = std::ranges::find_if(entries, [&](const HistoryEntry* e){
+            return e->query == query && e->api == api && e->language == language;
+        });
         if (found != entries.end()) selected = static_cast<int>(found - entries.begin());
     }
     const bool lost = rows->selected >= 0 && selected < 0;
@@ -337,11 +340,11 @@ void HistoryTable::on_select(std::function<void()> listener){
     rows->select_listener = std::move(listener);
 }
 
-void HistoryTable::on_activate(std::function<void(const std::string& query, Api api)> listener){
+void HistoryTable::on_activate(std::function<void(const std::string& query, Api api, Language language)> listener){
     rows->activate_listener = std::move(listener);
 }
 
-void HistoryTable::on_delete(std::function<void(const std::string& query, Api api)> listener){
+void HistoryTable::on_delete(std::function<void(const std::string& query, Api api, Language language)> listener){
     rows->delete_listener = std::move(listener);
 }
 

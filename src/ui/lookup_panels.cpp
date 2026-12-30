@@ -119,12 +119,12 @@ void LookupPanels::look_up_selection(){
     // moment the first time, and a request to jisho.org can take seconds,
     // so it's done on a thread that only hands its result back. Nothing
     // waits for it.
-    std::thread([this, id, selected]{
+    std::thread([this, id, selected, language = language_]{
         auto* result = new LookupResult{.panels = this, .id = id, .keyword = selected};
         try {
             // A selection often takes in the particle after the word, so
             // its start is enough
-            WordLookup found = look_up_word(selected, true);
+            WordLookup found = look_up_word(selected, true, language);
             result->entries = std::move(found.entries);
             result->matched = std::move(found.matched);
         } catch (const std::exception& e){
@@ -150,8 +150,8 @@ void LookupPanels::on_lookup_done(void* data){
     if (!result->error.empty())
         self->set_panel({{std::format("Couldn't look up {}.\n\n{}", result->keyword, result->error), NOTE}});
     else if (self->entries.empty())
-        self->set_panel({{std::format("Nothing found for {}. Try selecting less, or the word's dictionary form.",
-                                      result->keyword), NOTE}});
+        self->set_panel({{std::format("Nothing found for {}. Try selecting {}, or the word's dictionary form.",
+                                      result->keyword, language_info(self->language_).spaces ? "the whole word" : "less"), NOTE}});
     else self->set_panel(format_entries(self->entries, self->picked));
 }
 
@@ -191,10 +191,10 @@ void LookupPanels::start_translation(std::string key){
 
     // Like a lookup: on a thread that only hands its result back. It gets
     // copies, since the text and the settings may change while it runs.
-    std::thread([this, id, text = text_, key = std::move(key)]{
+    std::thread([this, id, text = text_, language = language_, key = std::move(key)]{
         auto* result = new TranslationResult{.panels = this, .id = id};
         try {
-            result->translation = deepl_translate(text, key);
+            result->translation = deepl_translate(text, language, key);
         } catch (const std::exception& e){
             result->error = e.what();
         }
@@ -246,6 +246,7 @@ static std::string meanings(const WordEntry& entry){
 }
 
 void LookupPanels::fill(CardDraft& draft) const {
+    draft.language = language_;
     draft.sentence = text_;
     // What was selected to look up, as it's written in the text
     draft.highlight = keyword;

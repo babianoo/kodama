@@ -2,7 +2,7 @@
 
 How to get Kodama to teach more than Japanese, with **Chinese, Korean and Spanish** first. This is about the language being *learnt*: definitions and the interface stay in English.
 
-Nothing here is built yet.
+**Built so far (2026-12-23): the groundwork and Spanish,** steps 1 and 3 of [the plan](#the-plan), as an experimental feature. [What was built](#what-was-built) says how it differs from the plan. Chinese and Korean aren't started. The findings below are from before, so what they say breaks in every language or in Spanish is how it was then.
 
 ## Short answer
 - **Order: shared groundwork, then Chinese, Spanish, Korean.** Each one reuses what the last one built. Chinese needs the least, Korean the most.
@@ -121,7 +121,7 @@ Of 40 spoken forms, 28 give the right word first, 8 lower down, and 4 nothing: `
 
 ## The plan
 
-### 1. Groundwork
+### 1. Groundwork (built)
 Japanese has to behave exactly as before.
 - **`core/language.h`:** one table with a row per language: its id, name, whisper, DeepL and MyMemory codes, dictionary, font, OCR model, and whether it puts spaces between words. What can't be a table entry, like `deinflect()`, is a `switch`. Nothing more elaborate.
 - **The language is an argument** to lookup, transcription, translation and OCR, not a global. A worker thread still running when the user switches would otherwise finish in the wrong language.
@@ -143,7 +143,7 @@ Japanese has to behave exactly as before.
 
 *Done when:* a line from a show can be captured, looked up and made into a card, with no missing characters.
 
-### 3. Spanish
+### 3. Spanish (built)
 - Dictionary: wty's Spanish–English one, with `plain_senses()` reading its meanings.
 - Lookup tries whole words only, and ignores capitals. `¿` and `¡` are taken off with the other punctuation.
 - `join_lines()` and `match_subtitles()` put a space between lines, and `tidy_line()` keeps short words.
@@ -174,7 +174,45 @@ Four questions say what any new language takes:
 4. Can the OCR model read them?
 
 ### Left out for now
-Searching by pinyin, colours for tones, frequency lists, word audio, Cantonese, and an interface in other languages.
+Searching by pinyin, colours for tones, frequency lists (Spanish has one now), word audio, Cantonese, and an interface in other languages.
+
+## What was built
+Steps 1 and 3, with these differences from the plan:
+
+**Groundwork**
+- `core/language.h` has no column for the font or the OCR model yet: they'd say the same for both languages. They come with the first language that needs others.
+- The language is a setting, `general.language`, and is switched in Settings > General only: the main window's switch was taken out again. Each other language's Anki deck, note type and fields are under `languages.<id>` in `settings.json`; Japanese's stay under `anki`.
+- **Going back to 0.5.6** works: it loads every file this version saves, checked with its own code. But it leaves out what it doesn't know when it saves a file itself. So the other languages' decks and the language picked are forgotten, and their searches become Japanese ones. Stashed lines keep their language.
+- An entry or stashed line in a language a version doesn't know is skipped, not taken for Japanese. A stashed one stays on disk.
+- A capture keeps the language it was taken in while its window is open. Making a search again from History switches the app to that search's language.
+- DeepL is told the language in Japanese too. So text in another language, typed in the search bar, is no longer recognised as such.
+- The dictionary file now keeps what its tags stand for (`masc`: masculine), from the zip's tag banks.
+
+**Spanish, on the full dictionary of 2026-12-13**
+- **Pronouns:** most forms with two *are* in the dictionary, but point at a word that isn't there, `decir combined with indirect object me and direct object lo`. Reading only the verb from that fixes `dímelo`, `díselo` and `contártelo`. The rule for two pronouns is still there, for the ones that aren't listed, like `tráemelo` and `explícamelo`.
+- **Spellings are followed to the end:** `cacahuates` points at `cacahuate`, which points at `cacahuete`.
+- **The wrong entry came first here too,** as in Chinese. `es` gave the plural of the letter *e*, `de` and `a` a letter's name, and `han` an old spelling of `hacer`. Letters' names and obsolete words now go last, and a verb's form only leads to verbs.
+- **Capitals:** a word in small letters comes before the same one as a name, since the first word of a sentence is the more common case. So `Rosa` gives the flower, then the name.
+- **Abbreviations** are found without their dot, which a selection loses: `Sr` finds `Sr.`
+- **Furigana:** a short line of small letters, like `es`, over a taller one was dropped as furigana. Spanish has none, and no columns, so neither is looked for.
+- **Not found:** `km` and `pH`, which the dictionary hasn't got. Of the 4,202 different words in 1,316 FLEURS sentences, 262 weren't found: names, foreign words, typos and those.
+- `son` and `era` still give the noun before the form of `ser`. Both are real words, so this needs to know how common each is.
+
+**English in the search bar,** for the languages that don't have jisho.org for it
+- **`hello` lists `hola`:** a word typed in the search bar is also looked for among the English meanings. A selection in a capture never is, since it's Spanish.
+- **The list is in the dictionary file,** made with it: 101,533 English phrases of up to 4 words, each with its Spanish words already in order. The file went from 28.3 to 29.6 MB, and importing it takes 23 MB more memory and no noticeable time. Kodama's versions from before still open such a file, and this one opens theirs, but has to download the dictionary again to find English in it.
+- **Only a whole meaning counts,** e.g. `live` for "to live; to be alive". Every word inside the longer ones would be mostly noise.
+- **The order is a guess,** since wty doesn't say how common a word is. `english_index.cpp` lists what it goes by. Its weights were picked on 134 everyday English words. Of 86 others, written down after that, an expected word came first for 63, and in the first three for 81. Still wrong: `write` gives `poner` first, and `beer` slang, `fría`.
+- **With the frequency list the order is better:** 74 of the same 86 come first and 83 in the first three. The dictionary file keeps where in its entry each meaning is, so the list works whichever of the two is downloaded first.
+- **Spanish comes first:** 43 of 218 everyday English words tried are also listed as Spanish, some of them far-fetched: `time` gives `timar`, `bread` gives `brear`. So the words that mean it come below, at most 5, under a line that says so. When there's no Spanish one, up to 10 are listed.
+
+**A frequency list for Spanish**
+- **[doozan's](https://github.com/doozan/spanish_data),** from film and TV subtitles: 24,750 words by their dictionary form, so `es`, `fue` and `era` all count as `ser`. A word's rank is its place in the list, the first one if it's there as a noun and as a verb. It's only downloaded when asked for, like the Japanese one.
+- **Every row is kept.** The ones without a part of speech (`NOUSAGE`) are mostly names and English words the dictionary doesn't have, but also `a`, the 6th.
+- **Its flaws:** `ella` is second, since every `la` and `las` counts as it, and `sin embargo` isn't in it. For ordering, an expression it doesn't have counts as the 10,000th word, a word as the 60,000th.
+- **It's made again every month,** so the app fetches one month's, by its commit, and checks its SHA-1.
+
+**Not tried:** a real show, a real screenshot of one, Windows, and Anki itself (a stand-in for AnkiConnect was used).
 
 ## Licences
 - **CC-CEDICT:** CC BY-SA 4.0, as the file itself says. The pages that say 3.0, like the Yomitan build's, look out of date.
