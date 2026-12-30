@@ -325,7 +325,13 @@ void Capturer::open_stashed(const StashEntry& entry){
                             std::cerr << std::format("Couldn't remove the stashed line {}: {}\n", id, e.what());
                         }
                     },
-                    .transcript = std::move(line.transcript)};
+                    .sections = {}, .resume = true};
+    if (!line.transcript.text.empty()){
+        // Transcribed when it was stashed: the end that was to be selected
+        const size_t length = capture.audio.size();
+        const size_t selected = std::min(length, static_cast<size_t>(line.selection_seconds) * static_cast<size_t>(line.rate));
+        capture.sections.push_back({length - selected, length, std::move(line.transcript)});
+    }
     if (!line.screenshot.empty())
         capture.frames.push_back(keep_frame(std::move(line.screenshot), static_cast<double>(entry.time)));
     if (!capture_win) capture_win = std::make_unique<CaptureWindow>(settings, transcriber, translations);

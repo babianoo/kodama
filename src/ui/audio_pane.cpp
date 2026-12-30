@@ -35,7 +35,7 @@ static constexpr int MARGIN = 10;
 static constexpr int WAVEFORM_H = 160;
 // Play and Transcribe show their keys, so they're wider
 static constexpr int PLAY_W = 110, BTN_H = 28;
-static constexpr int TRANSCRIBE_W = 170;
+static constexpr int TRANSCRIBE_W = 180;
 static constexpr int ANKI_W = 120;
 static constexpr int TRANSLATE_W = 100;
 static constexpr int SUBTITLES_W = 100;
@@ -55,6 +55,9 @@ static constexpr int BASE_H = WAVEFORM_H + MARGIN + BTN_H + MARGIN + PANELS_H;
 // Seconds a line found in the subtitles can be off the selection before
 // they're synced to it anew
 static constexpr double RESYNC_SLACK = 2.0;
+// Seconds the selection's edges can be off a transcribed section's and
+// still be it
+static constexpr double SECTION_SLACK = 0.1;
 // Seconds between playhead moves while playing
 static constexpr double PLAY_TICK = 1.0 / 30;
 
@@ -79,10 +82,12 @@ AudioPane::AudioPane(int x, int y, int w, SettingsStore& settings, SharedTranscr
     group_->resizable(nullptr);
 
     waveform = new Waveform(x, y, w, WAVEFORM_H);
+    waveform->sections(&sections);
     waveform->on_selection([this]{
         // What plays is the selection as it was
         stop_playing();
         refresh_selection();
+        show_selected_section();
     });
 
     // The subtitles' part, hidden until there are some. The rest is
@@ -210,8 +215,8 @@ int AudioPane::height() const {
     return BASE_H + (subtitle_area ? SUBTITLE_AREA_H : 0);
 }
 
-void AudioPane::open(std::vector<float> new_audio, int new_rate, int selection_seconds, Transcript transcript,
-                     double new_captured_at, Language new_language){
+void AudioPane::open(std::vector<float> new_audio, int new_rate, int selection_seconds,
+                     std::vector<TranscribedSection> new_sections, bool resume, double new_captured_at, Language new_language){
     stop_playing();
     // Its text would be of the capture there was
     cancel();
@@ -221,9 +226,12 @@ void AudioPane::open(std::vector<float> new_audio, int new_rate, int selection_s
 
     audio = std::move(new_audio);
     rate_ = std::max(new_rate, 1);
+    sections = std::move(new_sections);
+    shown_section = {};
     waveform->audio(audio, rate_);
     const size_t selected = std::min(audio.size(), static_cast<size_t>(selection_seconds) * static_cast<size_t>(rate_));
-    waveform->selection(audio.size() - selected, audio.size());
+    if (resume && !sections.empty()) waveform->selection(sections.back().begin, sections.back().end);
+    else waveform->selection(audio.size() - selected, audio.size());
     refresh_selection();
 
     // The subtitles, kept from the capture before, synced by the clock
@@ -245,11 +253,9 @@ void AudioPane::open(std::vector<float> new_audio, int new_rate, int selection_s
     if (audio.empty())
         panels_->show_note("No audio: the computer's audio wasn't being recorded. "
                            "Turn recording on in Settings > Recording.");
-    else if (transcript.text.empty())
-        panels_->show_note("Press Enter to turn the selection into text, or Space to hear it first.");
     else {
-        // Enter transcribes it again, e.g. after changing the selection
-        show_transcript(transcript);
+        panels_->show_note("Press Enter to turn the selection into text, or Space to hear it first.");
+        show_selected_section();
     }
     refresh_buttons();
 }
@@ -261,6 +267,8 @@ void AudioPane::close(){
     waveform->audio({}, rate_);
     audio.clear();
     audio.shrink_to_fit();
+    sections.clear();
+    shown_section = {};
     panels_->clear();
     whisper_text = {};
     subtitle_text.clear();
@@ -301,7 +309,7 @@ void AudioPane::refresh_selection(){
 
 void AudioPane::refresh_buttons(){
     const auto [begin, end] = waveform->selection();
-    transcribe_btn->label(transcribing ? "Transcribing..." : "Transcribe");
+    transcribe_btn->label(transcribing ? "Transcribing..." : selected_section() ? "Transcribe Again" : "Transcribe");
     if (transcribing || begin == end) transcribe_btn->deactivate();
     else transcribe_btn->activate();
     // A card needs something to show on its front
@@ -396,6 +404,9 @@ void AudioPane::transcribe(){
 
     const unsigned id = next_job_id++;
     transcribing = id;
+    shown_section = {};
+    whisper_text = {};
+    subtitle_text.clear();
     panels_->show_note("Transcribing...");
     whisper_btn->hide();
     refresh_buttons();
@@ -405,9 +416,9 @@ void AudioPane::transcribe(){
     const bool gpu = settings.get().speech.use_gpu;
     transcriber.hold();
     // Waits its turn if the model is still loading
-    jobs.push_back({id, std::jthread([this, id, model, gpu, clip = std::move(clip), clip_rate = rate_,
+    jobs.push_back({id, std::jthread([this, id, begin, end, model, gpu, clip = std::move(clip), clip_rate = rate_,
                                   spoken = language_info(language).whisper](std::stop_token stop){
-        auto* result = new JobResult{.pane = this, .id = id};
+        auto* result = new JobResult{.pane = this, .id = id, .begin = begin, .end = end};
         try {
             const std::vector<float> samples = resample(clip, clip_rate, Transcriber::SAMPLE_RATE);
             result->text = transcriber.transcribe(*model, gpu, samples, spoken, stop);
@@ -429,6 +440,28 @@ void AudioPane::cancel(){
     refresh_buttons();
 }
 
+void AudioPane::cancel_and_say(){
+    cancel();
+    // Another section's, picked while it ran
+    if (!panels_->text().empty()) return;
+    panels_->show_note("Cancelled. Press Enter to try again.");
+    show_selected_section();
+}
+
+const TranscribedSection* AudioPane::selected_section() const {
+    const auto [begin, end] = waveform->selection();
+    if (begin == end) return nullptr;
+    return section_with(sections, begin, end, static_cast<size_t>(SECTION_SLACK * rate_));
+}
+
+void AudioPane::show_selected_section(){
+    const TranscribedSection* section = selected_section();
+    // The one shown already keeps the word looked up in it
+    if (!section || shown_section == std::pair(section->begin, section->end)) return;
+    show_section(*section);
+    refresh_buttons();
+}
+
 void AudioPane::on_job_done(void* data){
     // unique_ptr so result is deleted when this returns
     std::unique_ptr<JobResult> result(static_cast<JobResult*>(data));
@@ -446,12 +479,19 @@ void AudioPane::on_job_done(void* data){
     if (result->id != self->transcribing) return;
     self->transcribing = 0;
 
-    if (!result->error.empty())
+    if (result->error.empty() && !result->text.text.empty()){
+        const TranscribedSection section{result->begin, result->end, std::move(result->text)};
+        add_section(self->sections, section, static_cast<size_t>(SECTION_SLACK * self->rate_));
+        self->waveform->redraw();
+        if (self->transcribed_listener) self->transcribed_listener(section);
+        // Unless another section's text was brought back meanwhile
+        if (self->shown_section.first == self->shown_section.second) self->show_section(section);
+    } else if (self->shown_section.first != self->shown_section.second){
+        // The same: what went wrong isn't about the text that's shown
+    } else if (!result->error.empty())
         self->panels_->show_note(std::format("Couldn't turn the speech into text. Press Enter to try again.\n\n{}",
                                              result->error));
-    else if (result->text.text.empty())
-        self->panels_->show_note("No speech found in the selection. Select where someone talks, then press Enter.");
-    else self->show_transcript(result->text);
+    else self->panels_->show_note("No speech found in the selection. Select where someone talks, then press Enter.");
     self->refresh_buttons();
 }
 
@@ -464,10 +504,14 @@ void AudioPane::show_whisper_text(){
     panels_->show_text(whisper_text.text, whisper_text.unsure);
 }
 
-void AudioPane::show_transcript(const Transcript& new_transcript){
-    // A copy first: it may be whisper_text itself
-    const std::string transcript = new_transcript.text;
-    whisper_text = new_transcript;
+void AudioPane::show_section(const TranscribedSection& section){
+    shown_section = {section.begin, section.end};
+    whisper_text = section.transcript;
+    show_transcript();
+}
+
+void AudioPane::show_transcript(){
+    const std::string& transcript = whisper_text.text;
     subtitle_text.clear();
     whisper_btn->hide();
     subtitle_track->highlight(0, 0);
@@ -475,10 +519,10 @@ void AudioPane::show_transcript(const Transcript& new_transcript){
         show_whisper_text();
         panels_->auto_translate(settings.get());
     };
-    const auto [begin, end] = waveform->selection();
+    const auto [begin, end] = shown_section;
     if (subtitles.empty() || begin == end) return show_whisper();
 
-    // Where the selection is in the capture, in seconds
+    // Where what was transcribed is in the capture, in seconds
     const double length = static_cast<double>(audio.size()) / rate_;
     const double sel_from = static_cast<double>(begin) / rate_, sel_to = static_cast<double>(end) / rate_;
     const double sel_middle = (sel_from + sel_to) / 2;
@@ -496,7 +540,7 @@ void AudioPane::show_transcript(const Transcript& new_transcript){
     }
 
     // Synced to it when they weren't, or were off: the line's middle at
-    // the selection's. Left as they are when it's about where they say,
+    // the section's. Left as they are when it's about where they say,
     // since they may have been synced more closely by hand.
     const double match_middle = (match->start + match->stop) / 2;
     if (!sync || std::fabs(*sync - length + sel_middle - match_middle) > (sel_to - sel_from) / 2 + RESYNC_SLACK)
@@ -566,7 +610,7 @@ void AudioPane::import_subtitles(){
     show_subtitle_area(true);
 
     // The transcript shown already is looked for in them
-    if (!whisper_text.text.empty()) show_transcript(whisper_text);
+    if (!whisper_text.text.empty()) show_transcript();
 }
 
 void AudioPane::remove_subtitles(){

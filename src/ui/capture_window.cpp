@@ -159,9 +159,10 @@ void CaptureWindow::open(Capture new_capture, CaptureMode wanted){
     win.label(capture.title.c_str());
 
     // The audio is the pane's; the frames are borrowed by the screen's
-    audio->open(std::move(capture.audio), capture.rate, capture.selection_seconds, std::move(capture.transcript),
-                capture.captured_at, capture.language);
+    audio->open(std::move(capture.audio), capture.rate, capture.selection_seconds, std::move(capture.sections),
+                capture.resume, capture.captured_at, capture.language);
     capture.audio = {};
+    capture.sections = {};
     screen->open(&capture.frames, capture.captured_at, capture.app, capture.screenshot_error, capture.language);
 
     // A half with nothing to show can't be chosen
@@ -318,8 +319,7 @@ void CaptureWindow::on_close(Fl_Widget*, void* data){
     // Escape while transcribing or reading only cancels that
     if (Fl::event() == FL_SHORTCUT && Fl::event_key() == FL_Escape){
         if (self->mode() == CaptureMode::Audio && self->audio->busy()){
-            self->audio->cancel();
-            self->audio->panels().show_note("Cancelled. Press Enter to try again.");
+            self->audio->cancel_and_say();
             return;
         }
         if (self->mode() == CaptureMode::Screen && self->screen->busy()){

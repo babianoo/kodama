@@ -7,7 +7,7 @@
 
 #include "core/language.h"
 #include "core/screen_frames.h"
-#include "core/transcript.h"
+#include "core/transcribed_sections.h"
 #include "ui/framed_window.h"
 
 // Only pointers and references to these are stored here, so the full
@@ -53,10 +53,12 @@ struct Capture {
     // Keep it stashed on the right, ticked at first if the settings say
     // to; unticked, adding a card from it calls this.
     std::function<void()> unstash;
-    // If it isn't empty, what the selection says already, e.g. transcribed
-    // when it was stashed: it's shown at once, without pressing Enter, with
-    // the words whisper wasn't sure of highlighted
-    Transcript transcript;
+    // The parts of the audio that are transcribed already, the last one
+    // last. With resume, that one is selected at first instead of the end,
+    // and its text shown at once, without pressing Enter: a stashed line
+    // opens as it was left.
+    std::vector<TranscribedSection> sections;
+    bool resume = false;
 };
 
 // Which half of the capture window is shown

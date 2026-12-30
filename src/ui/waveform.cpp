@@ -10,12 +10,17 @@
 #include <FL/Fl_Window.H>
 #include <FL/fl_draw.H>
 
+#include "core/transcribed_sections.h"
 #include "ui/theme.h"
 
 // Height of the time axis under the waveform
 static constexpr int AXIS_H = 18;
 // How close to an edge of the selection, in pixels, grabs it
 static constexpr int GRAB = 6;
+// How close to a transcribed section's edge, in pixels, snaps to it
+static constexpr int SNAP = 6;
+// The solid line under a transcribed section
+static constexpr int SECTION_LINE_H = 3;
 // A drag shorter than this, in seconds, is a click: it keeps the selection
 // there was
 static constexpr double MIN_SELECTION = 0.05;
@@ -44,6 +49,11 @@ void Waveform::audio(std::span<const float> new_samples, int new_rate){
     playhead_at = static_cast<size_t>(-1);
     drag = Drag::None;
     compute_columns();
+    redraw();
+}
+
+void Waveform::sections(const std::vector<TranscribedSection>* new_sections){
+    sections_ = new_sections;
     redraw();
 }
 
@@ -97,6 +107,13 @@ size_t Waveform::sample_at(int px) const {
     return static_cast<size_t>(fraction * static_cast<double>(samples.size()));
 }
 
+size_t Waveform::snapped_at(int px) const {
+    const size_t at = sample_at(px);
+    if (!sections_ || w() <= 0 || Fl::event_state(FL_CTRL)) return at;
+    const size_t reach = SNAP * samples.size() / static_cast<size_t>(w());
+    return std::min(snapped(*sections_, at, reach, snap_except), samples.size());
+}
+
 Waveform::Drag Waveform::edge_at(int px) const {
     if (sel_begin == sel_end) return Drag::None;
     const int begin_x = x_of(sel_begin), end_x = x_of(sel_end);
@@ -122,20 +139,28 @@ int Waveform::handle(int event){
         if (Fl::event_button() != FL_LEFT_MOUSE || samples.empty()) return 0;
         drag_from = selection();
         drag = edge_at(Fl::event_x());
+        push_x = Fl::event_x();
+        dragged = false;
+        snap_except.reset();
         if (drag == Drag::None){
             drag = Drag::New;
-            drag_anchor = sample_at(Fl::event_x());
+            drag_anchor = snapped_at(push_x);
+        } else {
+            snap_except = drag == Drag::Begin ? sel_begin : sel_end;
         }
         return 1;    // Needed to get FL_DRAG and FL_RELEASE
     }
     case FL_DRAG: {
-        const size_t at = sample_at(Fl::event_x());
+        // Clear of where it started: that edge can be snapped to again
+        if (snap_except && std::abs(Fl::event_x() - x_of(*snap_except)) > SNAP) snap_except.reset();
+        const size_t at = snapped_at(Fl::event_x());
         switch (drag){
         case Drag::None: return 1;
         case Drag::New:
             // Only once it's long enough, so a click doesn't lose the
             // selection there was
             if (std::max(at, drag_anchor) - std::min(at, drag_anchor) < MIN_SELECTION * rate) return 1;
+            dragged = true;
             sel_begin = std::min(at, drag_anchor);
             sel_end = std::max(at, drag_anchor);
             break;
@@ -154,12 +179,18 @@ int Waveform::handle(int event){
         redraw();
         return 1;
     }
-    case FL_RELEASE:
+    case FL_RELEASE: {
         if (drag == Drag::None) return 1;
+        // Never long enough to be a selection: a click, which selects the
+        // section under it, if there's one
+        const bool clicked = drag == Drag::New && !dragged;
+        const TranscribedSection* section = clicked && sections_ ? section_at(*sections_, sample_at(push_x)) : nullptr;
+        if (section) selection(section->begin, section->end);
         drag = Drag::None;
         window()->cursor(edge_at(Fl::event_x()) == Drag::None ? FL_CURSOR_DEFAULT : FL_CURSOR_WE);
-        if (selection_listener && selection() != drag_from) selection_listener();
+        if (selection_listener && (section || selection() != drag_from)) selection_listener();
         return 1;
+    }
     }
     return Fl_Widget::handle(event);
 }
@@ -183,6 +214,7 @@ void Waveform::draw(){
         fl_color(fl_color_average(DENIM, color(), 0.14f));
         fl_rectf(begin_x, y(), end_x - begin_x, wh);
     }
+    draw_sections();
 
     // Bars as loud as each bit of it, like the card window's clip
     // (ClipWave) but thinner, for more detail: washed denim, and the
@@ -218,6 +250,33 @@ void Waveform::draw(){
     fl_pop_clip();
 
     draw_axis(y() + wh);
+}
+
+// Gold behind the parts that are transcribed, stronger where they're also
+// selected, with a solid line along the bottom, which shows under the
+// selection too
+void Waveform::draw_sections(){
+    if (!sections_) return;
+    const int wh = wave_h();
+    const Fl_Color plain = fl_color_average(STITCH_GOLD, color(), 0.28f);
+    const Fl_Color selected = fl_color_average(STITCH_GOLD, fl_color_average(DENIM, color(), 0.14f), 0.4f);
+    for (const TranscribedSection& section : *sections_){
+        // A pixel short on the right, so two in a row stay two
+        const int from = x_of(section.begin), to = std::max(from + 1, x_of(section.end) - 1);
+        fl_color(plain);
+        fl_rectf(from, y(), to - from, wh);
+        const int both_from = std::max(from, x_of(sel_begin)), both_to = std::min(to, x_of(sel_end));
+        if (both_from < both_to){
+            fl_color(selected);
+            fl_rectf(both_from, y(), both_to - both_from, wh);
+        }
+    }
+    // After all of them, so one that overlaps doesn't cover another's
+    fl_color(STITCH_GOLD);
+    for (const TranscribedSection& section : *sections_){
+        const int from = x_of(section.begin), to = std::max(from + 1, x_of(section.end) - 1);
+        fl_rectf(from, y() + wh - 1 - SECTION_LINE_H, to - from, SECTION_LINE_H);
+    }
 }
 
 // Ticks every whole number of seconds, counted back from "now" on the
