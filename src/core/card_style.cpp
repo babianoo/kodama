@@ -152,10 +152,8 @@ static std::string sections_word(const Has& has){
 // The sentence's audio is beside it, or beside the word if there's no
 // sentence. The pitch accent is there a second time for a word with
 // several: the CSS shows the first on the reading, and the rest here.
-static std::string sections_back(const Has& has){
-    std::string text = "<div class=\"k-back\">\n"
-                       "{{#Sentence}}<div class=\"k-sentence\">{{Sentence}}{{Audio}}</div>{{/Sentence}}\n"
-                       "<div class=\"k-entry\">\n"
+static std::string sections_entry(const Has& has){
+    std::string text = "<div class=\"k-entry\">\n"
                        "<div class=\"k-word\">\n";
     text += sections_word(has);
     if (has.word_audio) text += "{{Word audio}}";
@@ -164,8 +162,23 @@ static std::string sections_back(const Has& has){
     return text + "</div>\n"
                   "{{#Meaning}}<div class=\"k-meaning\">{{Meaning}}</div>{{/Meaning}}\n"
                   "{{#Picture}}<div class=\"k-picture\">{{Picture}}</div>{{/Picture}}\n"
-                  "</div>\n"
                   "</div>\n";
+}
+
+// Anki plays a card's audio in the order the template has it, so the word's
+// section comes first, for the word to be heard before the sentence. The
+// sentence is still shown above it: "order" moves it there.
+static std::string sections_back(const Has& has){
+    return "<div class=\"k-back\">\n" + sections_entry(has)
+         + "{{#Sentence}}<div class=\"k-sentence\" style=\"order: -1;\">{{Sentence}}{{Audio}}</div>{{/Sentence}}\n"
+           "</div>\n";
+}
+
+// What it was at first, when the sentence was heard before the word
+static std::string old_sections_back(const Has& has){
+    return "<div class=\"k-back\">\n"
+           "{{#Sentence}}<div class=\"k-sentence\">{{Sentence}}{{Audio}}</div>{{/Sentence}}\n"
+         + sections_entry(has) + "</div>\n";
 }
 
 static constexpr const char* SECTIONS_CSS = R"css(/* The app's font, which it puts in Anki's media folder */
@@ -498,11 +511,13 @@ std::optional<CardLook> updated_look(const CardLook& now, CardStyle style, Langu
     for (CardStyle made : ALL_CARD_STYLES)
         for (bool word_audio : {false, true})
             for (bool pitch_accent : {false, true}){
-                const CardLook look = make_look(made, language, {.reading = has_card_part(language, CardPart::Reading),
-                                                                 .word_audio = word_audio, .pitch_accent = pitch_accent});
+                const Has has{.reading = has_card_part(language, CardPart::Reading), .word_audio = word_audio,
+                              .pitch_accent = pitch_accent};
+                const CardLook look = make_look(made, language, has);
                 front_ours = front_ours || same_text(now.front, look.front);
                 css_ours = css_ours || same_text(now.css, look.css);
                 if (same_text(now.back, look.back)) back_style = made;
+                if (same_text(now.back, old_sections_back(has))) back_style = CardStyle::Sections;
             }
 
     CardLook wanted = now;

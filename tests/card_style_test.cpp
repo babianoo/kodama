@@ -65,6 +65,9 @@ static void test_looks(){
                     CHECK(has(look.front + look.back, ("{{" + field + "}}").c_str()));
                 // The same on every system
                 CHECK(!has(look.front + look.back + look.css, "\r"));
+                // Anki plays them in this order: the word, then the sentence
+                CHECK(look.back.find("{{Word audio}}") == std::string::npos
+                      || look.back.find("{{Word audio}}") < look.back.find("{{Audio}}"));
                 CHECK(std::ranges::count(look.css, '{') == std::ranges::count(look.css, '}'));
             }
         }
@@ -105,6 +108,25 @@ static void test_update(){
     CHECK(updated_look(half, CardStyle::Sections, JA, fields) == sections);
     // And back again
     CHECK(updated_look(sections, CardStyle::Classic, JA, fields) == classic);
+
+    // The first back of this look, which played the sentence before the
+    // word, is brought up to date, also with the user's own CSS
+    CardLook sentence_first = sections;
+    sentence_first.back =
+        "<div class=\"k-back\">\n"
+        "{{#Sentence}}<div class=\"k-sentence\">{{Sentence}}{{Audio}}</div>{{/Sentence}}\n"
+        "<div class=\"k-entry\">\n<div class=\"k-word\">\n"
+        "{{#Reading}}{{Word}}<span class=\"k-reading\">【{{#Pitch accent}}{{Pitch accent}}{{/Pitch accent}}"
+        "{{^Pitch accent}}{{Reading}}{{/Pitch accent}}】</span>{{/Reading}}\n"
+        "{{^Reading}}{{#Pitch accent}}{{Pitch accent}}{{/Pitch accent}}{{^Pitch accent}}{{Word}}{{/Pitch accent}}{{/Reading}}\n"
+        "{{Word audio}}{{^Sentence}}{{Audio}}{{/Sentence}}\n"
+        "{{#Pitch accent}}<div class=\"k-also\">{{Pitch accent}}</div>{{/Pitch accent}}\n</div>\n"
+        "{{#Meaning}}<div class=\"k-meaning\">{{Meaning}}</div>{{/Meaning}}\n"
+        "{{#Picture}}<div class=\"k-picture\">{{Picture}}</div>{{/Picture}}\n</div>\n</div>\n";
+    CHECK(updated_look(sentence_first, CardStyle::Sections, JA, fields) == sections);
+    sentence_first.css += ".card { color: red; }";
+    const std::optional<CardLook> own_css = updated_look(sentence_first, CardStyle::Sections, JA, fields);
+    CHECK(own_css && own_css->back == sections.back && own_css->css == sentence_first.css);
 
     // One without the later fields gets the look without them, and shows
     // them once it has them
