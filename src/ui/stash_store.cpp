@@ -68,6 +68,25 @@ void StashStore::add_line(const std::string& id, const TranscribedSection& secti
     changed();
 }
 
+void StashStore::remove_line(const std::string& id, const TranscribedSection& section){
+    const auto entry = std::ranges::find(entries_, id, &StashEntry::id);
+    if (entry == entries_.end()) return;
+    // From all of them put together, as the window showed them. The file may
+    // still have what this one was transcribed again in place of, which
+    // would be back the next time it's opened.
+    std::vector<TranscribedSection> lines = transcribed_sections(*entry);
+    if (!remove_section(lines, section.begin, section.end, static_cast<size_t>(entry->rate / 10))) return;
+    try {
+        set_stash_lines(dir_, id, lines);
+        entry->lines = std::move(lines);
+        entry->transcript.clear();
+        entry->transcript_unsure.clear();
+    } catch (const std::exception& e){
+        std::cerr << std::format("Couldn't delete a transcript of the stashed line {}: {}\n", id, e.what());
+    }
+    changed();
+}
+
 void StashStore::add_translation(const std::string& id, const SavedTranslation& translation){
     const auto entry = std::ranges::find(entries_, id, &StashEntry::id);
     if (entry == entries_.end()) return;

@@ -39,8 +39,9 @@ class Fl_Widget;
 //
 // What's been transcribed stays highlighted on the waveform. Clicking such a
 // section, or selecting it again, brings its text back without
-// transcribing it; Enter then transcribes it again. The text stays while the
-// selection is changed otherwise, e.g. trimmed for a card.
+// transcribing it; Enter then transcribes it again, and Delete deletes its
+// text and the highlight. The text stays while the selection is changed
+// otherwise, e.g. trimmed for a card.
 //
 // Subtitles (an .srt or .ass file) can be imported with the Subtitles
 // button. They're then shown under the waveform, and kept for the next
@@ -84,6 +85,8 @@ public:
 
     // Called with each section once it's transcribed
     void on_transcribed(std::function<void(const TranscribedSection&)> listener){ transcribed_listener = std::move(listener); }
+    // Called with each section the user deletes
+    void on_deleted(std::function<void(const TranscribedSection&)> listener){ deleted_listener = std::move(listener); }
 
     // Shows audio, rate a second, in place of what there was, with the last
     // selection_seconds of it selected. Cancels a transcription of what
@@ -158,6 +161,7 @@ private:
     std::function<void()> anki_listener;
     std::function<void()> text_listener;
     std::function<void(const TranscribedSection&)> transcribed_listener;
+    std::function<void(const TranscribedSection&)> deleted_listener;
 
     // Created with new in the constructor and added to the window, which
     // deletes them when it dies
@@ -240,6 +244,10 @@ private:
     // Shows the selected section's text, if one is selected and it isn't
     // the one shown
     void show_selected_section();
+    // Deletes the selected section, and its text if that's what is shown.
+    // The selection stays, to transcribe it again. Returns false if none is
+    // selected.
+    bool delete_selected_section();
     // Shows the Transcribe, Add to Anki and Translate buttons as they
     // should be now
     void refresh_buttons();
@@ -250,6 +258,9 @@ private:
     void show_transcript();
     // Shows whisper_text, with the words it wasn't sure of highlighted
     void show_whisper_text();
+    // Says which subtitles there are in subtitle_info, and how to sync them
+    // if they aren't
+    void show_subtitles_name();
     // Asks for a subtitle file and imports it
     void import_subtitles();
     void remove_subtitles();

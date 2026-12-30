@@ -182,6 +182,12 @@ void set_stash_transcript(const std::filesystem::path& dir, std::string_view id,
 void add_stash_line(const std::filesystem::path& dir, std::string_view id, const TranscribedSection& section);
 void add_stash_translation(const std::filesystem::path& dir, std::string_view id, const SavedTranslation& translation);
 
+// Saves lines as all that's transcribed of the line with id, in place of
+// its lines and its transcript, e.g. transcribed_sections() without one that
+// was deleted. What it opens with selected stays. Throws like
+// set_stash_transcript().
+void set_stash_lines(const std::filesystem::path& dir, std::string_view id, std::span<const TranscribedSection> lines);
+
 // entry's thumbnail, or an empty Image if it has none or it can't be read
 Image load_stash_thumbnail(const std::filesystem::path& dir, const StashEntry& entry);
 

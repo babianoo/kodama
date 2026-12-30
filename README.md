@@ -341,10 +341,11 @@ the desktop's screenshot portal (xdg-desktop-portal), which:
    What's been transcribed stays gold on the waveform, also in the next
    capture if it's still in the buffer. Click it to select it and get its
    text back without transcribing it again; **Enter** then does it again,
-   e.g. with another model. What you drag snaps to its edges: hold
-   **Ctrl** to stop that. A line transcribed inside a longer one is a
-   deeper gold, and clicking there gets that one. The text stays when you trim the selection, e.g.
-   to cut a pause off a card's audio.
+   e.g. with another model, and **Del** deletes its text and the gold, also
+   from the stash if it's a stashed line. What you drag snaps to its edges:
+   hold **Ctrl** to stop that. A line transcribed inside a longer one is a
+   deeper gold, and clicking there gets that one. The text stays when you
+   trim the selection, e.g. to cut a pause off a card's audio.
 4. Double-click a word in the transcript, or drag over it, to look it up.
    Japanese has no spaces, so the dictionary is used to find where the word
    starts and ends, with its ending: 悩んでた, not only 悩. When it gets that

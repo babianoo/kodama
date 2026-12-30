@@ -362,6 +362,16 @@ void add_stash_translation(const fs::path& dir, std::string_view id, const Saved
     });
 }
 
+void set_stash_lines(const fs::path& dir, std::string_view id, std::span<const TranscribedSection> lines){
+    change_info(dir, id, [&](json& info){
+        json saved = json::array();
+        for (const TranscribedSection& section : lines) saved.push_back(line_json(section));
+        info["lines"] = std::move(saved);
+        info["transcript"] = "";
+        info["transcript_unsure"] = json::array();
+    });
+}
+
 Image load_stash_thumbnail(const fs::path& dir, const StashEntry& entry){
     if (!plain_name(entry.id) || !entry.screenshot_error.empty()) return {};
     try {

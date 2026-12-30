@@ -36,6 +36,15 @@ static void test_adding(){
     CHECK(s.size() == 4);
 }
 
+static void test_removing(){
+    std::vector<TranscribedSection> s{section(100, 300, "ab"), section(100, 200, "a"), section(200, 300, "b")};
+    // Only the one with those edges, or about: not the longer one it's in
+    CHECK(remove_section(s, 95, 205, 10));
+    CHECK(s.size() == 2 && s[0].transcript.text == "ab" && s[1].transcript.text == "b");
+    CHECK(!remove_section(s, 95, 205, 10) && s.size() == 2);
+    CHECK(remove_section(s, 100, 300, 10) && remove_section(s, 200, 300, 10) && s.empty());
+}
+
 static void test_finding(){
     const std::vector<TranscribedSection> s{section(100, 200, "a"), section(100, 300, "ab"), section(104, 204, "a2")};
     CHECK(section_with(s, 100, 200, 10)->transcript.text == "a");
@@ -101,6 +110,16 @@ static void test_memory(){
     later = memory.within(1000, 1000, JA);
     CHECK(later.size() == 1 && later[0].transcript.text == "A");
 
+    // Deleted in another capture, which has it elsewhere. One in another
+    // language there stays.
+    memory.add(section(300, 400, "b"), 1000, JA, 10);
+    memory.add(section(300, 400, "es b"), 1000, Language::Spanish, 10);
+    memory.remove(section(195, 300, "b"), 1100, JA, 10);
+    later = memory.within(1000, 1000, JA);
+    CHECK(later.size() == 1 && later[0].transcript.text == "A");
+    CHECK(memory.within(1300, 1000, Language::Spanish).size() == 1);
+    memory.remove(section(300, 400, "es b"), 1000, Language::Spanish, 10);
+
     // Gone with its sound
     memory.forget_before(1100);
     CHECK(memory.within(1000, 1000, JA).size() == 1 && memory.within(1000, 1000, Language::Spanish).empty());
@@ -110,6 +129,7 @@ static void test_memory(){
 
 int main(){
     test_adding();
+    test_removing();
     test_memory();
     test_finding();
     test_levels();

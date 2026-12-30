@@ -36,6 +36,8 @@ struct LineKeeper {
     std::function<void()> unstash;
     // Called with each part once it's transcribed
     std::function<void(const TranscribedSection&)> transcribed;
+    // Called with a transcribed part the user deleted
+    std::function<void(const TranscribedSection&)> deleted;
     // Called with each translation of its text, heard or read
     std::function<void(const SavedTranslation&)> translated;
 };

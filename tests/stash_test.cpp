@@ -227,6 +227,17 @@ int main(){
         e = read();
         CHECK(opening_text(e) == "最後だ" && transcribed_sections(e).size() == 3);
 
+        // Deleted: neither it nor what it was at first is there, the others
+        // are, and it still opens there
+        std::vector<TranscribedSection> rest = transcribed_sections(e);
+        CHECK(remove_section(rest, 2810, 4800, 100));
+        set_stash_lines(dir, added.id, rest);
+        e = read();
+        CHECK(opening_text(e).empty() && transcribed_sections(e).size() == 2 && e.transcript.empty());
+        CHECK((opening_selection(e) == std::pair<size_t, size_t>{2810, 4800}));
+        CHECK(e.lines.size() == 2 && e.lines[0].transcript.unsure.size() == 1 && e.lines[1].transcript.text == "中");
+        CHECK(e.translations.size() == 2);
+
         // Stashed from the capture window, it opens as it was there
         with.time = 1793012600;
         with.selection = {100, 1100};

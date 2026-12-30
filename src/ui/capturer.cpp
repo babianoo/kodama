@@ -228,6 +228,9 @@ Capture Capturer::take(){
             // It may have been turned off since, which forgets it all
             if (recording()) heard.add(section, start, language, AudioPane::section_slack(AudioBuffer::SAMPLE_RATE));
         };
+        capture.keeper.deleted = [this, start, language = capture.language](const TranscribedSection& section){
+            heard.remove(section, start, language, AudioPane::section_slack(AudioBuffer::SAMPLE_RATE));
+        };
         capture.rate = AudioBuffer::SAMPLE_RATE;
         seconds = static_cast<double>(capture.audio.size()) / AudioBuffer::SAMPLE_RATE;
     }
@@ -336,6 +339,7 @@ LineKeeper Capturer::keeper_of(const std::string& id){
         },
         // Saved beside it, unless it's gone meanwhile
         .transcribed = [this, id](const TranscribedSection& section){ stash.add_line(id, section); },
+        .deleted = [this, id](const TranscribedSection& section){ stash.remove_line(id, section); },
         .translated = [this, id](const SavedTranslation& translation){ stash.add_translation(id, translation); },
     };
 }

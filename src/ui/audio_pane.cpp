@@ -86,6 +86,7 @@ AudioPane::AudioPane(int x, int y, int w, SettingsStore& settings, SharedTranscr
         refresh_selection();
         show_selected_section();
     });
+    waveform->on_delete([this]{ return delete_selected_section(); });
 
     // The subtitles' part, hidden until there are some. The rest is
     // where it is without it, and moved down when it's shown.
@@ -244,8 +245,7 @@ void AudioPane::open(std::vector<float> new_audio, int new_rate, int selection_s
             subtitle_track->sync(std::nullopt);
             show_sync_time();
         }
-        subtitle_info->copy_label(std::format("{} · {} lines{}", label_text(subtitles_name), subtitles.size(),
-                                              video_minus_clock ? "" : " · Transcribe a line to sync them").c_str());
+        show_subtitles_name();
     }
 
     if (audio.empty())
@@ -468,6 +468,31 @@ void AudioPane::show_selected_section(){
     refresh_buttons();
 }
 
+bool AudioPane::delete_selected_section(){
+    const TranscribedSection* const selected = selected_section();
+    if (!selected) return false;
+    // A copy: it's about to go
+    const TranscribedSection section = *selected;
+    remove_section(sections, section.begin, section.end, section_slack(rate_));
+    waveform->redraw();
+
+    // Otherwise the text is of another, or of this one being transcribed
+    // again
+    if (shown_section == std::pair(section.begin, section.end)){
+        shown_section = {};
+        whisper_text = {};
+        subtitle_text.clear();
+        whisper_btn->hide();
+        subtitle_track->highlight(0, 0);
+        if (!subtitles.empty()) show_subtitles_name();
+        panels_->show_note(transcribing ? "Transcribing..."
+                                        : "Deleted. Press Enter to turn the selection into text again.");
+    }
+    refresh_buttons();
+    if (deleted_listener) deleted_listener(section);
+    return true;
+}
+
 void AudioPane::on_job_done(void* data){
     // unique_ptr so result is deleted when this returns
     std::unique_ptr<JobResult> result(static_cast<JobResult*>(data));
@@ -583,6 +608,12 @@ void AudioPane::use_subtitle_line(size_t index){
     refresh_buttons();
 }
 
+void AudioPane::show_subtitles_name(){
+    subtitle_info->copy_label(std::format("{} · {} lines{}", label_text(subtitles_name), subtitles.size(),
+                                          video_minus_clock ? "" : " · Transcribe a line to sync them").c_str());
+    subtitle_info->redraw();
+}
+
 void AudioPane::import_subtitles(){
     Fl_Native_File_Chooser chooser;
     chooser.title("Import Subtitles");
@@ -611,8 +642,7 @@ void AudioPane::import_subtitles(){
     subtitle_track->lines(&subtitles);
     subtitle_track->sync(std::nullopt);
     show_sync_time();
-    subtitle_info->copy_label(std::format("{} · {} lines · Transcribe a line to sync them", label_text(subtitles_name),
-                                          subtitles.size()).c_str());
+    show_subtitles_name();
     show_subtitle_area(true);
 
     // The transcript shown already is looked for in them

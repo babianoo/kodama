@@ -46,6 +46,11 @@ public:
     // that changed it, or clicks a section, selected already or not
     void on_selection(std::function<void()> listener) { selection_listener = std::move(listener); }
 
+    // Called when Delete is pressed in the window, whatever has the focus,
+    // unless that uses the key itself. It says whether there was something
+    // to delete.
+    void on_delete(std::function<bool()> listener) { delete_listener = std::move(listener); }
+
     // Draws a line at sample, or none if it's past the end
     void playhead(size_t sample);
     void hide_playhead() { playhead(static_cast<size_t>(-1)); }
@@ -65,6 +70,7 @@ private:
     size_t sel_begin = 0, sel_end = 0;
     size_t playhead_at = static_cast<size_t>(-1);
     std::function<void()> selection_listener;
+    std::function<bool()> delete_listener;
     const std::vector<TranscribedSection>* sections_ = nullptr;
 
     // What a drag is doing

@@ -23,9 +23,15 @@ const TranscribedSection* section_with(std::span<const TranscribedSection> secti
 }
 
 void add_section(std::vector<TranscribedSection>& sections, TranscribedSection section, size_t slack){
-    if (const TranscribedSection* same = section_with(sections, section.begin, section.end, slack))
-        sections.erase(sections.begin() + (same - sections.data()));
+    remove_section(sections, section.begin, section.end, slack);
     sections.push_back(std::move(section));
+}
+
+bool remove_section(std::vector<TranscribedSection>& sections, size_t begin, size_t end, size_t slack){
+    const TranscribedSection* const found = section_with(sections, begin, end, slack);
+    if (!found) return false;
+    sections.erase(sections.begin() + (found - sections.data()));
+    return true;
 }
 
 std::vector<int> section_levels(std::span<const TranscribedSection> sections){
@@ -75,11 +81,15 @@ size_t snapped(std::span<const TranscribedSection> sections, size_t sample, size
 }
 
 void SectionMemory::add(const TranscribedSection& section, std::uint64_t start, Language language, size_t slack){
+    remove(section, start, language, slack);
+    kept.push_back({start + section.begin, start + section.end, language, section.transcript});
+}
+
+void SectionMemory::remove(const TranscribedSection& section, std::uint64_t start, Language language, size_t slack){
     const std::uint64_t begin = start + section.begin, end = start + section.end;
     std::erase_if(kept, [&](const Kept& k){
         return k.language == language && distance(k.begin, begin) <= slack && distance(k.end, end) <= slack;
     });
-    kept.push_back({begin, end, language, section.transcript});
 }
 
 std::vector<TranscribedSection> SectionMemory::within(std::uint64_t start, size_t length, Language language) const {

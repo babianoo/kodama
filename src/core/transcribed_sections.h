@@ -29,6 +29,10 @@ void add_section(std::vector<TranscribedSection>& sections, TranscribedSection s
 const TranscribedSection* section_with(std::span<const TranscribedSection> sections, size_t begin, size_t end,
                                        size_t slack);
 
+// Takes the one section_with() finds out of sections, e.g. because the user
+// deleted it. Returns whether there was one.
+bool remove_section(std::vector<TranscribedSection>& sections, size_t begin, size_t end, size_t slack);
+
 // How many others each of sections is drawn on top of, by its index: 0 for
 // one on its own, 1 for a line inside a longer one, and so on. The shorter
 // of two that overlap is always the higher one, so each can be seen.
@@ -54,6 +58,9 @@ public:
     // Keeps section, of a capture in language whose first sample is at
     // position start. slack is as in add_section().
     void add(const TranscribedSection& section, std::uint64_t start, Language language, size_t slack);
+    // Forgets section, which was deleted in such a capture, so the next one
+    // doesn't have it either
+    void remove(const TranscribedSection& section, std::uint64_t start, Language language, size_t slack);
     // Those in language that are wholly in a capture that's length samples
     // from position start, with their edges in it. One that's cut off would
     // say more than is heard.

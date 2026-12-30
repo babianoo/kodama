@@ -197,6 +197,11 @@ int Waveform::handle(int event){
         if (selection_listener && (section || selection() != drag_from)) selection_listener();
         return 1;
     }
+
+    case FL_SHORTCUT:
+        // Not in the middle of a drag, when what's selected is changing
+        if (Fl::event_key() != FL_Delete || Fl::event_state(FL_SHIFT | FL_CTRL | FL_ALT | FL_META)) break;
+        return drag == Drag::None && delete_listener && delete_listener() ? 1 : 0;
     }
     return Fl_Widget::handle(event);
 }

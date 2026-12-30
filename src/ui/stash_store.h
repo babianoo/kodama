@@ -51,6 +51,9 @@ public:
     // there already. Never throw, and leave a line that's gone alone, like
     // finish_transcribing().
     void add_line(const std::string& id, const TranscribedSection& section);
+    // Takes out a part that was deleted in the capture window, also the one
+    // transcribed when it was stashed. Never throws, like add_line().
+    void remove_line(const std::string& id, const TranscribedSection& section);
     void add_translation(const std::string& id, const SavedTranslation& translation);
     // Why the last stash failed, e.g. with the buffer off. Empty if it
     // worked. Pressed while watching, it can't be said in a dialog.

@@ -126,6 +126,9 @@ CaptureWindow::CaptureWindow(SettingsStore& settings, SharedTranscriber& transcr
     audio->on_transcribed([this](const TranscribedSection& section){
         if (keeper && keeper->transcribed) keeper->transcribed(section);
     });
+    audio->on_deleted([this](const TranscribedSection& section){
+        if (keeper && keeper->deleted) keeper->deleted(section);
+    });
 
     screen = std::make_unique<ScreenPane>(MARGIN, PANE_Y, inner_w, settings, translations);
     screen->on_add_to_anki([this]{ add_to_anki(); });
@@ -345,12 +348,14 @@ void CaptureWindow::stash_line(){
         }
         LineKeeper stashed = capture.stash(line);
         // What it was kept by goes on, e.g. for the next capture it's in
-        if (keeper->transcribed)
-            stashed.transcribed = [before = keeper->transcribed, now = std::move(stashed.transcribed)]
-                                  (const TranscribedSection& section){
+        const auto both = [](const auto& before, const auto& now){
+            return [before, now](const TranscribedSection& section){
                 before(section);
                 now(section);
             };
+        };
+        if (keeper->transcribed) stashed.transcribed = both(keeper->transcribed, stashed.transcribed);
+        if (keeper->deleted) stashed.deleted = both(keeper->deleted, stashed.deleted);
         *keeper = std::move(stashed);
     } catch (const std::exception& e){
         // Modal: waits for OK before returning

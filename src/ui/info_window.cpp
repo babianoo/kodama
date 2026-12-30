@@ -172,8 +172,9 @@ Page capturing(const Settings& s, const Keys& k){
     p.bullet("Double-click a word in the text, or drag over it, to look it up. Inflected words are found too: 悩んでた "
              "finds 悩む.");
     p.bullet("What's been transcribed stays gold on the waveform, also in the next capture while it's still in the "
-             "buffer. Click it to get its text back without transcribing it again. What you drag snaps to its "
-             "edges; hold [Ctrl] to stop that. A line inside a longer one is a deeper gold, with its own text.");
+             "buffer. Click it to get its text back without transcribing it again, or to delete it with [Del]. What "
+             "you drag snaps to its edges; hold [Ctrl] to stop that. A line inside a longer one is a deeper gold, "
+             "with its own text.");
     const char* const translator = API_NAMES[static_cast<size_t>(s.api.line_translator)];
     p.bullet(translates_by_itself(s)
                  ? std::format("The line is translated by {} as soon as it's there. Untick Translate automatically in "
@@ -316,6 +317,7 @@ Page shortcuts(const Keys& k){
     p.bullet("[Esc] cancels turning it into text or reading it, or else closes the window.");
     p.bullet("[Ctrl+T] translates the whole line.");
     p.bullet("[Ctrl+N] makes a card.");
+    p.bullet("[Del] deletes the text of the selected line, if it's been transcribed.");
     p.bullet("[Ctrl+S] stashes the line, to look at later.");
     p.end_list();
 
