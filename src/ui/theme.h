@@ -35,7 +35,8 @@ inline constexpr Fl_Color DENIM = FL_FREE_COLOR + 4;
 inline constexpr Fl_Color WASHED_DENIM = FL_FREE_COLOR + 5;
 // The word picked, a card made
 inline constexpr Fl_Color COGNAC = FL_FREE_COLOR + 6;
-// Jeans' top-stitching: small details only, never text
+// Jeans' top-stitching: small details only, never text. Mixed into what's
+// behind them, the parts of the waveform that are transcribed.
 inline constexpr Fl_Color STITCH_GOLD = FL_FREE_COLOR + 7;
 // Behind words whisper isn't sure of
 inline constexpr Fl_Color UNSURE_TINT = FL_FREE_COLOR + 8;

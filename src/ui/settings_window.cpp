@@ -151,8 +151,10 @@ static size_t index_of(const WhisperModel& model){
 }
 
 SettingsWindow::SettingsWindow(SettingsStore& settings, HistoryStore& history, ModelDownloader& downloader,
-                               Capturer& capturer, DictionaryUpdater& dictionary)
-    : settings(settings), history(history), downloader(downloader), capturer(capturer), dictionary(dictionary){
+                               Capturer& capturer, DictionaryUpdater& dictionary,
+                               FrequencyDownloader& frequencies)
+    : settings(settings), history(history), downloader(downloader), capturer(capturer), dictionary(dictionary),
+      frequencies(frequencies){
     // win is the current group here, like in MainWindow
 
     // Its own group so the radio buttons only deselect each other
@@ -212,7 +214,8 @@ SettingsWindow::SettingsWindow(SettingsStore& settings, HistoryStore& history, M
         controller->on_connected = [this]{ refresh_controller(); };
     refresh_controller();
     dictionary_listener = dictionary.add_listener([this]{ refresh_sources(); });
-    frequencies = std::make_unique<FrequencyDownloader>(shown_language, [this]{ refresh_sources(); });
+    frequencies.on_change([this]{ refresh_sources(); });
+    frequencies.look();
 }
 
 SettingsWindow::~SettingsWindow(){
@@ -226,11 +229,16 @@ SettingsWindow::~SettingsWindow(){
     downloader.remove_listener(downloader_listener);
     settings.remove_listener(settings_listener);
     dictionary.remove_listener(dictionary_listener);
+    frequencies.on_change(nullptr);
     if (ControllerListener* controller = capturer.controller()) controller->on_connected = nullptr;
 }
 
-// The language being learnt. The DeepL key with an eye button on its right, and whether captures are
-// translated by themselves. Then how many searches to keep, with the
+// Who can translate lines, in translator_choice's order
+static constexpr Api TRANSLATORS[] = {Api::MyMemory, Api::DeepL};
+
+// The language being learnt. Who translates captures, whether they're
+// translated by themselves, the DeepL key with an eye button on its right,
+// and the email address for MyMemory. Then how many searches to keep, with the
 // button that clears them and how many there are. Then the mouse wheel's
 // scroll speed, whether the theme is dark, and whether stashed lines are
 // kept after a card is made from them.
@@ -251,6 +259,25 @@ void SettingsWindow::add_general_settings(int x, int w){
             "than Japanese are experimental. Their dictionary is downloaded when you first pick them.");
     y += ROW_H + GROUP_GAP;
 
+    Fl_Box* translator_label = row_label(left, y, "Translate with");
+    translator_choice = new Fl_Choice(box_x, y, 140, PILL_H);
+    for (Api api : TRANSLATORS) translator_choice->add(API_NAMES[static_cast<size_t>(api)]);
+    translator_choice->value(static_cast<int>(std::ranges::find(TRANSLATORS, settings.get().api.line_translator)
+                                              - std::begin(TRANSLATORS)));
+    translator_choice->clear_visible_focus();
+    translator_choice->callback(on_translator, this);
+    set_tip({translator_label, translator_choice},
+            "Who translates the lines you capture or stash, and text read on the screen.\nMyMemory needs no key. "
+            "DeepL translates better, but needs one, which is free.\nA line that's been translated keeps its "
+            "translation, so it doesn't count twice.");
+    y += ROW_H;
+
+    auto_translate_check = new Fl_Check_Button(box_x, y, right - box_x, PILL_H, "Translate automatically");
+    auto_translate_check->clear_visible_focus();
+    auto_translate_check->callback(on_auto_translate, this);
+    refresh_auto_translate();
+    y += ROW_H;
+
     Fl_Box* key_label = row_label(left, y, "DeepL API key");
     // Same height as the search bar; the button is square, like the gear
     const int eye_x = right - PILL_H;
@@ -259,7 +286,7 @@ void SettingsWindow::add_general_settings(int x, int w){
     // On every keystroke, so the key is in use as soon as it's typed
     key_input->when(FL_WHEN_CHANGED);
     key_input->callback(on_key_changed, this);
-    set_tip({key_label, key_input}, "If empty, the DEEPL_API_KEY environment variable is used.");
+    set_tip({key_label, key_input}, "For translating with DeepL. If empty, the DEEPL_API_KEY environment variable is used.");
 
     key_visibility_btn = new Fl_Button(eye_x, y, PILL_H, PILL_H);
     key_visibility_btn->box(FL_ROUND_UP_BOX);    // Round, like the gear
@@ -268,12 +295,14 @@ void SettingsWindow::add_general_settings(int x, int w){
     set_key_hidden(true);
     y += ROW_H;
 
-    auto_translate_check = new Fl_Check_Button(box_x, y, right - box_x, PILL_H, "Translate automatically");
-    auto_translate_check->value(settings.get().api.auto_translate);
-    auto_translate_check->clear_visible_focus();
-    auto_translate_check->callback(on_auto_translate, this);
-    set_tip({auto_translate_check}, "Sends each transcript and screen text to DeepL as soon as it's there, which "
-                                    "counts towards the key's quota.\nOff, only Translate (Ctrl+T) does.");
+    Fl_Box* email_label = row_label(left, y, "MyMemory email");
+    email_input = new ClipboardInput(box_x, y, right - box_x, PILL_H);
+    email_input->value(settings.get().api.mymemory_email.c_str());
+    email_input->when(FL_WHEN_CHANGED);
+    email_input->callback(on_email_changed, this);
+    set_tip({email_label, email_input},
+            "Optional. MyMemory translates 5,000 characters a day, or 50,000 with an email address it can reach you "
+            "at.\nIt's sent to MyMemory with each text it translates, and to nobody else.");
     y += ROW_H + GROUP_GAP;
 
     Fl_Box* capacity_label = row_label(left, y, "History size");
@@ -351,7 +380,6 @@ void SettingsWindow::refresh_language(){
                       "in film and TV subtitles, lower being more common. A verb's forms count towards it.\nIt also "
                       "puts the words found by an English one in a better order.", frequency_title));
     // Null while the constructor makes it
-    if (frequencies) frequencies->set_language(shown_language);
     // Parts its cards don't have can't be given a field
     for (size_t i = 0; i < CARD_PART_COUNT; ++i){
         if (has_card_part(shown_language, static_cast<CardPart>(i))) field_choices[i]->activate();
@@ -568,11 +596,36 @@ void SettingsWindow::on_key_changed(Fl_Widget*, void* data){
     self->settings.update([self](Settings& s){ s.api.deepl_key = self->key_input->value(); });
 }
 
+void SettingsWindow::on_email_changed(Fl_Widget*, void* data){
+    SettingsWindow* self = static_cast<SettingsWindow*>(data);
+    // As typed: update() trims it, and it's only sent once it's whole
+    self->settings.update([self](Settings& s){ s.api.mymemory_email = self->email_input->value(); });
+}
+
+void SettingsWindow::on_translator(Fl_Widget*, void* data){
+    SettingsWindow* self = static_cast<SettingsWindow*>(data);
+    const Api api = TRANSLATORS[self->translator_choice->value()];
+    self->settings.update([api](Settings& s){ s.api.line_translator = api; });
+    self->refresh_auto_translate();
+}
+
+void SettingsWindow::refresh_auto_translate(){
+    const ApiSettings& api = settings.get().api;
+    const bool deepl = api.line_translator == Api::DeepL;
+    auto_translate_check->value(deepl ? api.auto_translate : api.auto_translate_mymemory);
+    set_tip({auto_translate_check},
+            std::format("Sends each transcript and screen text to {} as soon as it's there, which counts towards {}.\n"
+                        "Off, only Translate (Ctrl+T) does.", API_NAMES[static_cast<size_t>(api.line_translator)],
+                        deepl ? "the key's quota" : "what it translates a day"));
+}
+
 void SettingsWindow::on_auto_translate(Fl_Widget*, void* data){
     SettingsWindow* self = static_cast<SettingsWindow*>(data);
     const bool on = self->auto_translate_check->value();
     // From the next transcript or screen read on
-    self->settings.update([on](Settings& s){ s.api.auto_translate = on; });
+    self->settings.update([on](Settings& s){
+        (s.api.line_translator == Api::DeepL ? s.api.auto_translate : s.api.auto_translate_mymemory) = on;
+    });
 }
 
 void SettingsWindow::on_key_visibility(Fl_Widget*, void* data){
@@ -1468,7 +1521,7 @@ void SettingsWindow::on_dictionary_action(Fl_Widget*, void* data){
 
 void SettingsWindow::on_frequency_action(Fl_Widget*, void* data){
     SettingsWindow* self = static_cast<SettingsWindow*>(data);
-    FrequencyDownloader& frequencies = *self->frequencies;
+    FrequencyDownloader& frequencies = self->frequencies;
     if (frequencies.busy()){
         frequencies.cancel();
     } else if (frequencies.installed()){
@@ -1601,9 +1654,8 @@ static std::vector<TextSpan> credit_spans(const DictionaryInfo* info, const std:
 }
 
 void SettingsWindow::refresh_sources(){
-    // Laying out text needs the window on screen. frequencies is null while
-    // the constructor makes it.
-    if (!win.shown() || !frequencies) return;
+    // Laying out text needs the window on screen
+    if (!win.shown()) return;
     const DictionaryUpdater::State& state = dictionary.state();
     const std::optional<DictionaryInfo>& info = dictionary.installed();
     using Status = DictionaryUpdater::Status;
@@ -1656,8 +1708,8 @@ void SettingsWindow::refresh_sources(){
 
     // The frequency list, like the dictionary
     using FrequencyStatus = FrequencyDownloader::Status;
-    const FrequencyDownloader::State& frequency_state = frequencies->state();
-    const std::optional<FrequencyInfo>& frequency = frequencies->installed();
+    const FrequencyDownloader::State& frequency_state = frequencies.state();
+    const std::optional<FrequencyInfo>& frequency = frequencies.installed();
     frequency_name->copy_label(frequency ? frequency->title.c_str() : "None installed");
     frequency_status->labelcolor(DIM);
     frequency_status->tooltip(nullptr);
@@ -1691,7 +1743,7 @@ void SettingsWindow::refresh_sources(){
                                                    : std::format("From film and TV subtitles, {} MB", source.mb)).c_str());
         }
     }
-    frequency_btn->copy_label(frequencies->busy() ? "Cancel" : frequency ? "Delete" : "Download");
+    frequency_btn->copy_label(frequencies.busy() ? "Cancel" : frequency ? "Delete" : "Download");
     frequency_btn->activate();
     if (frequency_state.status == FrequencyStatus::Loading) frequency_btn->deactivate();
 

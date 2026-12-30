@@ -20,6 +20,7 @@ class FrameStrip;
 class LookupPanels;
 class SettingsStore;
 class TextReader;
+class TranslationMemory;
 class Fl_Box;
 class Fl_Button;
 class Fl_Group;
@@ -53,9 +54,9 @@ public:
     // second.
     static constexpr double UNLOAD_AFTER = 5 * 60;
 
-    // Adds its group to the current group, at x, y, w wide. settings has
-    // to outlive it.
-    ScreenPane(int x, int y, int w, SettingsStore& settings);
+    // Adds its group to the current group, at x, y, w wide. settings and
+    // translations have to outlive it.
+    ScreenPane(int x, int y, int w, SettingsStore& settings, TranslationMemory& translations);
     // Defined in screen_pane.cpp, where the classes in unique_ptrs are
     // complete. Stops the reading still running and waits for it.
     ~ScreenPane();
@@ -101,6 +102,9 @@ public:
     LookupPanels& panels(){ return *panels_; }
     // Which of the frames is picked, -1 for none
     int frame() const { return picked; }
+    // What was read in each frame, with the rectangle as it is now; none
+    // for one that wasn't
+    const std::vector<std::optional<std::string>>& read_texts() const { return texts; }
 
 private:
     // A reading, on a thread of its own. Each one hands its result back

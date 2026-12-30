@@ -1,9 +1,12 @@
 #pragma once
 
 #include <array>
+#include <functional>
 #include <memory>
 #include <string>
 
+#include "core/transcribed_sections.h"
+#include "core/translation_memory.h"
 #include "ui/global_hotkey.h"
 
 // Only pointers and references to these are stored here, so the full
@@ -18,6 +21,8 @@ class SharedTranscriber;
 class StashStore;
 class StashTranscriber;
 struct Capture;
+struct LineKeeper;
+struct StashCapture;
 struct StashEntry;
 
 // Runs the rolling buffer of what the computer plays, from startup until
@@ -104,6 +109,12 @@ private:
     // The same from a controller. Null if it couldn't be set up.
     std::unique_ptr<ControllerListener> controller_listener;
     std::string controller_error_;
+    // What was transcribed of what's still in the buffer, for the next
+    // capture it's in
+    SectionMemory heard;
+    // What was translated in the capture window, so it's never sent twice.
+    // Before the window, which uses it.
+    TranslationMemory translations;
     // Created on the first capture. Not a plain member: constructing a
     // window makes it the current group, and the Capturer is created
     // before the main window.
@@ -124,6 +135,10 @@ private:
     void press(HotkeyAction action);
     // The shortcut the settings have for action, on Windows
     const std::string& wanted_shortcut(HotkeyAction action) const;
+    // Keeps what's done with the stashed line with id beside it
+    LineKeeper keeper_of(const std::string& id);
+    // Stashes a line that's open in the capture window, for its Capture
+    std::function<LineKeeper(const StashCapture&)> stasher();
     // A rising chime if it worked, a low one if not, if the settings say to
     void chime(bool worked);
     // Once the chime has played: closes the output, which ClipPlayer wants
@@ -134,6 +149,7 @@ private:
     // Gives hotkey the shortcuts the settings have, if they're others, and
     // the controller listener its combinations
     void apply_shortcuts();
-    // Every few seconds: switches to the default output if it changed
+    // Every few seconds: switches to the default output if it changed, and
+    // forgets the transcripts of what's no longer in the buffer
     static void on_follow_tick(void* data);
 };

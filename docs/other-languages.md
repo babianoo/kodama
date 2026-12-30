@@ -207,7 +207,7 @@ Steps 1 and 3, with these differences from the plan:
 - **Spanish comes first:** 43 of 218 everyday English words tried are also listed as Spanish, some of them far-fetched: `time` gives `timar`, `bread` gives `brear`. So the words that mean it come below, at most 5, under a line that says so. When there's no Spanish one, up to 10 are listed.
 
 **A frequency list for Spanish**
-- **[doozan's](https://github.com/doozan/spanish_data),** from film and TV subtitles: 24,750 words by their dictionary form, so `es`, `fue` and `era` all count as `ser`. A word's rank is its place in the list, the first one if it's there as a noun and as a verb. It's only downloaded when asked for, like the Japanese one.
+- **[doozan's](https://github.com/doozan/spanish_data),** from film and TV subtitles: 24,750 words by their dictionary form, so `es`, `fue` and `era` all count as `ser`. A word's rank is its place in the list, the first one if it's there as a noun and as a verb. It's downloaded on a switch to Spanish, since its licence is open; the Japanese one only when asked for.
 - **Every row is kept.** The ones without a part of speech (`NOUSAGE`) are mostly names and English words the dictionary doesn't have, but also `a`, the 6th.
 - **Its flaws:** `ella` is second, since every `la` and `las` counts as it, and `sin embargo` isn't in it. For ordering, an expression it doesn't have counts as the 10,000th word, a word as the 60,000th.
 - **It's made again every month,** so the app fetches one month's, by its commit, and checks its SHA-1.

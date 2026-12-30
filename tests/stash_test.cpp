@@ -106,7 +106,7 @@ int main(){
     bool close = line.audio.size() == audio.size();
     for (size_t i = 0; close && i < audio.size(); ++i) close = std::abs(line.audio[i] - audio[i]) < 1.0f / 30000;
     CHECK(close);
-    CHECK(line.selection_seconds == 8);
+    CHECK((line.selection == std::pair<size_t, size_t>{0, audio.size()}) && line.sections.empty());
     CHECK(line.screenshot.width == 320 && line.screenshot.height == 180);
     CHECK(line.screenshot_error.empty());
 
@@ -183,9 +183,70 @@ int main(){
             CHECK(again[1].transcript_error == "No whisper model");
             CHECK(again[1].transcript_unsure.empty());
             const StashedLine loaded = load_stashed(dir, again[2]);
-            CHECK(loaded.transcript.text == "猫が好き");
-            CHECK(loaded.transcript.unsure.size() == 1);
+            CHECK(loaded.sections.size() == 1);
+            CHECK(loaded.sections[0].transcript.text == "猫が好き" && loaded.sections[0].transcript.unsure.size() == 1);
+            CHECK(loaded.sections[0].begin == 0 && loaded.sections[0].end == audio.size());
         }
+    }
+
+    // Parts transcribed in the capture window, before it was stashed and
+    // since, and translations. At 1 kHz, so parts within 100 samples of each
+    // other are the same.
+    {
+        StashCapture with = capture;
+        with.rate = 1000;
+        with.selection_seconds = 2;
+        with.time = 1793012500;
+        with.lines = {{100, 1100, {"前の", {{0, 3, 0.2f}}}}};
+        with.translations = {{"前の", Api::DeepL, "The one before"}};
+        const StashEntry added = stash_line(dir, with);
+        const auto read = [&]{
+            for (const StashEntry& e : list_stash(dir)) if (e.id == added.id) return e;
+            return StashEntry{};
+        };
+        StashEntry e = read();
+        CHECK(e.lines.size() == 1 && e.lines[0].transcript.unsure.size() == 1);
+        CHECK(e.translations == with.translations);
+        // It still opens on its end, which isn't that part
+        CHECK((opening_selection(e) == std::pair<size_t, size_t>{2800, 4800}) && opening_text(e).empty());
+
+        set_stash_transcript(dir, added.id, "最後", "");
+        e = read();
+        CHECK(opening_text(e) == "最後" && transcribed_sections(e).size() == 2);
+
+        // The part transcribed last is what it opens with
+        add_stash_line(dir, added.id, {1500, 2500, {"中", {}}});
+        add_stash_translation(dir, added.id, {"中", Api::MyMemory, "Middle"});
+        e = read();
+        CHECK((opening_selection(e) == std::pair<size_t, size_t>{1500, 2500}) && opening_text(e) == "中");
+        CHECK(e.translations.size() == 2 && e.translations[1].service == Api::MyMemory);
+        CHECK(e.transcript == "最後" && load_stashed(dir, e).sections.size() == 3);
+
+        // The end transcribed again is in place of what it was at first
+        add_stash_line(dir, added.id, {2810, 4800, {"最後だ", {}}});
+        e = read();
+        CHECK(opening_text(e) == "最後だ" && transcribed_sections(e).size() == 3);
+
+        // Stashed from the capture window, it opens as it was there
+        with.time = 1793012600;
+        with.selection = {100, 1100};
+        const StashEntry left = stash_line(dir, with);
+        CHECK(opening_text(left) == "前の");
+        for (const StashEntry& read_back : list_stash(dir))
+            if (read_back.id == left.id) CHECK(read_back.selection == with.selection && opening_text(read_back) == "前の");
+        delete_stashed(dir, left.id);
+
+        // What can't be is left out, and the rest stays
+        std::ofstream(dir / added.id / "stash.json") <<
+            R"({"time": 1793012500, "rate": 1000, "selection_seconds": 2, "version": 1, "selection_begin": "x",
+                "lines": [{"begin": 5, "end": 5, "transcript": "a"}, {"begin": 0, "end": 99999, "transcript": "a"}, 3,
+                          {"begin": 0, "end": 9, "transcript": "ok"}],
+                "translations": [{"text": "ok", "api": "babelfish", "translation": "?"}, {"text": "ok"},
+                                 {"text": "ok", "api": "deepl", "translation": "OK"}]})";
+        e = read();
+        CHECK(e.lines.size() == 1 && e.lines[0].transcript.text == "ok" && !e.selection);
+        CHECK(e.translations.size() == 1 && e.translations[0].translation == "OK");
+        delete_stashed(dir, added.id);
     }
 
     // Never outside the stash

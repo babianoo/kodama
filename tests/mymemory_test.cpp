@@ -80,8 +80,19 @@ static void test_answers(){
     CHECK(!error_for("{}").empty());
 }
 
+static void test_email(){
+    const std::string plain = mymemory_url("猫", Language::Japanese);
+    CHECK(!plain.contains("&de="));
+    CHECK(mymemory_url("猫", Language::Japanese, "me+anki@example.com") == plain + "&de=me%2Banki%40example.com");
+    // Half typed, or not one: MyMemory would refuse to translate
+    for (const char* bad : {"", "me", "me@", "me@example", "me@example.", "me@.com", "@example.com", "a b@example.com",
+                            "a@b@example.com"})
+        CHECK(mymemory_url("猫", Language::Japanese, bad) == plain);
+}
+
 int main(){
     test_pieces();
+    test_email();
     test_answers();
     if (failures == 0) std::puts("All mymemory tests passed");
     return failures;

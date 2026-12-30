@@ -1,18 +1,23 @@
 #include "ui/lookup_panels.h"
 
+#include <algorithm>
 #include <exception>
 #include <format>
 #include <memory>
 #include <thread>
+#include <tuple>
 
 // FLTK
 #include <FL/Fl.H>
 #include <FL/fl_ask.H>
 
 #include "core/deepl.h"
+#include "core/dictionary.h"
 #include "core/lookup_text.h"
 #include "core/word_lookup.h"
 #include "core/settings.h"
+#include "core/translator.h"
+#include "core/word_at.h"
 #include "ui/card_window.h"
 #include "ui/jisho_format.h"
 #include "ui/smooth_scroll.h"
@@ -28,6 +33,8 @@ static constexpr int TEXT_W = 360;
 // press, are smaller and grey.
 static const TextStyle TEXT{FL_HELVETICA, 24};
 static const TextStyle NOTE{FL_HELVETICA, 14, DIM};
+// Under a translation, who made it
+static const TextStyle SMALL_NOTE{FL_HELVETICA, 12, DIM};
 // A word in the text that may be wrong, e.g. one whisper wasn't sure it
 // heard right: on a pale gold, like a highlighter's
 static const TextStyle UNSURE{FL_HELVETICA, 24, INK, UNSURE_TINT};
@@ -46,9 +53,10 @@ static SmoothScroll* card(int x, int y, int w, int h, WrappedText*& view){
     return scroll;
 }
 
-LookupPanels::LookupPanels(int x, int y, int w, int h){
+LookupPanels::LookupPanels(int x, int y, int w, int h, TranslationMemory& translations) : translations(translations){
     text_scroll = card(x, y, TEXT_W, h, text_view);
     text_view->on_select([this]{ look_up_selection(); });
+    text_view->on_double_click([this](size_t offset){ return select_word(offset); });
 
     const int panel_x = x + TEXT_W + GAP;
     lookup_scroll = card(panel_x, y, x + w - panel_x, h, lookup_view);
@@ -73,10 +81,11 @@ void LookupPanels::show_text(const std::string& text, std::span<const UnsureWord
     entries.clear();
     picked = 0;
     keyword.clear();
-    // A lookup still running is of the text there was
+    // A lookup or translation still running is of the text there was
     ++latest;
-    if (unsure.empty()) set_panel({{"Select a word in the text to look it up.", NOTE}});
-    else set_panel({{"Select a word in the text to look it up.\n\n"
+    awaited.reset();
+    if (unsure.empty()) set_panel({{"Double-click a word in the text to look it up, or drag over it.", NOTE}});
+    else set_panel({{"Double-click a word in the text to look it up, or drag over it.\n\n"
                      "Not sure about the highlighted words. Give them a listen.", NOTE}});
     if (change_listener) change_listener();
 }
@@ -90,6 +99,7 @@ void LookupPanels::show_note(const std::string& note){
     picked = 0;
     keyword.clear();
     ++latest;
+    awaited.reset();
     set_panel({});
     if (changed && change_listener) change_listener();
 }
@@ -107,12 +117,44 @@ void LookupPanels::set_panel(const std::vector<TextSpan>& spans){
     lookup_scroll->redraw();
 }
 
+bool LookupPanels::select_word(size_t offset){
+    if (text_.empty() || language_ != Language::Japanese) return false;
+    const auto [run_begin, run_end] = japanese_run_at(text_, offset, 0);
+    if (run_begin == run_end) return false;
+
+    // Like a lookup: opening the dictionary takes a moment the first time
+    const unsigned id = ++latest_word;
+    std::thread([this, id, offset, text = text_]{
+        auto* result = new WordResult{.panels = this, .id = id, .text = text};
+        std::tie(result->begin, result->end) = word_at(text, offset);
+        try {
+            if (const std::shared_ptr<const Dictionary> dictionary = current_dictionary(Language::Japanese))
+                std::tie(result->begin, result->end) = word_in_sentence(*dictionary, text, offset);
+        } catch (const std::exception&){
+            // Then the guess without one will do. Looking it up says why.
+        }
+        Fl::awake(on_word_found, result);
+    }).detach();
+    return true;
+}
+
+void LookupPanels::on_word_found(void* data){
+    // unique_ptr so result is deleted when this returns
+    std::unique_ptr<WordResult> result(static_cast<WordResult*>(data));
+    LookupPanels* self = result->panels;
+    // Another was double-clicked since, or the text changed
+    if (result->id != self->latest_word || result->text != self->text_) return;
+    self->text_view->select(result->begin, result->end);
+    self->look_up_selection();
+}
+
 void LookupPanels::look_up_selection(){
     const std::string selected = lookup_text(text_view->selected_text());
     // Nothing worth a search, or a note selected
     if (selected.empty() || text_.empty()) return;
 
     const unsigned id = ++latest;
+    awaited.reset();
     set_panel({{std::format("Looking up {}...", selected), NOTE}});
 
     // Like the main window's searches: opening the dictionary takes a
@@ -167,34 +209,63 @@ void LookupPanels::pick(int index){
 void LookupPanels::translate(const Settings& settings){
     if (text_.empty()) return;
 
-    std::string key = effective_deepl_key(settings);
-    if (key.empty()){
+    Translator translator = line_translator(settings);
+    // Works without a key too
+    if (show_known_translation(translator.service)) return;
+    if (!translator.ready()){
         // Modal: waits for OK before returning
         fl_alert("%s", DEEPL_NO_KEY);
         return;
     }
-    start_translation(std::move(key));
+    start_translation(std::move(translator));
 }
 
 void LookupPanels::auto_translate(const Settings& settings){
-    if (text_.empty() || !settings.api.auto_translate) return;
-    std::string key = effective_deepl_key(settings);
-    // Translate still says there's none when it's pressed
-    if (!key.empty()) start_translation(std::move(key));
+    if (text_.empty()) return;
+    Translator translator = line_translator(settings);
+    if (show_known_translation(translator.service)) return;
+    if (translates_by_itself(settings)) start_translation(std::move(translator));
 }
 
-void LookupPanels::start_translation(std::string key){
+bool LookupPanels::show_known_translation(Api service){
+    const SavedTranslation* known = translations.find(text_, language_, service);
+    if (!known) return false;
+    show_translation(*known);
+    // It may be from before the line was opened from the stash, e.g. from
+    // the same line on another screenshot
+    if (keep) keep(*known);
+    return true;
+}
+
+void LookupPanels::show_translation(const SavedTranslation& saved){
+    // Takes the panel's place from a lookup still running
+    ++latest;
+    awaited.reset();
+    std::vector<TextSpan> spans{{saved.translation}};
+    // So nobody judges DeepL by it
+    if (saved.service == Api::MyMemory) spans.push_back({"\n\nTranslated by MyMemory", SMALL_NOTE});
+    set_panel(spans);
+}
+
+void LookupPanels::start_translation(Translator translator){
     // Takes the panel's place from a lookup still running. The word
     // looked up is still what a card gets.
-    const unsigned id = ++latest;
+    ++latest;
+    awaited = translator.service;
     set_panel({{"Translating...", NOTE}});
+
+    // Sent already, e.g. Translate pressed again after looking a word up:
+    // its answer is shown when it comes
+    const std::pair<Language, SavedTranslation> job{language_, {text_, translator.service, ""}};
+    if (std::ranges::find(running, job) != running.end()) return;
+    running.push_back(job);
 
     // Like a lookup: on a thread that only hands its result back. It gets
     // copies, since the text and the settings may change while it runs.
-    std::thread([this, id, text = text_, language = language_, key = std::move(key)]{
-        auto* result = new TranslationResult{.panels = this, .id = id};
+    auto* result = new TranslationResult{.panels = this, .saved = job.second, .language = language_, .keep = keep};
+    std::thread([result, translator = std::move(translator)]{
         try {
-            result->translation = deepl_translate(text, language, key);
+            result->saved.translation = translate_with(translator, result->saved.text, result->language);
         } catch (const std::exception& e){
             result->error = e.what();
         }
@@ -206,11 +277,27 @@ void LookupPanels::on_translation_done(void* data){
     // unique_ptr so result is deleted when this returns
     std::unique_ptr<TranslationResult> result(static_cast<TranslationResult*>(data));
     LookupPanels* self = result->panels;
-    // A lookup started since, or the text changed
-    if (result->id != self->latest) return;
+    const SavedTranslation& saved = result->saved;
+    std::erase_if(self->running, [&](const auto& job){
+        return job.first == result->language && job.second.text == saved.text && job.second.service == saved.service;
+    });
 
-    if (!result->error.empty()) self->set_panel({{std::format("Couldn't translate it.\n\n{}", result->error), NOTE}});
-    else self->set_panel({{result->translation}});
+    // Kept even if a lookup started since or the text changed: it counted
+    // towards the quota
+    if (result->error.empty()){
+        self->translations.add(saved, result->language);
+        if (result->keep) result->keep(saved);
+    }
+
+    if (self->awaited != saved.service || self->text_ != saved.text || self->language_ != result->language) return;
+    if (!result->error.empty()){
+        self->awaited.reset();
+        self->set_panel({{std::format("Couldn't translate it.\n\n{}", result->error), NOTE}});
+        return;
+    }
+    self->show_translation(saved);
+    // Another line with the same text may have been opened meanwhile
+    if (self->keep) self->keep(saved);
 }
 
 // A dictionary entry's meanings as the card window shows them and

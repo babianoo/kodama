@@ -27,6 +27,7 @@
 #include "core/http.h"
 #include "ui/capturer.h"
 #include "ui/dictionary_updater.h"
+#include "ui/frequency_downloader.h"
 #include "ui/global_hotkey.h"
 #include "ui/theme.h"
 #include "ui/history_store.h"
@@ -142,8 +143,10 @@ int main(int argc, char** argv){
     // The same goes for it. Quitting cancels a dictionary update still
     // running.
     DictionaryUpdater dictionary(settings);
+    // The same goes for it. How common words are.
+    FrequencyDownloader frequencies(settings);
 
-    MainWindow main_win(settings, history, downloader, capturer, transcriber, stash, dictionary);
+    MainWindow main_win(settings, history, downloader, capturer, transcriber, stash, dictionary, frequencies);
     main_win.show(argc, argv);
     reapply_theme();
 

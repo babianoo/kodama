@@ -216,8 +216,9 @@ static Fl_Button* icon_button(int x, const char* svg, const char* tooltip, bool 
 
 MainWindow::MainWindow(SettingsStore& settings, HistoryStore& history, ModelDownloader& downloader,
                        Capturer& capturer, SharedTranscriber& transcriber, StashStore& stash,
-                       DictionaryUpdater& dictionary)
+                       DictionaryUpdater& dictionary, FrequencyDownloader& frequencies)
     : settings(settings), history(history), downloader(downloader), capturer(capturer), dictionary(dictionary),
+      frequencies(frequencies),
       stash(stash),
       transcriber(transcriber){
     // win is constructed (as a member) before this body runs, so it's
@@ -446,7 +447,7 @@ void MainWindow::on_transcribed(void* data){
 
 SettingsWindow& MainWindow::settings_window(){
     if (!settings_win)
-        settings_win = std::make_unique<SettingsWindow>(settings, history, downloader, capturer, dictionary);
+        settings_win = std::make_unique<SettingsWindow>(settings, history, downloader, capturer, dictionary, frequencies);
     return *settings_win;
 }
 
@@ -642,11 +643,12 @@ void MainWindow::search(){
     // The request can take seconds, and FLTK only redraws between
     // callbacks, so doing it here would freeze the window. The thread gets
     // copies of what it needs; it never touches a widget itself.
-    std::thread([this, id, api, language, keyword = std::move(keyword), deepl_key = std::move(deepl_key)]{
+    std::thread([this, id, api, language, keyword = std::move(keyword), deepl_key = std::move(deepl_key),
+                 email = settings.get().api.mymemory_email]{
         auto* result = new SearchResult{.win = this, .id = id, .keyword = keyword, .api = api, .language = language};
         try {
             if (api == Api::DeepL) result->translation = deepl_translate(keyword, language, deepl_key);
-            else if (api == Api::MyMemory) result->translation = mymemory_translate(keyword, language);
+            else if (api == Api::MyMemory) result->translation = mymemory_translate(keyword, language, email);
             // The whole of what's typed, not just its start
             else result->lookup = look_up_word(keyword, false, language);
         } catch (const std::exception& e){

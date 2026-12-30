@@ -55,6 +55,32 @@ void StashStore::finish_transcribing(const std::string& id, const Transcript& tr
     changed();
 }
 
+void StashStore::add_line(const std::string& id, const TranscribedSection& section){
+    const auto entry = std::ranges::find(entries_, id, &StashEntry::id);
+    if (entry == entries_.end()) return;
+    try {
+        add_stash_line(dir_, id, section);
+        entry->lines.push_back(section);
+        entry->selection = {section.begin, section.end};
+    } catch (const std::exception& e){
+        std::cerr << std::format("Couldn't save the transcript of the stashed line {}: {}\n", id, e.what());
+    }
+    changed();
+}
+
+void StashStore::add_translation(const std::string& id, const SavedTranslation& translation){
+    const auto entry = std::ranges::find(entries_, id, &StashEntry::id);
+    if (entry == entries_.end()) return;
+    // Shown again, not translated again
+    if (std::ranges::find(entry->translations, translation) != entry->translations.end()) return;
+    try {
+        add_stash_translation(dir_, id, translation);
+        ::add_translation(entry->translations, translation);
+    } catch (const std::exception& e){
+        std::cerr << std::format("Couldn't save the translation of the stashed line {}: {}\n", id, e.what());
+    }
+}
+
 void StashStore::set_last_error(std::string error){
     last_error_ = std::move(error);
     changed();

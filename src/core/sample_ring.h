@@ -26,8 +26,9 @@ public:
 
     // The newest count samples, oldest first, or as many as were written if
     // that's fewer. Any thread. If the writer laps it while it copies, it
-    // starts again on the samples that are newest then.
-    std::vector<float> snapshot(size_t count) const;
+    // starts again on the samples that are newest then. end, if given, gets
+    // how many were written up to its last one.
+    std::vector<float> snapshot(size_t count, std::uint64_t* end = nullptr) const;
 
     // How many samples were ever written, silence included. Only goes up.
     std::uint64_t written() const { return written_.load(std::memory_order_acquire); }

@@ -246,9 +246,13 @@ add_executable(kodama
     src/core/subtitles.cpp
     src/core/time_ranges.cpp
     src/core/transcriber.cpp
+    src/core/transcribed_sections.cpp
     src/core/transcript.cpp
+    src/core/translation_memory.cpp
+    src/core/translator.cpp
     src/core/whisper_models.cpp
     src/core/whole_words.cpp
+    src/core/word_at.cpp
     src/core/word_audio.cpp
     src/core/word_lookup.cpp
     src/core/zip_archive.cpp
@@ -672,7 +676,8 @@ target_include_directories(controller_combo_test PRIVATE ${CMAKE_SOURCE_DIR}/src
 add_test(NAME controller_combo COMMAND controller_combo_test)
 
 add_executable(stash_test tests/stash_test.cpp src/core/stash.cpp src/core/image.cpp src/core/media_encoding.cpp
-               src/core/atomic_write.cpp src/core/local_time.cpp src/core/screen_frames.cpp)
+               src/core/atomic_write.cpp src/core/local_time.cpp src/core/screen_frames.cpp
+               src/core/transcribed_sections.cpp)
 target_compile_options(stash_test PRIVATE -Wall -Wextra)
 target_include_directories(stash_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(stash_test PRIVATE JPEG::JPEG nlohmann_json::nlohmann_json)
@@ -685,6 +690,30 @@ target_link_libraries(structured_content_test PRIVATE nlohmann_json::nlohmann_js
 add_test(NAME structured_content COMMAND structured_content_test)
 
 # Nothing is sent: MyMemory's answers are made up
+add_executable(translator_test tests/translator_test.cpp src/core/translator.cpp src/core/atomic_write.cpp
+               src/core/bad_file.cpp src/core/config_dir.cpp src/core/controller_combo.cpp src/core/deepl.cpp
+               src/core/http.cpp src/core/mymemory.cpp src/core/settings.cpp src/core/sha1.cpp src/core/shortcut.cpp
+               src/core/verified_download.cpp src/core/whisper_models.cpp)
+target_compile_options(translator_test PRIVATE -Wall -Wextra)
+target_include_directories(translator_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(translator_test PRIVATE CURL::libcurl nlohmann_json::nlohmann_json)
+add_test(NAME translator COMMAND translator_test)
+
+add_executable(word_at_test tests/word_at_test.cpp src/core/word_at.cpp)
+target_compile_options(word_at_test PRIVATE -Wall -Wextra)
+target_include_directories(word_at_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+add_test(NAME word_at COMMAND word_at_test)
+
+add_executable(transcribed_sections_test tests/transcribed_sections_test.cpp src/core/transcribed_sections.cpp)
+target_compile_options(transcribed_sections_test PRIVATE -Wall -Wextra)
+target_include_directories(transcribed_sections_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+add_test(NAME transcribed_sections COMMAND transcribed_sections_test)
+
+add_executable(translation_memory_test tests/translation_memory_test.cpp src/core/translation_memory.cpp)
+target_compile_options(translation_memory_test PRIVATE -Wall -Wextra)
+target_include_directories(translation_memory_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+add_test(NAME translation_memory COMMAND translation_memory_test)
+
 add_executable(mymemory_test tests/mymemory_test.cpp src/core/mymemory.cpp src/core/http.cpp)
 target_compile_options(mymemory_test PRIVATE -Wall -Wextra)
 target_include_directories(mymemory_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
@@ -747,7 +776,7 @@ add_test(NAME saved_files COMMAND saved_files_test)
 add_executable(dictionary_test tests/dictionary_test.cpp ${DICTIONARY_SOURCES}
                src/core/anki_fields.cpp src/core/atomic_write.cpp src/core/card_format.cpp src/core/config_dir.cpp
                src/core/deinflect.cpp src/core/dictionary_files.cpp src/core/frequency_list.cpp src/core/jisho.cpp
-               src/core/pitch_accent.cpp src/core/structured_content.cpp src/core/word_lookup.cpp)
+               src/core/pitch_accent.cpp src/core/structured_content.cpp src/core/word_at.cpp src/core/word_lookup.cpp)
 target_compile_options(dictionary_test PRIVATE -Wall -Wextra)
 target_include_directories(dictionary_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(dictionary_test PRIVATE ZLIB::ZLIB CURL::libcurl nlohmann_json::nlohmann_json)

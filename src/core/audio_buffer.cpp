@@ -40,7 +40,13 @@ struct AudioBuffer::Impl {
     // Replaced whenever what was recorded is forgotten. Only touched while
     // the device is closed.
     std::unique_ptr<Capture> capture;
+    // The position of the first sample written into capture
+    std::uint64_t origin = 0;
 };
+
+// How much further positions go on after what was recorded is forgotten.
+// Longer than any recording is kept, so none is ever used twice.
+static constexpr std::uint64_t FORGOTTEN_GAP = std::uint64_t{1} << 40;
 
 // The time in seconds, from a fixed point
 static double clock_seconds(){
@@ -175,7 +181,25 @@ void AudioBuffer::start(){
 
 void AudioBuffer::stop(){
     close_device();
+    renew_capture();
+}
+
+void AudioBuffer::renew_capture(){
+    impl->origin += impl->capture->ring.written() + FORGOTTEN_GAP;
+    // Frees the old ring before the new one is allocated, so the two are
+    // never in memory at once
+    impl->capture.reset();
     impl->capture = std::make_unique<Capture>(length);
+}
+
+std::uint64_t AudioBuffer::unwritten_silence() const {
+    if (!impl->open) return 0;
+    const double quiet = clock_seconds() - impl->capture->heard_at.load(std::memory_order_relaxed);
+    return quiet > GapDetector::GAP ? static_cast<std::uint64_t>(quiet * SAMPLE_RATE) : 0;
+}
+
+std::uint64_t AudioBuffer::position() const {
+    return impl->origin + impl->capture->ring.written() + unwritten_silence();
 }
 
 bool AudioBuffer::running() const {
@@ -185,26 +209,23 @@ bool AudioBuffer::running() const {
 void AudioBuffer::set_seconds(int seconds){
     if (seconds == length) return;
     const bool was_running = impl->open;
-    // Frees the old ring before the new one is allocated, so the two are
-    // never in memory at once
     close_device();
-    impl->capture.reset();
     length = seconds;
-    impl->capture = std::make_unique<Capture>(seconds);
+    renew_capture();
     if (was_running) open_device();
 }
 
-std::vector<float> AudioBuffer::snapshot() const {
+std::vector<float> AudioBuffer::snapshot(std::uint64_t* begin) const {
     const size_t wanted = static_cast<size_t>(length) * SAMPLE_RATE;
     // Nothing arrived lately, e.g. WASAPI's loopback while nothing plays.
     // That silence is only written once the next chunk arrives, so it's
     // added here, and the capture still ends now.
-    size_t silence = 0;
-    if (impl->open){
-        const double quiet = clock_seconds() - impl->capture->heard_at.load(std::memory_order_relaxed);
-        if (quiet > GapDetector::GAP) silence = std::min(wanted, static_cast<size_t>(quiet * SAMPLE_RATE));
-    }
-    std::vector<float> audio = impl->capture->ring.snapshot(wanted - silence);
+    const std::uint64_t quiet = unwritten_silence();
+    const size_t silence = static_cast<size_t>(std::min<std::uint64_t>(wanted, quiet));
+    std::uint64_t end = 0;
+    std::vector<float> audio = impl->capture->ring.snapshot(wanted - silence, &end);
+    // More than wanted of it, and nothing is from the ring
+    if (begin) *begin = impl->origin + end - audio.size() + (quiet - silence);
     audio.resize(audio.size() + silence, 0.0f);
     return audio;
 }

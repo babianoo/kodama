@@ -24,6 +24,7 @@
 #include "core/plain_senses.h"
 #include "core/structured_content.h"
 #include "core/whole_words.h"
+#include "core/word_at.h"
 
 using json = nlohmann::json;
 
@@ -386,6 +387,81 @@ WordLookup look_up_in(const Dictionary& dictionary, std::string_view text, bool 
         return {.entries = std::move(entries), .matched = std::string(text.substr(0, end))};
     }
     return {};
+}
+
+// ---- The words of a sentence ----
+
+// How far around a character the sentence is split, in characters, and the
+// longest word tried, with its ending
+static constexpr size_t SPLIT_CHARS = 20, SPLIT_WORD_CHARS = 12;
+
+// How unlikely word, chars characters long, is to be one word of a
+// sentence; nothing if the dictionary hasn't got it. The numbers were picked
+// by looking at how they split the lines of an anime episode.
+static std::optional<int> word_cost(const Dictionary& dictionary, std::string_view word, size_t chars){
+    // Each word costs, so the fewest that make the sentence win
+    static constexpr int WORD_COST = 100, UNCOMMON = 15, INFLECTED = 10, KANA_FOR_KANJI = 45, LONE_KANA = 90;
+    static constexpr std::string_view PARTICLES = "はがをにでともへのやかねよなぞぜわさ";
+
+    const std::vector<Hit> hits = hits_for(dictionary, word);
+    if (hits.empty()) return std::nullopt;
+    const bool particle = chars == 1 && PARTICLES.find(word) != std::string_view::npos;
+    if (particle) return WORD_COST;
+    int best = 1 << 20;
+    for (const Hit& hit : hits){
+        int cost = WORD_COST;
+        if (hit.row.tags.find("★") == std::string_view::npos) cost += UNCOMMON;
+        if (hit.inflected) cost += INFLECTED;
+        if (hit.by_reading) cost += KANA_FOR_KANJI;
+        best = std::min(best, cost);
+    }
+    // One kana on its own is hardly ever a word, though the dictionary has
+    // some for each
+    const bool kana = word.size() == 3 && word >= "ぁ" && word <= "ヿ";
+    return best + (kana ? LONE_KANA : 0);
+}
+
+std::pair<size_t, size_t> word_in_sentence(const Dictionary& dictionary, std::string_view text, size_t offset){
+    // A character that's in no word, e.g. of a name. More than any two
+    // words, so it's the last resort.
+    static constexpr int UNKNOWN = 260;
+
+    const auto [run_begin, run_end] = japanese_run_at(text, offset, SPLIT_CHARS);
+    if (run_begin == run_end) return {run_begin, run_begin};
+    const std::string_view run = text.substr(run_begin, run_end - run_begin);
+    // Where each character starts, and the end
+    std::vector<size_t> at;
+    for (size_t i = 0; i < run.size(); ++i)
+        if ((static_cast<unsigned char>(run[i]) & 0xC0) != 0x80) at.push_back(i);
+    at.push_back(run.size());
+    const size_t count = at.size() - 1;
+
+    // The cheapest way to split what's before each character, and where the
+    // last word of that starts
+    std::vector<int> cost(count + 1, 1 << 28);
+    std::vector<size_t> from(count + 1, 0);
+    cost[0] = 0;
+    const auto offer = [&](size_t begin, size_t end, int word){
+        if (cost[begin] + word >= cost[end]) return;
+        cost[end] = cost[begin] + word;
+        from[end] = begin;
+    };
+    for (size_t begin = 0; begin < count; ++begin){
+        // A name in katakana is one word, even if the dictionary hasn't got it
+        const auto [word_begin, word_end] = word_at(run, at[begin]);
+        const std::string_view same = run.substr(word_begin, word_end - word_begin);
+        if (word_begin == at[begin] && same >= "ァ" && same < "ヿ")
+            offer(begin, static_cast<size_t>(std::ranges::lower_bound(at, word_end) - at.begin()), UNKNOWN);
+        offer(begin, begin + 1, UNKNOWN);
+        for (size_t end = begin + 1; end <= std::min(count, begin + SPLIT_WORD_CHARS); ++end)
+            if (const std::optional<int> word = word_cost(dictionary, run.substr(at[begin], at[end] - at[begin]), end - begin))
+                offer(begin, end, *word);
+    }
+
+    // Back from the end to the word offset is in
+    size_t end = count;
+    while (from[end] > 0 && run_begin + at[from[end]] > offset) end = from[end];
+    return {run_begin + at[from[end]], run_begin + at[end]};
 }
 
 // ---- The app's dictionary ----

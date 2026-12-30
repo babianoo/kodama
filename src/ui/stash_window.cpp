@@ -249,7 +249,7 @@ private:
         // Not fl_draw()'s boxed form, which would take '@' for a symbol
         fl_draw(when_text(entry.time, now).c_str(), text_x, baseline);
 
-        // What it says, if it was transcribed when stashed
+        // What it says, if what it opens with is transcribed
         fl_font(FL_HELVETICA, FL_NORMAL_SIZE);
         baseline += fl_height() + 4;
         if (stash.transcribing(entry.id)){
@@ -257,9 +257,9 @@ private:
             fl_color(DIM);
             fl_draw("Transcribing...", text_x, baseline);
             baseline += fl_height() + 2;
-        } else if (!entry.transcript.empty()){
+        } else if (const std::string says = opening_text(entry); !says.empty()){
             fl_color(FL_FOREGROUND_COLOR);
-            fl_draw(fit_line(entry.transcript, text_w).c_str(), text_x, baseline);
+            fl_draw(fit_line(says, text_w).c_str(), text_x, baseline);
             baseline += fl_height() + 2;
         } else if (!entry.transcript_error.empty()){
             fl_color(DIM);

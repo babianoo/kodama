@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <string_view>
+#include <utility>
 
 // FLTK
 #include <FL/Fl.H>
@@ -12,6 +13,7 @@
 #include <FL/fl_draw.H>
 #include <FL/fl_utf8.h>
 
+#include "core/word_at.h"
 #include "ui/clipboard.h"
 #include "ui/theme.h"
 
@@ -248,6 +250,29 @@ size_t WrappedText::offset_at(int mouse_x, int mouse_y){
     return end;
 }
 
+size_t WrappedText::character_at(int mouse_x, int mouse_y) const {
+    const int text_y = mouse_y - (y() + PAD);
+    const auto it = std::find_if(lines.begin(), lines.end(), [&](const Line& line){
+        return text_y >= line.y && text_y < line.y + line.h;
+    });
+    if (it == lines.end()) return full_text.size();
+    const double mouse = mouse_x - (x() + PAD + it->indent);
+    if (mouse < 0) return full_text.size();
+    for (size_t at = it->start; at < it->end;){
+        const size_t next = at + char_len(full_text, at);
+        if (mouse < width(it->start, next)) return at;
+        at = next;
+    }
+    return full_text.size();
+}
+
+void WrappedText::select(size_t begin, size_t end){
+    sel_anchor = std::min(begin, full_text.size());
+    sel_cursor = std::min(end, full_text.size());
+    copy_selection(0);
+    redraw();
+}
+
 int WrappedText::link_at(int mouse_x, int mouse_y) const {
     const int text_y = mouse_y - (y() + PAD);
     const auto it = std::find_if(lines.begin(), lines.end(), [&](const Line& line){
@@ -347,10 +372,25 @@ int WrappedText::handle(int event){
         }
         take_focus();    // So Ctrl+C comes here
         sel_anchor = sel_cursor = offset_at(Fl::event_x(), Fl::event_y());
+        word_click = WordClick::None;
+        if (Fl::event_clicks() > 0){
+            const size_t at = character_at(Fl::event_x(), Fl::event_y());
+            if (at < full_text.size() && word_listener && word_listener(at)) word_click = WordClick::Taken;
+            else {
+                // What's selected is told about when the button is let go
+                word_click = WordClick::Selected;
+                const auto [begin, end] = word_at(full_text, at);
+                if (begin != end){
+                    sel_anchor = begin;
+                    sel_cursor = end;
+                }
+            }
+        }
         redraw();
         return 1;    // Needed to get FL_DRAG and FL_RELEASE too
     case FL_DRAG: {
-        if (pressed_link >= 0) return 1;
+        // A word is selected whole, though the mouse moves a little
+        if (pressed_link >= 0 || word_click != WordClick::None) return 1;
         const size_t cursor = offset_at(Fl::event_x(), Fl::event_y());
         if (cursor != sel_cursor){
             sel_cursor = cursor;
@@ -369,6 +409,7 @@ int WrappedText::handle(int event){
                 link_listener(link);
             return 1;
         }
+        if (std::exchange(word_click, WordClick::None) == WordClick::Taken) return 1;
         copy_selection(0);
         if (select_listener && Fl::event_button() == FL_LEFT_MOUSE && sel_anchor != sel_cursor) select_listener();
         return 1;

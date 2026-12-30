@@ -38,7 +38,9 @@ static void test_wraps(){
     ring.write(std::vector<float>{1, 2, 3});
     ring.write(std::vector<float>{4, 5, 6});
     CHECK(ring.snapshot(4) == std::vector<float>({3, 4, 5, 6}));
-    CHECK(ring.snapshot(2) == std::vector<float>({5, 6}));
+    std::uint64_t end = 0;
+    CHECK(ring.snapshot(2, &end) == std::vector<float>({5, 6}));
+    CHECK(end == ring.written());
     CHECK(ring.written() == 6);
 }
 

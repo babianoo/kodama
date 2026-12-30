@@ -40,7 +40,8 @@ static constexpr int TRANSLATE_W = 100;
 static constexpr int PANELS_H = 250;
 static constexpr int PANE_H = SCREENSHOT_H + MARGIN + BTN_H + MARGIN + PANELS_H;
 
-ScreenPane::ScreenPane(int x, int y, int w, SettingsStore& settings) : settings(settings){
+ScreenPane::ScreenPane(int x, int y, int w, SettingsStore& settings, TranslationMemory& translations)
+    : settings(settings){
     // Becomes the current group, so what's made next goes in it
     group_ = new Fl_Group(x, y, w, PANE_H);
     group_->resizable(nullptr);
@@ -78,7 +79,7 @@ ScreenPane::ScreenPane(int x, int y, int w, SettingsStore& settings) : settings(
     translate_btn = new Fl_Button(translate_x, row_y, TRANSLATE_W, BTN_H, "Translate");
     translate_btn->box(FL_ROUND_UP_BOX);
     translate_btn->clear_visible_focus();
-    translate_btn->tooltip("Translate this text with DeepL (Ctrl+T)");
+    translate_btn->tooltip("Translate this text (Ctrl+T)");
     translate_btn->shortcut(FL_CTRL | 't');
     translate_btn->callback(on_translate, this);
 
@@ -101,7 +102,7 @@ ScreenPane::ScreenPane(int x, int y, int w, SettingsStore& settings) : settings(
 
     // The rest: the text read, and the lookup panel
     const int panel_y = row_y + BTN_H + MARGIN;
-    panels_ = std::make_unique<LookupPanels>(x, panel_y, w, PANELS_H);
+    panels_ = std::make_unique<LookupPanels>(x, panel_y, w, PANELS_H, translations);
     panels_->on_change([this]{
         refresh_buttons();
         if (text_listener) text_listener();
@@ -349,7 +350,7 @@ void ScreenPane::show_read_text(const std::string& text){
         return;
     }
     panels_->show_text(text);
-    // Not sent to DeepL until it's looked at
+    // Not sent to be translated until it's looked at
     translate_pending = !visible;
     if (visible) panels_->auto_translate(settings.get());
 }

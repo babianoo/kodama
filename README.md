@@ -195,7 +195,8 @@ cards, do these once, right after installing:
    [The capture shortcuts](#the-capture-shortcuts)).
 5. Optional, any time:
    - a DeepL API key in Settings > General, to translate whole lines
-     (a free key works; see [A DeepL key](#a-deepl-key)),
+     better than MyMemory does without one (a free key works; see
+     [Translating lines](#translating-lines)),
    - the frequency list in Settings > Sources (see
      [Using it well](#using-it-well)),
    - word audio in Settings > Anki (the same),
@@ -209,11 +210,13 @@ red while it's listening.
 Everything is in **Settings**:
 
 - **General**: the language you're learning (see
-  [Other languages](#other-languages)). Your DeepL key (free or Pro). It can also come from the
-  `DEEPL_API_KEY` environment variable, which is never saved. With a key,
-  transcripts and screen text are translated as soon as they're there;
-  untick **Translate automatically** to only translate with the Translate
-  button (Ctrl+T), e.g. to save the key's quota. Also how many searches the
+  [Other languages](#other-languages)). Who translates your lines,
+  MyMemory or DeepL, and whether they do it as soon as a transcript or
+  screen text is there (**Translate automatically**) or only with the
+  Translate button (Ctrl+T); see [Translating lines](#translating-lines).
+  Your DeepL key (free or Pro), which can also come from the
+  `DEEPL_API_KEY` environment variable, which is never saved, and an email
+  address for MyMemory. Also how many searches the
   history keeps, clearing it, and the mouse wheel's scroll speed for the parts
   of windows that can be scrolled (like the dictionary on the main page).
 - **Speech-to-Text**: download a whisper model and choose it.
@@ -335,7 +338,18 @@ the desktop's screenshot portal (xdg-desktop-portal), which:
    that's running. Words whisper wasn't sure it heard right (under 50%
    likely) are highlighted in pale gold: listen for those before trusting
    them.
-4. Select text in the transcript to look it up. The card gets the first
+
+   What's been transcribed stays gold on the waveform, also in the next
+   capture if it's still in the buffer. Click it to select it and get its
+   text back without transcribing it again; **Enter** then does it again,
+   e.g. with another model. What you drag snaps to its edges: hold
+   **Ctrl** to stop that. A line transcribed inside a longer one is a
+   deeper gold, and clicking there gets that one. The text stays when you trim the selection, e.g.
+   to cut a pause off a card's audio.
+4. Double-click a word in the transcript, or drag over it, to look it up.
+   Japanese has no spaces, so the dictionary is used to find where the word
+   starts and ends, with its ending: 悩んでた, not only 悩. When it gets that
+   wrong, mostly in a row of kana, drag instead. The card gets the first
    entry found; to use another, click the circle before it. The picked
    entry's circle has a brown dot, and the entry is tinted.
 5. To make a card, press **Add to Anki**, check the fields, crop the
@@ -351,6 +365,12 @@ the desktop's screenshot portal (xdg-desktop-portal), which:
    row of the others under it, each with how long before the shortcut it
    was taken: click one to use it instead. Settings > Recording turns
    this off or changes how many seconds apart they are.
+
+To keep the line for later instead, press **Stash** (top right, or
+**Ctrl+S**), on either side. It goes in the [stash](#using-the-stash) as it
+is, with what's transcribed and translated, and stays there when you make a
+card from it unless you untick **Keep it stashed**, which takes the button's
+place.
 
 ### With subtitles
 
@@ -388,6 +408,10 @@ under the waveform and kept for the next captures until you press
    window, then go on as with a capture. Adding a card from it takes it
    out of the stash, unless **Keep it stashed** (top right of the capture
    window) is ticked. **Delete** removes one, **Clear All** all of them.
+
+   What you transcribe or translate in it is saved with it, so it's there
+   when you open it again, on the part you transcribed last. A line you
+   stash after transcribing it in a capture has that already.
    > To keep every stashed line, tick Settings > General > "Keep every
    > stashed line"
 
@@ -535,11 +559,24 @@ A Kodama note type made before Kodama had pitch accents has no field for
 it: the first card with one asks whether to add the field, which makes
 Anki's next sync a one-way one.
 
-### A DeepL key
+### Translating lines
 
-The dictionary covers single words. To translate a whole line, Kodama
-uses [DeepL](https://www.deepl.com), which needs a key of your own. The
-free one is enough for watching:
+The dictionary covers single words. **Translate** (Ctrl+T) in the capture
+window translates the whole line, heard or read, with
+[MyMemory](https://mymemory.translated.net). It needs no key, and allows
+5,000 characters a day for free, or 50,000 if you give it an email address
+it can reach you at (Settings > General > **MyMemory email**).
+
+It isn't sent anything until you press Translate. Tick **Translate
+automatically** in Settings > General to have every line translated as soon
+as it's there.
+
+A line that's been translated keeps its translation, so opening it again,
+or going back to it after looking a word up, doesn't count twice: until you
+quit, or for as long as the line is stashed.
+
+[DeepL](https://www.deepl.com) translates better, but needs a key of your
+own. The free one is enough for watching:
 
 1. Sign up for **DeepL API Free** at [deepl.com/pro-api](https://www.deepl.com/pro-api).
    It allows 500,000 characters a month, many thousands of lines. DeepL
@@ -547,16 +584,14 @@ free one is enough for watching:
    charged.
 2. Copy the key from your DeepL account's **API Keys** page. A free key
    ends in `:fx`, and Kodama uses DeepL's free service for it by itself.
-3. Paste it into Settings > General.
+3. Paste it into Settings > General, and choose DeepL in **Translate
+   with** there.
 
-Every line is then translated as soon as it's there. To make the quota
-last, untick **Translate automatically** and press Translate (Ctrl+T)
+With DeepL, every line is translated as soon as it's there. To make the
+quota last, untick **Translate automatically** and press Translate (Ctrl+T)
 only when you need it.
 
-Without a key, [MyMemory](https://mymemory.translated.net) in the main
-window's **+** menu still translates what you type there, but less well.
-It allows a few thousand characters a day for free. The capture window
-doesn't use it.
+Both are also in the main window's **+** menu, for what you type there.
 
 Both are told which language the text is in: the one you're learning.
 
@@ -591,7 +626,9 @@ More languages are [planned](docs/other-languages.md).
 
 1. Switch the language in Settings > General.
 2. The first time, its dictionary is downloaded (Wiktionary's, 22 MB) and
-   unpacked, which takes a minute or so. The bottom left of the main window
+   unpacked, which takes a minute or so, and so is the list that says how
+   common each word is (3 MB). Delete that in Settings > Sources, and it
+   stays away. The bottom left of the main window
    says how far it is.
 3. Choose a deck for it in Settings > Anki. Each language has its own deck,
    note type and fields: Spanish cards get a note type of their own, Kodama
@@ -605,7 +642,7 @@ switches back to that one.
 
 What's different in Spanish:
 
-- Select whole words. Capitals and the ¿ and ¡ around them don't matter, and
+- Select whole words, or double-click one. Capitals and the ¿ and ¡ around them don't matter, and
   forms are found: `vivieron` finds vivir, `dímelo` finds decir. A few words
   that go together can be selected too, like `sin embargo`.
 - The word people mean comes first: a name after the word it's also written
@@ -938,7 +975,7 @@ ctest --test-dir build
 The app listens to everything your computer plays, so:
 
 - Transcription and reading the screen run locally. Nothing is sent anywhere except what you
-  choose to look up (to DeepL or MyMemory, or to Jisho when the
+  choose to look up or translate (to DeepL or MyMemory, or to Jisho when the
   dictionary on your computer has nothing for it), cards you add to
   your own Anki, and word audio if you turn it on (below). Words found in that dictionary are looked up without
   sending anything.
@@ -948,7 +985,8 @@ The app listens to everything your computer plays, so:
 - When the dictionary is over 30 days old, the app asks jitendex.org
   whether there's a newer one, which sends nothing but the request. The
   Spanish one is asked for, and downloaded when you first pick Spanish, from
-  huggingface.co.
+  huggingface.co, with its frequency list from githubusercontent.com. That
+  sends nothing but the request either.
 - At each start, the app asks GitHub whether a newer Kodama has been
   released (a beta asks about newer betas too), and if so says so in the
   main window, with a link to the release. It's the only request Kodama
@@ -956,9 +994,12 @@ The app listens to everything your computer plays, so:
   nothing about you or how you use it. Nothing is downloaded or installed.
   Untick **Tell me when a new version is out** in Settings > Sources to
   turn it off.
-- The one exception: with a DeepL key, each transcript and each text read
-  on the screen is sent to DeepL to translate, without asking. Settings >
-  General turns that off.
+- The one exception: with DeepL chosen and a key for it, each transcript
+  and each text read on the screen is sent to DeepL to translate, without
+  asking. Settings > General turns that off. MyMemory only gets them if you
+  tick **Translate automatically** while it's chosen.
+- An email address given for MyMemory is sent to it with each text it
+  translates, and to nobody else.
 - Turning the buffer off in Settings > Recording stops it recording.
 
 ### Locally kept files:
@@ -968,7 +1009,10 @@ The app listens to everything your computer plays, so:
   lines you stash. A stashed line (its audio and screenshots, about 3 MB
   for 30 seconds, and as much again for the screenshots) stays on disk
   until you make a card from it or delete it, and only your user can read
-  it.
+  it. So do the transcripts and translations of it.
+- The transcripts of a capture you don't stash are kept in memory until
+  their sound is no longer in the buffer, and the last 200 translations
+  until you quit.
 - The settings file keeps, for each program you read the screen of, the
   name of the program and where the rectangle you drew is, as fractions
   of the screenshot's size. Nothing from the screen itself is kept.
@@ -1086,8 +1130,9 @@ It's made from [FrequencyWords](https://github.com/hermitdave/FrequencyWords)
 by Hermit Dave, under
 [Attribution-ShareAlike 4.0](https://creativecommons.org/licenses/by-sa/4.0/),
 which counts the words of the subtitles on
-[OpenSubtitles](https://www.opensubtitles.org). The app downloads it the same
-way, only when you press Download, and keeps each word's place in it in
+[OpenSubtitles](https://www.opensubtitles.org). The app downloads it (3 MB,
+checked the same way) when you switch to Spanish, or when you press Download,
+and keeps each word's place in it in
 `frequencies-es.kfreq`, which is under the same licence. The list has its
 flaws: *ella* is second, because every *la* and *las* counts as it, and it has
 few expressions, so *sin embargo* shows no rank.

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <exception>
 #include <format>
 #include <initializer_list>
@@ -24,6 +25,7 @@
 #include "core/screenshot.h"
 #include "core/settings.h"
 #include "core/stash.h"
+#include "ui/audio_pane.h"
 #include "ui/capture_window.h"
 #include "ui/controller_listener.h"
 #include "ui/settings_store.h"
@@ -112,6 +114,7 @@ void Capturer::apply_settings(){
     if (!wanted.enabled){
         // Forgets what was recorded too
         if (buffer) buffer->stop();
+        heard.clear();
         error_.clear();
         return;
     }
@@ -189,6 +192,9 @@ void Capturer::pause_hotkey(bool paused){
 void Capturer::on_follow_tick(void* data){
     Capturer* self = static_cast<Capturer*>(data);
     if (self->recording()){
+        const std::uint64_t kept = static_cast<std::uint64_t>(self->buffer->seconds()) * AudioBuffer::SAMPLE_RATE;
+        const std::uint64_t now = self->buffer->position();
+        self->heard.forget_before(now > kept ? now - kept : 0);
         try {
             self->buffer->follow_default_output();
         } catch (const std::exception& e){
@@ -211,9 +217,17 @@ Capture Capturer::take(){
     capture.captured_at = now;
     capture.language = settings.get().general.language;
     capture.selection_seconds = settings.get().buffer.selection_seconds;
+    capture.stash = stasher();
     double seconds = settings.get().buffer.seconds;
     if (recording()){
-        capture.audio = buffer->snapshot();
+        std::uint64_t start = 0;
+        capture.audio = buffer->snapshot(&start);
+        // Transcribed in an earlier capture, e.g. a few seconds ago
+        capture.sections = heard.within(start, capture.audio.size(), capture.language);
+        capture.keeper.transcribed = [this, start, language = capture.language](const TranscribedSection& section){
+            // It may have been turned off since, which forgets it all
+            if (recording()) heard.add(section, start, language, AudioPane::section_slack(AudioBuffer::SAMPLE_RATE));
+        };
         capture.rate = AudioBuffer::SAMPLE_RATE;
         seconds = static_cast<double>(capture.audio.size()) / AudioBuffer::SAMPLE_RATE;
     }
@@ -247,7 +261,7 @@ void Capturer::capture(){
     // other, without changing which the next capture opens on
     const CaptureMode mode = settings.get().buffer.capture_half == BufferSettings::CAPTURE_SCREEN
                            ? CaptureMode::Screen : CaptureMode::Audio;
-    if (!capture_win) capture_win = std::make_unique<CaptureWindow>(settings, transcriber);
+    if (!capture_win) capture_win = std::make_unique<CaptureWindow>(settings, transcriber, translations);
     capture_win->open(std::move(capture), mode);
 }
 
@@ -264,7 +278,8 @@ void Capturer::stash_now(){
     // Like capture(): the audio first. Which app it is before the
     // screenshot, which may show the portal's dialog.
     const double now = clock_now();
-    const std::vector<float> audio = buffer->snapshot();
+    std::uint64_t start = 0;
+    const std::vector<float> audio = buffer->snapshot(&start);
     // Those kept while the audio was playing; the one taken now is the
     // stash's screenshot
     const std::vector<ScreenFrame> frames = frame_recorder->frames(
@@ -274,6 +289,11 @@ void Capturer::stash_now(){
                          .screenshot_error = "", .app = focused_app(),
                          .time = static_cast<std::int64_t>(std::floor(now)), .frames = frames, .precise_time = now,
                          .language = settings.get().general.language};
+    // What was transcribed of it in a capture, and translated
+    capture.lines = heard.within(start, audio.size(), capture.language);
+    for (const TranscribedSection& line : capture.lines)
+        for (SavedTranslation& translation : translations.all_of(line.transcript.text, capture.language))
+            add_translation(capture.translations, std::move(translation));
     Image screenshot;
     try {
         screenshot = take_screenshot();
@@ -293,12 +313,35 @@ void Capturer::stash_now(){
     }
     chime(true);
 
-    // The selection the capture window would start with
-    if (settings.get().buffer.stash_transcribe){
+    // The selection the capture window would start with, unless it's known
+    // what it says
+    if (settings.get().buffer.stash_transcribe && opening_text(entry).empty()){
         const size_t selected = std::min(audio.size(), static_cast<size_t>(entry.selection_seconds) * AudioBuffer::SAMPLE_RATE);
         stash_transcriber->transcribe(entry.id, std::vector<float>(audio.end() - static_cast<std::ptrdiff_t>(selected), audio.end()),
                                       AudioBuffer::SAMPLE_RATE, entry.language);
     }
+}
+
+LineKeeper Capturer::keeper_of(const std::string& id){
+    return {
+        // Called when a card is added, unless Keep it stashed is ticked. The
+        // line may be gone already, e.g. deleted in the stash window
+        // meanwhile; removing it again does nothing.
+        .unstash = [this, id]{
+            try {
+                stash.remove(id);
+            } catch (const std::exception& e){
+                std::cerr << std::format("Couldn't remove the stashed line {}: {}\n", id, e.what());
+            }
+        },
+        // Saved beside it, unless it's gone meanwhile
+        .transcribed = [this, id](const TranscribedSection& section){ stash.add_line(id, section); },
+        .translated = [this, id](const SavedTranslation& translation){ stash.add_translation(id, translation); },
+    };
+}
+
+std::function<LineKeeper(const StashCapture&)> Capturer::stasher(){
+    return [this](const StashCapture& line){ return keeper_of(stash.add(line).id); };
 }
 
 void Capturer::open_stashed(const StashEntry& entry){
@@ -310,25 +353,17 @@ void Capturer::open_stashed(const StashEntry& entry){
         fl_alert("Couldn't open the stashed line:\n\n%s", e.what());
         return;
     }
-    Capture capture{.audio = std::move(line.audio), .rate = line.rate, .selection_seconds = line.selection_seconds,
+    Capture capture{.audio = std::move(line.audio), .rate = line.rate, .selection_seconds = entry.selection_seconds,
                     .frames = std::move(line.frames), .screenshot_error = std::move(line.screenshot_error),
                     .app = entry.app, .captured_at = static_cast<double>(entry.time), .language = entry.language,
                     .title = std::format("Stashed line, {}", format_time(local_time(entry.time), "%a %H:%M")),
-                    // Called when a card is added, unless Keep it stashed is
-                    // ticked. The line may be gone already, e.g. deleted in
-                    // the stash window meanwhile; removing it again does
-                    // nothing.
-                    .unstash = [this, id = entry.id]{
-                        try {
-                            stash.remove(id);
-                        } catch (const std::exception& e){
-                            std::cerr << std::format("Couldn't remove the stashed line {}: {}\n", id, e.what());
-                        }
-                    },
-                    .transcript = std::move(line.transcript)};
+                    .keeper = keeper_of(entry.id), .stash = stasher(),
+                    .sections = std::move(line.sections), .selection = line.selection};
+    // Known from now on, so its text shows with its translation
+    for (const SavedTranslation& translation : entry.translations) translations.add(translation, entry.language);
     if (!line.screenshot.empty())
         capture.frames.push_back(keep_frame(std::move(line.screenshot), static_cast<double>(entry.time)));
-    if (!capture_win) capture_win = std::make_unique<CaptureWindow>(settings, transcriber);
+    if (!capture_win) capture_win = std::make_unique<CaptureWindow>(settings, transcriber, translations);
     capture_win->open(std::move(capture), CaptureMode::Audio);
 }
 

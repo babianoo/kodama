@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <format>
+#include <functional>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -60,6 +61,29 @@ static std::uintmax_t folder_bytes(const fs::path& folder){
     return total;
 }
 
+// Words whisper wasn't sure of, as stash.json has them
+static json unsure_json(std::span<const UnsureWord> unsure){
+    json words = json::array();
+    for (const UnsureWord& word : unsure) words.push_back({word.begin, word.end, word.p});
+    return words;
+}
+
+static json line_json(const TranscribedSection& section){
+    return {{"begin", section.begin}, {"end", section.end}, {"transcript", section.transcript.text},
+            {"unsure", unsure_json(section.transcript.unsure)}};
+}
+
+static json translation_json(const SavedTranslation& translation){
+    return {{"text", translation.text}, {"api", API_IDS[static_cast<size_t>(translation.service)]},
+            {"translation", translation.translation}};
+}
+
+// How many samples the edges of two parts can be apart and still be the
+// same part: a tenth of a second
+static size_t slack(int rate){
+    return static_cast<size_t>(rate / 10);
+}
+
 StashEntry stash_line(const fs::path& dir, const StashCapture& capture){
     if (capture.audio.empty() || capture.rate <= 0) throw std::runtime_error("There's nothing to stash yet.");
 
@@ -80,7 +104,9 @@ StashEntry stash_line(const fs::path& dir, const StashCapture& capture){
                      .rate = capture.rate,
                      .selection_seconds = capture.selection_seconds,
                      .screenshot_error = capture.screenshot_error, .transcript = {}, .transcript_error = {},
-                     .transcript_unsure = {}, .seconds = static_cast<double>(capture.audio.size()) / capture.rate, .bytes = 0};
+                     .transcript_unsure = {}, .lines = capture.lines, .selection = capture.selection, .translations = capture.translations,
+                     .seconds = static_cast<double>(capture.audio.size()) / capture.rate,
+                     .samples = capture.audio.size(), .bytes = 0};
     try {
         write_file_atomically(folder / AUDIO_FILE, as_text(encode_wav(capture.audio, capture.rate)));
         if (capture.screenshot && !capture.screenshot->empty()){
@@ -98,11 +124,19 @@ StashEntry stash_line(const fs::path& dir, const StashCapture& capture){
             write_file_atomically(folder / file, as_text(frame.jpeg_bytes(SCREENSHOT_QUALITY)));
             frames.push_back({{"file", file}, {"seconds_before", std::max(0.0, capture.precise_time - frame.time)}});
         }
-        const json info = {{"time", entry.time}, {"app", entry.app},
+        json lines = json::array(), translations = json::array();
+        for (const TranscribedSection& section : entry.lines) lines.push_back(line_json(section));
+        for (const SavedTranslation& translation : entry.translations) translations.push_back(translation_json(translation));
+        json info = {{"time", entry.time}, {"app", entry.app},
                            {"language", language_info(entry.language).id}, {"rate", entry.rate},
                            {"selection_seconds", entry.selection_seconds},
                            {"screenshot_error", entry.screenshot_error}, {"transcript", ""},
-                           {"transcript_error", ""}, {"frames", frames}, {"version", VERSION}};
+                           {"transcript_error", ""}, {"frames", frames}, {"lines", lines},
+                           {"translations", translations}, {"version", VERSION}};
+        if (entry.selection){
+            info["selection_begin"] = entry.selection->first;
+            info["selection_end"] = entry.selection->second;
+        }
         write_file_atomically(folder / INFO_FILE, info.dump(2));
     } catch (...){
         std::error_code ignored;
@@ -113,19 +147,12 @@ StashEntry stash_line(const fs::path& dir, const StashCapture& capture){
     return entry;
 }
 
-// transcript_unsure as stash.json has it
-static json unsure_json(std::span<const UnsureWord> unsure){
-    json words = json::array();
-    for (const UnsureWord& word : unsure) words.push_back({word.begin, word.end, word.p});
-    return words;
-}
-
-// info's transcript_unsure, leaving out any that aren't words of
+// The words info has under key, leaving out any that aren't words of
 // transcript, e.g. from a file changed by hand
-static std::vector<UnsureWord> read_unsure(const json& info, std::string_view transcript){
+static std::vector<UnsureWord> read_unsure(const json& info, const char* key, std::string_view transcript){
     std::vector<UnsureWord> unsure;
-    if (!info.contains("transcript_unsure") || !info.at("transcript_unsure").is_array()) return unsure;
-    for (const json& item : info.at("transcript_unsure")){
+    if (!info.contains(key) || !info.at(key).is_array()) return unsure;
+    for (const json& item : info.at(key)){
         try {
             const UnsureWord word{.begin = item.at(0).get<size_t>(), .end = item.at(1).get<size_t>(),
                                   .p = item.at(2).get<float>()};
@@ -136,6 +163,42 @@ static std::vector<UnsureWord> read_unsure(const json& info, std::string_view tr
         }
     }
     return unsure;
+}
+
+// Fills in what was transcribed and translated in the capture window,
+// leaving out what can't be: the rest of the line is still good
+static void read_lines(const json& info, StashEntry& entry){
+    const auto inside = [&](size_t begin, size_t end){ return begin < end && end <= entry.samples; };
+    if (info.contains("lines") && info.at("lines").is_array())
+        for (const json& item : info.at("lines")){
+            try {
+                TranscribedSection section{item.at("begin").get<size_t>(), item.at("end").get<size_t>(),
+                                           {item.at("transcript").get<std::string>(), {}}};
+                section.transcript.unsure = read_unsure(item, "unsure", section.transcript.text);
+                if (inside(section.begin, section.end) && !section.transcript.text.empty())
+                    entry.lines.push_back(std::move(section));
+            } catch (const json::exception&){
+            }
+        }
+    if (info.contains("translations") && info.at("translations").is_array())
+        for (const json& item : info.at("translations")){
+            try {
+                const std::string api = item.at("api").get<std::string>();
+                const auto found = std::ranges::find(API_IDS, api);
+                // By a service this version doesn't know
+                if (found == std::end(API_IDS)) continue;
+                entry.translations.push_back({item.at("text").get<std::string>(),
+                                              static_cast<Api>(found - std::begin(API_IDS)),
+                                              item.at("translation").get<std::string>()});
+            } catch (const json::exception&){
+            }
+        }
+    try {
+        const size_t begin = info.value("selection_begin", size_t{0}), end = info.value("selection_end", size_t{0});
+        if (inside(begin, end)) entry.selection = {begin, end};
+    } catch (const json::exception&){
+        // Not numbers: it opens on its end
+    }
 }
 
 // Throws for a stash.json that's missing, broken or from a newer version
@@ -158,12 +221,14 @@ static StashEntry read_entry(const fs::path& folder){
     entry.screenshot_error = info.value("screenshot_error", "");
     entry.transcript = info.value("transcript", "");
     entry.transcript_error = info.value("transcript_error", "");
-    entry.transcript_unsure = read_unsure(info, entry.transcript);
+    entry.transcript_unsure = read_unsure(info, "transcript_unsure", entry.transcript);
     if (entry.rate <= 0) throw std::runtime_error("no sample rate");
 
     // The WAV header is 44 bytes, then 2 bytes a sample
     const std::uintmax_t audio_bytes = fs::file_size(folder / AUDIO_FILE);
-    entry.seconds = audio_bytes > 44 ? static_cast<double>(audio_bytes - 44) / 2 / entry.rate : 0;
+    entry.samples = audio_bytes > 44 ? static_cast<size_t>((audio_bytes - 44) / 2) : 0;
+    entry.seconds = static_cast<double>(entry.samples) / entry.rate;
+    read_lines(info, entry);
     entry.bytes = folder_bytes(folder);
     return entry;
 }
@@ -188,6 +253,32 @@ std::vector<StashEntry> list_stash(const fs::path& dir){
     return entries;
 }
 
+std::pair<size_t, size_t> opening_selection(const StashEntry& entry){
+    if (entry.selection) return *entry.selection;
+    const size_t selected = static_cast<size_t>(std::max(entry.selection_seconds, 0)) * static_cast<size_t>(entry.rate);
+    return {entry.samples - std::min(entry.samples, selected), entry.samples};
+}
+
+std::vector<TranscribedSection> transcribed_sections(const StashEntry& entry){
+    std::vector<TranscribedSection> sections;
+    if (!entry.transcript.empty()){
+        // Of what it opened with at first, whatever it does now
+        StashEntry at_first = entry;
+        at_first.selection.reset();
+        const auto [begin, end] = opening_selection(at_first);
+        if (begin < end) sections.push_back({begin, end, {entry.transcript, entry.transcript_unsure}});
+    }
+    for (const TranscribedSection& line : entry.lines) add_section(sections, line, slack(entry.rate));
+    return sections;
+}
+
+std::string opening_text(const StashEntry& entry){
+    const std::vector<TranscribedSection> sections = transcribed_sections(entry);
+    const auto [begin, end] = opening_selection(entry);
+    const TranscribedSection* const section = section_with(sections, begin, end, slack(entry.rate));
+    return section ? section->transcript.text : "";
+}
+
 StashedLine load_stashed(const fs::path& dir, const StashEntry& entry){
     if (!plain_name(entry.id)) throw std::runtime_error("That isn't a stashed line");
     const fs::path folder = dir / entry.id;
@@ -200,9 +291,9 @@ StashedLine load_stashed(const fs::path& dir, const StashEntry& entry){
     } catch (const std::exception& e){
         throw std::runtime_error(std::format("Couldn't read the stashed audio: {}", e.what()));
     }
-    line.selection_seconds = entry.selection_seconds;
+    line.selection = opening_selection(entry);
     line.screenshot_error = entry.screenshot_error;
-    line.transcript = {.text = entry.transcript, .unsure = entry.transcript_unsure};
+    line.sections = transcribed_sections(entry);
     if (line.screenshot_error.empty()){
         try {
             line.screenshot = decode_jpeg(read_file(folder / SCREENSHOT_FILE));
@@ -232,8 +323,8 @@ StashedLine load_stashed(const fs::path& dir, const StashEntry& entry){
     return line;
 }
 
-void set_stash_transcript(const fs::path& dir, std::string_view id, std::string_view transcript,
-                          std::string_view error, std::span<const UnsureWord> unsure){
+// Runs change on the stash.json of the line with id, and saves it
+static void change_info(const fs::path& dir, std::string_view id, const std::function<void(json&)>& change){
     if (!plain_name(id)) throw std::runtime_error("That isn't a stashed line");
     const fs::path file = dir / id / INFO_FILE;
     // Not written if it's gone: write_file_atomically would make the
@@ -242,10 +333,33 @@ void set_stash_transcript(const fs::path& dir, std::string_view id, std::string_
     if (!in) throw std::runtime_error("The stashed line is gone");
     json info = json::parse(in);
     in.close();
-    info["transcript"] = transcript;
-    info["transcript_error"] = error;
-    info["transcript_unsure"] = unsure_json(unsure);
+    change(info);
     write_file_atomically(file, info.dump(2));
+}
+
+void set_stash_transcript(const fs::path& dir, std::string_view id, std::string_view transcript,
+                          std::string_view error, std::span<const UnsureWord> unsure){
+    change_info(dir, id, [&](json& info){
+        info["transcript"] = transcript;
+        info["transcript_error"] = error;
+        info["transcript_unsure"] = unsure_json(unsure);
+    });
+}
+
+void add_stash_line(const fs::path& dir, std::string_view id, const TranscribedSection& section){
+    change_info(dir, id, [&](json& info){
+        if (!info["lines"].is_array()) info["lines"] = json::array();
+        info["lines"].push_back(line_json(section));
+        info["selection_begin"] = section.begin;
+        info["selection_end"] = section.end;
+    });
+}
+
+void add_stash_translation(const fs::path& dir, std::string_view id, const SavedTranslation& translation){
+    change_info(dir, id, [&](json& info){
+        if (!info["translations"].is_array()) info["translations"] = json::array();
+        info["translations"].push_back(translation_json(translation));
+    });
 }
 
 Image load_stash_thumbnail(const fs::path& dir, const StashEntry& entry){

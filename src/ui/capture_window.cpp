@@ -2,6 +2,9 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <exception>
 #include <format>
 #include <functional>
 #include <string>
@@ -10,11 +13,13 @@
 
 // FLTK
 #include <FL/Fl.H>
+#include <FL/fl_ask.H>
 #include <FL/Fl_Box.H>
 #include <FL/Fl_Check_Button.H>
 #include <FL/Fl_Group.H>
 #include <FL/fl_draw.H>
 
+#include "core/stash.h"
 #include "ui/audio_pane.h"
 #include "ui/bring_to_front.h"
 #include "ui/card_window.h"
@@ -31,6 +36,8 @@
 static constexpr int MARGIN = 10;
 // The switch between the halves, at the top
 static constexpr int SWITCH_W = 200, SWITCH_H = 28;
+// The Stash button, with its key
+static constexpr int STASH_W = 120;
 // Where the halves start
 static constexpr int PANE_Y = MARGIN + SWITCH_H + MARGIN;
 // The switch's index of each half
@@ -59,7 +66,8 @@ private:
     std::function<bool()> pressed;
 };
 
-CaptureWindow::CaptureWindow(SettingsStore& settings, SharedTranscriber& transcriber) : settings(settings){
+CaptureWindow::CaptureWindow(SettingsStore& settings, SharedTranscriber& transcriber, TranslationMemory& translations)
+    : settings(settings), translations(translations){
     // win is the current group here, like in MainWindow
     const int inner_w = win.w() - 2 * MARGIN;
     mode_switch = new ModeSwitch(MARGIN, MARGIN, SWITCH_W, SWITCH_H, "Audio", "Screen");
@@ -100,14 +108,26 @@ CaptureWindow::CaptureWindow(SettingsStore& settings, SharedTranscriber& transcr
                         "Settings > General can tick it for every line.");
     keep_check->hide();
 
+    // In the same place, for a capture that isn't stashed
+    stash_btn = new KeyButton(MARGIN + inner_w - STASH_W, MARGIN, STASH_W, SWITCH_H, "Stash", "Ctrl+S");
+    stash_btn->clear_visible_focus();
+    stash_btn->shortcut(FL_CTRL | 's');
+    stash_btn->tooltip("Keep this line in the stash, with its screenshots, and what's transcribed and translated, "
+                       "to look at later (Ctrl+S)");
+    stash_btn->callback([](Fl_Widget*, void* data){ static_cast<CaptureWindow*>(data)->stash_line(); }, this);
+
     // Each its own group in win, one shown at a time. A hidden one gets
     // no shortcuts, so Enter, Space and the rest act on the one shown.
-    audio = std::make_unique<AudioPane>(MARGIN, PANE_Y, inner_w, settings, transcriber);
+    audio = std::make_unique<AudioPane>(MARGIN, PANE_Y, inner_w, settings, transcriber, translations);
     audio->on_resize([this]{ if (mode() == CaptureMode::Audio) fit_to_mode(); });
     audio->on_add_to_anki([this]{ add_to_anki(); });
     audio->on_text_change([this]{ refresh_dots(); });
 
-    screen = std::make_unique<ScreenPane>(MARGIN, PANE_Y, inner_w, settings);
+    audio->on_transcribed([this](const TranscribedSection& section){
+        if (keeper && keeper->transcribed) keeper->transcribed(section);
+    });
+
+    screen = std::make_unique<ScreenPane>(MARGIN, PANE_Y, inner_w, settings, translations);
     screen->on_add_to_anki([this]{ add_to_anki(); });
     screen->on_text_change([this]{ refresh_dots(); });
     screen->group()->hide();
@@ -145,22 +165,28 @@ void CaptureWindow::open(Capture new_capture, CaptureMode wanted){
     // That was another capture's card
     added_word.clear();
     added_deck.clear();
-    if (capture.unstash){
-        keep_check->value(settings.get().general.keep_stashed);
-        keep_check->show();
-    } else {
-        keep_check->hide();
-    }
-    fit_added_note();
+    just_stashed = false;
+    keeper = std::make_shared<LineKeeper>(std::move(capture.keeper));
+    keep_check->value(settings.get().general.keep_stashed);
+    // The stash is of what was heard
+    if (capture.stash && !capture.audio.empty()) stash_btn->activate();
+    else stash_btn->deactivate();
+    refresh_stash();
     if (capture.language != Language::Japanese)
         capture.title += std::format(" · {}", language_info(capture.language).name);
     // Borrowed by the window, so kept in a member
     win.label(capture.title.c_str());
 
+    // Before there's text to translate
+    for (LookupPanels* panels : {&audio->panels(), &screen->panels()})
+        panels->on_translated([keeper = keeper](const SavedTranslation& translation){
+            if (keeper->translated) keeper->translated(translation);
+        });
     // The audio is the pane's; the frames are borrowed by the screen's
-    audio->open(std::move(capture.audio), capture.rate, capture.selection_seconds, std::move(capture.transcript),
-                capture.captured_at, capture.language);
+    audio->open(std::move(capture.audio), capture.rate, capture.selection_seconds, std::move(capture.sections),
+                capture.selection, capture.captured_at, capture.language);
     capture.audio = {};
+    capture.sections = {};
     screen->open(&capture.frames, capture.captured_at, capture.app, capture.screenshot_error, capture.language);
 
     // A half with nothing to show can't be chosen
@@ -259,7 +285,7 @@ void CaptureWindow::add_to_anki(){
 
     if (!card_win) card_win = std::make_unique<CardWindow>(settings);
     // A copy of the capture's own, which a new capture would replace
-    card_win->open(std::move(draft), [this, unstash = capture.unstash, from = opened](const AddedCard& card){
+    card_win->open(std::move(draft), [this, unstash = keeper->unstash, from = opened](const AddedCard& card){
         const bool same = from == opened;
         if (unstash){
             // The box goes with the capture; one replaced meanwhile had
@@ -267,10 +293,11 @@ void CaptureWindow::add_to_anki(){
             const bool keep = same ? keep_check->value() != 0 : settings.get().general.keep_stashed;
             if (!keep){
                 unstash();
-                // Gone from the stash, so there's nothing left to keep
+                // Gone from the stash, so there's nothing left to keep, but it
+                // can be stashed again
                 if (same){
-                    keep_check->hide();
-                    fit_added_note();
+                    if (keeper) *keeper = {};
+                    refresh_stash();
                 }
             }
         }
@@ -278,14 +305,75 @@ void CaptureWindow::add_to_anki(){
     });
 }
 
+void CaptureWindow::refresh_stash(){
+    if (keeper && keeper->unstash){
+        stash_btn->hide();
+        keep_check->show();
+    } else {
+        keep_check->hide();
+        stash_btn->show();
+    }
+    fit_added_note();
+}
+
+void CaptureWindow::stash_line(){
+    if (!capture.stash || !keeper || keeper->unstash || !audio->has_audio()) return;
+
+    StashCapture line{.audio = audio->all_audio(), .rate = audio->rate(), .selection_seconds = capture.selection_seconds,
+                      .screenshot = nullptr, .screenshot_error = capture.screenshot_error, .app = capture.app,
+                      .time = static_cast<std::int64_t>(std::floor(capture.captured_at)), .frames = capture.frames,
+                      .precise_time = capture.captured_at, .language = capture.language,
+                      .lines = audio->transcribed(), .translations = {}, .selection = audio->to_reopen()};
+    // Everything of it that was translated: what was heard, the subtitles'
+    // line in its place, and what was read
+    const auto add_translations = [&](const std::string& text){
+        for (SavedTranslation& translation : translations.all_of(text, capture.language))
+            add_translation(line.translations, std::move(translation));
+    };
+    for (const TranscribedSection& section : line.lines) add_translations(section.transcript.text);
+    add_translations(audio->panels().text());
+    for (const std::optional<std::string>& text : screen->read_texts())
+        if (text) add_translations(*text);
+
+    try {
+        // The one taken with the capture is the last, unless it couldn't be
+        Image screenshot;
+        if (capture.screenshot_error.empty() && !capture.frames.empty()){
+            screenshot = capture.frames.back().picture();
+            line.screenshot = &screenshot;
+            line.frames = line.frames.first(line.frames.size() - 1);
+        }
+        LineKeeper stashed = capture.stash(line);
+        // What it was kept by goes on, e.g. for the next capture it's in
+        if (keeper->transcribed)
+            stashed.transcribed = [before = keeper->transcribed, now = std::move(stashed.transcribed)]
+                                  (const TranscribedSection& section){
+                before(section);
+                now(section);
+            };
+        *keeper = std::move(stashed);
+    } catch (const std::exception& e){
+        // Modal: waits for OK before returning
+        fl_alert("Couldn't stash the line:\n\n%s", e.what());
+        return;
+    }
+    // They just asked to keep it, so a card doesn't take it out again
+    // unless they untick it
+    keep_check->value(1);
+    just_stashed = true;
+    refresh_stash();
+}
+
 void CaptureWindow::fit_added_note(){
-    const int end = keep_check->visible() ? keep_check->x() - MARGIN : win.w() - MARGIN;
+    const Fl_Widget* const right = keep_check->visible() ? static_cast<Fl_Widget*>(keep_check) : stash_btn;
+    const int end = right->x() - MARGIN;
     added_note->size(std::max(0, end - added_note->x()), added_note->h());
 
     // The longest wording that fits, so a long deck name or word doesn't
     // cut its start off. The whole sentence is then the tooltip.
     std::vector<std::string> wordings;
-    if (!added_deck.empty()){
+    if (just_stashed) wordings = {"Stashed, to look at later.", "Stashed."};
+    else if (!added_deck.empty()){
         if (added_word.empty()){
             wordings = {std::format("Added to your {} deck.", added_deck), std::format("Added to {}.", added_deck),
                         "Added."};
@@ -309,6 +397,7 @@ void CaptureWindow::fit_added_note(){
 void CaptureWindow::show_added(const AddedCard& card){
     added_word = card.word;
     added_deck = card.deck;
+    just_stashed = false;
     fit_added_note();
 }
 
@@ -317,8 +406,7 @@ void CaptureWindow::on_close(Fl_Widget*, void* data){
     // Escape while transcribing or reading only cancels that
     if (Fl::event() == FL_SHORTCUT && Fl::event_key() == FL_Escape){
         if (self->mode() == CaptureMode::Audio && self->audio->busy()){
-            self->audio->cancel();
-            self->audio->panels().show_note("Cancelled. Press Enter to try again.");
+            self->audio->cancel_and_say();
             return;
         }
         if (self->mode() == CaptureMode::Screen && self->screen->busy()){
@@ -330,8 +418,11 @@ void CaptureWindow::on_close(Fl_Widget*, void* data){
 
     self->audio->close();
     self->screen->close();
+    self->audio->panels().on_translated(nullptr);
+    self->screen->panels().on_translated(nullptr);
     self->win.hide();
     stop_bringing_to_front(self->win);
     // Not kept any longer than it's needed
     self->capture = {};
+    self->keeper.reset();
 }

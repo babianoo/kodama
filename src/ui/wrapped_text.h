@@ -55,7 +55,8 @@ struct TextSpan {
 // tall as its biggest text, with room for a pitch diagram's line if it has
 // one, and all its text sits on one baseline.
 //
-// The text can be selected by dragging over it, like in a text field.
+// The text can be selected by dragging over it, like in a text field, or a
+// word of it by double-clicking.
 // Releasing the mouse copies the selection for middle-click pasting, and
 // Ctrl+C copies it to the clipboard. Ctrl+A selects everything.
 // Right-clicking opens a menu with Copy and Select All; it leaves the
@@ -78,6 +79,13 @@ public:
     // Called when the mouse button is let go after selecting something
     // with it, e.g. to look up what was selected
     void on_select(std::function<void()> listener) { select_listener = std::move(listener); }
+    // Selects the text from begin up to end, byte offsets into it, without
+    // calling on_select()'s listener
+    void select(size_t begin, size_t end);
+    // Called when the text is double-clicked, with the byte offset of the
+    // character that was. True if it takes care of selecting the word,
+    // maybe a little later; otherwise word_at() says what it is.
+    void on_double_click(std::function<bool(size_t)> listener) { word_listener = std::move(listener); }
     // Called with a link's number when its button is clicked. It may
     // replace the text.
     void on_link(std::function<void(int)> listener) { link_listener = std::move(listener); }
@@ -131,7 +139,12 @@ private:
     size_t sel_anchor = 0, sel_cursor = 0;
 
     std::function<void()> select_listener;
+    std::function<bool(size_t)> word_listener;
     std::function<void(int)> link_listener;
+    // Whether the mouse button is down from a double-click, which doesn't
+    // drag, and whether word_listener took it
+    enum class WordClick { None, Selected, Taken };
+    WordClick word_click = WordClick::None;
     // The link whose button the mouse went down on, while it's down; -1
     // otherwise
     int pressed_link = -1;
@@ -164,6 +177,9 @@ private:
 
     // Offset in full_text of the character boundary nearest to the point
     size_t offset_at(int mouse_x, int mouse_y);
+    // Offset of the character under the point, or full_text.size() if there's
+    // none there
+    size_t character_at(int mouse_x, int mouse_y) const;
     // Number of the link whose button is under the point, or -1
     int link_at(int mouse_x, int mouse_y) const;
     // Sets the mouse pointer for over a link, or over text

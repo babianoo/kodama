@@ -10,6 +10,7 @@
 
 #include "core/language.h"
 #include "core/subtitles.h"
+#include "core/transcribed_sections.h"
 #include "core/transcript.h"
 
 // Only pointers and references to these are stored here, so the full
@@ -19,6 +20,7 @@ class LookupPanels;
 class SettingsStore;
 class SharedTranscriber;
 class SubtitleTrack;
+class TranslationMemory;
 class Waveform;
 class Fl_Box;
 class Fl_Button;
@@ -32,8 +34,13 @@ class Fl_Widget;
 // whisper, shown under the waveform; Escape then cancels. The words whisper
 // wasn't sure it heard right are highlighted, to check by ear. Selecting part
 // of the text with the mouse looks it up, in a panel beside it; Translate
-// (Ctrl+T) shows the whole line's DeepL translation there, which it starts
+// (Ctrl+T) shows the whole line's translation there, which it starts
 // with if the settings say to translate by itself.
+//
+// What's been transcribed stays highlighted on the waveform. Clicking such a
+// section, or selecting it again, brings its text back without
+// transcribing it; Enter then transcribes it again. The text stays while the
+// selection is changed otherwise, e.g. trimmed for a card.
 //
 // Subtitles (an .srt or .ass file) can be imported with the Subtitles
 // button. They're then shown under the waveform, and kept for the next
@@ -49,12 +56,17 @@ class Fl_Widget;
 // the window deletes it. UI thread only, like its widgets.
 class AudioPane {
 public:
-    // Adds its group to the current group, at x, y, w wide. settings and
-    // transcriber have to outlive it.
-    AudioPane(int x, int y, int w, SettingsStore& settings, SharedTranscriber& transcriber);
+    // Adds its group to the current group, at x, y, w wide. settings,
+    // transcriber and translations have to outlive it.
+    AudioPane(int x, int y, int w, SettingsStore& settings, SharedTranscriber& transcriber,
+              TranslationMemory& translations);
     // Defined in audio_pane.cpp, where the classes in unique_ptrs are
     // complete. Stops the threads still running and waits for them.
     ~AudioPane();
+
+    // How many samples of audio at rate a section's edges can be off and
+    // still be the same section
+    static size_t section_slack(int rate){ return static_cast<size_t>(rate / 10); }
 
     // Its threads and callbacks hold a pointer to it
     AudioPane(const AudioPane&) = delete;
@@ -70,15 +82,20 @@ public:
     // Called when text() changes
     void on_text_change(std::function<void()> listener){ text_listener = std::move(listener); }
 
+    // Called with each section once it's transcribed
+    void on_transcribed(std::function<void(const TranscribedSection&)> listener){ transcribed_listener = std::move(listener); }
+
     // Shows audio, rate a second, in place of what there was, with the last
     // selection_seconds of it selected. Cancels a transcription of what
-    // there was. transcript, if it isn't empty, is what the selection says
-    // already, e.g. transcribed when it was stashed: it's shown at once,
-    // with the words whisper wasn't sure of highlighted. captured_at is when
+    // there was. sections are the parts of it that are transcribed already,
+    // the last one last; if one is what's selected, its text is shown at
+    // once. selection, if any, is selected instead of the end, in samples,
+    // begin up to end, e.g. in a stashed line. captured_at is when
     // the audio ends, in seconds since 1970 (UTC), to carry the subtitles'
     // sync over from capture to capture. language is what's spoken in it.
-    void open(std::vector<float> audio, int rate, int selection_seconds, Transcript transcript, double captured_at,
-              Language language);
+    void open(std::vector<float> audio, int rate, int selection_seconds, std::vector<TranscribedSection> sections,
+              std::optional<std::pair<size_t, size_t>> selection,
+              double captured_at, Language language);
     // Forgets the audio and the text, and stops playing and transcribing
     void close();
     // Called when it's shown: starts loading the whisper model, so it's
@@ -93,6 +110,9 @@ public:
     // Whether a transcription is running, and stopping it, which says so
     bool busy() const { return transcribing != 0; }
     void cancel();
+    // Stops it because the user asked, and says so, or shows the text the
+    // selection had already
+    void cancel_and_say();
 
     // The text shown and its lookups
     LookupPanels& panels(){ return *panels_; }
@@ -101,6 +121,15 @@ public:
     // The selected audio, empty if none, at rate()
     std::vector<float> selection() const;
     int rate() const { return rate_; }
+    // All of it, and the parts that are transcribed, the last one last.
+    // Until the next open() or close().
+    const std::vector<float>& all_audio() const { return audio; }
+    const std::vector<TranscribedSection>& transcribed() const { return sections; }
+    // What a stashed line of it should open with selected, in samples: the
+    // part whose text is shown, so the text is there again, also when the
+    // selection was trimmed since; the selection if it's nowhere near that.
+    // None if nothing is selected.
+    std::optional<std::pair<size_t, size_t>> to_reopen() const;
     // When the middle of the selection was played, in seconds since 1970
     double selection_time() const;
 
@@ -116,6 +145,8 @@ private:
     struct JobResult {
         AudioPane* pane;
         unsigned id;
+        // What was transcribed
+        size_t begin = 0, end = 0;
         Transcript text{};
         std::string error{};    // Non-empty if it failed
         bool cancelled = false;
@@ -126,6 +157,7 @@ private:
     std::function<void()> resize_listener;
     std::function<void()> anki_listener;
     std::function<void()> text_listener;
+    std::function<void(const TranscribedSection&)> transcribed_listener;
 
     // Created with new in the constructor and added to the window, which
     // deletes them when it dies
@@ -160,7 +192,12 @@ private:
     // From open(), never 0
     double captured_at = 0;
     Language language = Language::Japanese;
-    // Whisper's transcript of the selection (or the stashed one), and the
+    // What's transcribed, the last one last; waveform borrows it. And the
+    // one whose transcript whisper_text is, begin up to end; begin == end
+    // for none.
+    std::vector<TranscribedSection> sections;
+    std::pair<size_t, size_t> shown_section;
+    // Whisper's transcript of shown_section, and the
     // subtitles' line shown in its place, if any. whisper_btn goes back
     // and forth between them.
     Transcript whisper_text;
@@ -198,12 +235,19 @@ private:
     // Starts loading the chosen model, if there's one ready to load
     void prepare_model();
     void transcribe();
+    // The section that's selected, or about, or null if it's something else
+    const TranscribedSection* selected_section() const;
+    // Shows the selected section's text, if one is selected and it isn't
+    // the one shown
+    void show_selected_section();
     // Shows the Transcribe, Add to Anki and Translate buttons as they
     // should be now
     void refresh_buttons();
 
-    // Shows a transcript, or the subtitles' line most like it
-    void show_transcript(const Transcript& transcript);
+    // Shows section's transcript, or the subtitles' line most like it
+    void show_section(const TranscribedSection& section);
+    // Shows whisper_text, or the subtitles' line most like it
+    void show_transcript();
     // Shows whisper_text, with the words it wasn't sure of highlighted
     void show_whisper_text();
     // Asks for a subtitle file and imports it
