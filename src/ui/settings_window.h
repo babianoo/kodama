@@ -126,8 +126,13 @@ private:
     // On the General page. Starts hidden; key_visibility_btn toggles that.
     ClipboardInput* key_input = nullptr;
     Fl_Button* key_visibility_btn = nullptr;
-    // Also there: whether transcripts and screen text are translated
-    // without pressing Translate
+    // Also there: who translates transcripts and screen text, by
+    // TRANSLATORS, and the address MyMemory gets for its larger daily
+    // amount
+    Fl_Choice* translator_choice = nullptr;
+    ClipboardInput* email_input = nullptr;
+    // Also there: whether they're translated without pressing Translate.
+    // It's of the service chosen, as each has its own.
     Fl_Check_Button* auto_translate_check = nullptr;
     // On the General page too
     Fl_Check_Button* dark_mode_check = nullptr;
@@ -222,6 +227,8 @@ private:
     static void on_clear_history(Fl_Widget* w, void* data);
     static void on_key_changed(Fl_Widget* w, void* data);
     static void on_key_visibility(Fl_Widget* w, void* data);
+    static void on_translator(Fl_Widget* w, void* data);
+    static void on_email_changed(Fl_Widget* w, void* data);
     static void on_auto_translate(Fl_Widget* w, void* data);
     static void on_dark_mode(Fl_Widget* w, void* data);
     static void on_keep_stashed(Fl_Widget* w, void* data);
@@ -271,6 +278,8 @@ private:
     // Shows the language the settings have, and what's particular to it: its
     // deck, note type and fields, and its dictionary
     void refresh_language();
+    // Shows whether the translator chosen translates by itself
+    void refresh_auto_translate();
     // Shows how many searches there are, which changes with every search
     void refresh_history();
     // Saves the number typed in capacity_input, and deletes the oldest

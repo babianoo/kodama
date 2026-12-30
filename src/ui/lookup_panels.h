@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/api.h"
 #include "core/language.h"
 #include "core/transcript.h"
 #include "core/word_entry.h"
@@ -18,11 +19,12 @@ class WrappedText;
 struct CardDraft;
 struct Settings;
 struct TextSpan;
+struct Translator;
 
 // The bottom half of each of the capture window's halves: the text on the
 // left, big, and a panel on the right. Selecting part of the text with the
 // mouse looks it up in the dictionary (look_up_word()), in the panel;
-// translate() shows the whole text's DeepL translation there instead, and
+// translate() shows the whole text's translation there instead, and
 // so does auto_translate() for new text, if the settings say so. The audio
 // half's text is whisper's transcript, the screen half's what was read on
 // the screen. Each has its own.
@@ -55,13 +57,12 @@ public:
     // The text shown, empty while a note is
     const std::string& text() const { return text_; }
 
-    // Translates the text with DeepL into the panel, with the key settings
-    // has, or says in a dialog that there's none. Does nothing without
-    // text.
+    // Translates the text into the panel, with the service the settings
+    // choose. Says in a dialog if that's DeepL and there's no key for it.
+    // Does nothing without text.
     void translate(const Settings& settings);
     // The same for text that was just shown, if settings say to translate
-    // it without being asked. Does nothing without a key: a dialog on
-    // every capture would be in the way.
+    // it without being asked (translates_by_itself())
     void auto_translate(const Settings& settings);
 
     // A card's text: the sentence, and the word looked up last with what
@@ -86,6 +87,8 @@ private:
     struct TranslationResult {
         LookupPanels* panels;
         unsigned id;
+        // Who translated it
+        Api service;
         std::string translation{};
         std::string error{};    // Non-empty if it failed
     };
@@ -123,6 +126,6 @@ private:
     void look_up_selection();
     // Makes entries[index] the one a card gets, and shows it's picked
     void pick(int index);
-    // Translates the text into the panel with key, which isn't empty
-    void start_translation(std::string key);
+    // Translates the text into the panel with translator, which is ready()
+    void start_translation(Translator translator);
 };

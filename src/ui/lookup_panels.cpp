@@ -13,6 +13,7 @@
 #include "core/lookup_text.h"
 #include "core/word_lookup.h"
 #include "core/settings.h"
+#include "core/translator.h"
 #include "ui/card_window.h"
 #include "ui/jisho_format.h"
 #include "ui/smooth_scroll.h"
@@ -28,6 +29,8 @@ static constexpr int TEXT_W = 360;
 // press, are smaller and grey.
 static const TextStyle TEXT{FL_HELVETICA, 24};
 static const TextStyle NOTE{FL_HELVETICA, 14, DIM};
+// Under a translation, who made it
+static const TextStyle SMALL_NOTE{FL_HELVETICA, 12, DIM};
 // A word in the text that may be wrong, e.g. one whisper wasn't sure it
 // heard right: on a pale gold, like a highlighter's
 static const TextStyle UNSURE{FL_HELVETICA, 24, INK, UNSURE_TINT};
@@ -167,23 +170,21 @@ void LookupPanels::pick(int index){
 void LookupPanels::translate(const Settings& settings){
     if (text_.empty()) return;
 
-    std::string key = effective_deepl_key(settings);
-    if (key.empty()){
+    Translator translator = line_translator(settings);
+    if (!translator.ready()){
         // Modal: waits for OK before returning
         fl_alert("%s", DEEPL_NO_KEY);
         return;
     }
-    start_translation(std::move(key));
+    start_translation(std::move(translator));
 }
 
 void LookupPanels::auto_translate(const Settings& settings){
-    if (text_.empty() || !settings.api.auto_translate) return;
-    std::string key = effective_deepl_key(settings);
-    // Translate still says there's none when it's pressed
-    if (!key.empty()) start_translation(std::move(key));
+    if (text_.empty() || !translates_by_itself(settings)) return;
+    start_translation(line_translator(settings));
 }
 
-void LookupPanels::start_translation(std::string key){
+void LookupPanels::start_translation(Translator translator){
     // Takes the panel's place from a lookup still running. The word
     // looked up is still what a card gets.
     const unsigned id = ++latest;
@@ -191,10 +192,10 @@ void LookupPanels::start_translation(std::string key){
 
     // Like a lookup: on a thread that only hands its result back. It gets
     // copies, since the text and the settings may change while it runs.
-    std::thread([this, id, text = text_, language = language_, key = std::move(key)]{
-        auto* result = new TranslationResult{.panels = this, .id = id};
+    std::thread([this, id, text = text_, language = language_, translator = std::move(translator)]{
+        auto* result = new TranslationResult{.panels = this, .id = id, .service = translator.service};
         try {
-            result->translation = deepl_translate(text, language, key);
+            result->translation = translate_with(translator, text, language);
         } catch (const std::exception& e){
             result->error = e.what();
         }
@@ -210,7 +211,12 @@ void LookupPanels::on_translation_done(void* data){
     if (result->id != self->latest) return;
 
     if (!result->error.empty()) self->set_panel({{std::format("Couldn't translate it.\n\n{}", result->error), NOTE}});
-    else self->set_panel({{result->translation}});
+    else {
+        std::vector<TextSpan> spans{{result->translation}};
+        // So nobody judges DeepL by it
+        if (result->service == Api::MyMemory) spans.push_back({"\n\nTranslated by MyMemory", SMALL_NOTE});
+        self->set_panel(spans);
+    }
 }
 
 // A dictionary entry's meanings as the card window shows them and

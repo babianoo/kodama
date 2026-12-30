@@ -84,6 +84,8 @@ static void test_settings(const fs::path& folder){
     CHECK(card_target(s, Language::Japanese).deck == "Mining" && s.anki.note_type == "Lapis");
     CHECK(s.anki.word_field == "Expression" && s.anki.pitch_accent_field.empty() && s.anki.picture_quality == 70);
     CHECK(s.anki.word_audio_jpod101 && !s.anki.even_loudness && s.anki.crop_w == 0.5);
+    // DeepL translated its lines, so it still does
+    CHECK(s.api.line_translator == Api::DeepL && !s.api.auto_translate && s.api.mymemory_email.empty());
     CHECK(s.api.last_api == Api::DeepL && s.general.scroll_speed == 30 && s.general.dark_mode);
     CHECK(dictionary_declined(s, Language::Japanese) == 1793000000);
     // Spanish starts with cards of its own
@@ -128,8 +130,24 @@ static void test_settings(const fs::path& folder){
     CHECK(card_target(s, ES).deck == "D" && card_target(s, ES).note_type == "Kodama Spanish");
     CHECK(card_target(s, ES).word_field == "Word" && card_target(s, ES).pitch_accent_field.empty());
 
+    // Without a key, it's MyMemory that translates lines, though not by
+    // itself until that's ticked. A key in the environment is one too.
+    if (!std::getenv("DEEPL_API_KEY")){
+        write_file(file, R"({"api": {"auto_translate": true, "deepl_key": " "}})");
+        s = load_settings(file);
+        CHECK(s.api.line_translator == Api::MyMemory && !s.api.auto_translate_mymemory);
+    }
+    // Chosen since, it stays, key or not
+    write_file(file, R"({"api": {"deepl_key": "k", "line_translator": "mymemory", "mymemory_email": " me@example.com\n"}})");
+    s = load_settings(file);
+    CHECK(s.api.line_translator == Api::MyMemory && s.api.mymemory_email == "me@example.com");
+    // Jisho can't, nor can one this version doesn't know
+    write_file(file, R"({"api": {"line_translator": "babelfish"}})");
+    CHECK(load_settings(file).api.line_translator == Api::MyMemory);
+
     // Without a file
     s = load_settings(folder / "none.json");
+    CHECK(s.api.line_translator == Api::MyMemory);
     CHECK(s.general.language == Language::Japanese && s.anki.note_type == "Kodama" && s.anki.reading_field == "Reading");
 }
 

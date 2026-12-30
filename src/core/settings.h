@@ -14,7 +14,8 @@
 // the file:
 //
 //   {"anki": {"deck": "Mining"},
-//    "api": {"auto_translate": true, "deepl_key": "...", "last_api": "jisho"},
+//    "api": {"auto_translate": true, "auto_translate_mymemory": false, "deepl_key": "...",
+//            "last_api": "jisho", "line_translator": "mymemory", "mymemory_email": ""},
 //    "buffer": {"seconds": 30, "capture_half": "screen"},
 //    "controller": {"capture": "Back+A"},
 //    "general": {"scroll_speed": 50, "dark_mode": false, "keep_stashed": false, "language": "ja"},
@@ -54,10 +55,21 @@ struct ApiSettings {
     // The API last picked on the main screen, which it starts with next
     // time. Saved by its id, like in the history.
     Api last_api = Api::Jisho;
-    // Whether a transcript, or text read on the screen, is translated with
-    // DeepL as soon as it's there, without pressing Translate. Only with a
-    // key: without one it isn't, rather than asking for one every time.
+    // Who translates a transcript, or text read on the screen: MyMemory,
+    // which works without a key, or DeepL. Saved like last_api. A file from
+    // before there was a choice has DeepL if there's a key for it
+    // (convert()), since that's what translated them.
+    Api line_translator = Api::MyMemory;
+    // An email address MyMemory can reach the user at, which gets them ten
+    // times as many characters a day. Empty for none.
+    std::string mymemory_email;
+    // Whether such a line is translated as soon as it's there, without
+    // pressing Translate, when DeepL does it. Only with a key: without one
+    // it isn't, rather than asking for one every time.
     bool auto_translate = true;
+    // The same when MyMemory does. Off until the user ticks it: MyMemory is
+    // chosen at first, and what's heard isn't sent anywhere unasked.
+    bool auto_translate_mymemory = false;
 };
 
 // The History category

@@ -19,4 +19,4 @@ std::string deepl_request(std::string_view text, Language language);
 inline constexpr const char* DEEPL_NO_KEY =
     "DeepL needs an API key to translate.\n\n"
     "Add yours in Settings > General, or set the DEEPL_API_KEY environment variable. "
-    "A free DeepL account has one.";
+    "A free DeepL account has one. MyMemory translates without a key.";

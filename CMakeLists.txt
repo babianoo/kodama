@@ -247,6 +247,7 @@ add_executable(kodama
     src/core/time_ranges.cpp
     src/core/transcriber.cpp
     src/core/transcript.cpp
+    src/core/translator.cpp
     src/core/whisper_models.cpp
     src/core/whole_words.cpp
     src/core/word_audio.cpp
@@ -685,6 +686,15 @@ target_link_libraries(structured_content_test PRIVATE nlohmann_json::nlohmann_js
 add_test(NAME structured_content COMMAND structured_content_test)
 
 # Nothing is sent: MyMemory's answers are made up
+add_executable(translator_test tests/translator_test.cpp src/core/translator.cpp src/core/atomic_write.cpp
+               src/core/bad_file.cpp src/core/config_dir.cpp src/core/controller_combo.cpp src/core/deepl.cpp
+               src/core/http.cpp src/core/mymemory.cpp src/core/settings.cpp src/core/sha1.cpp src/core/shortcut.cpp
+               src/core/verified_download.cpp src/core/whisper_models.cpp)
+target_compile_options(translator_test PRIVATE -Wall -Wextra)
+target_include_directories(translator_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(translator_test PRIVATE CURL::libcurl nlohmann_json::nlohmann_json)
+add_test(NAME translator COMMAND translator_test)
+
 add_executable(mymemory_test tests/mymemory_test.cpp src/core/mymemory.cpp src/core/http.cpp)
 target_compile_options(mymemory_test PRIVATE -Wall -Wextra)
 target_include_directories(mymemory_test PRIVATE ${CMAKE_SOURCE_DIR}/src)

@@ -642,11 +642,12 @@ void MainWindow::search(){
     // The request can take seconds, and FLTK only redraws between
     // callbacks, so doing it here would freeze the window. The thread gets
     // copies of what it needs; it never touches a widget itself.
-    std::thread([this, id, api, language, keyword = std::move(keyword), deepl_key = std::move(deepl_key)]{
+    std::thread([this, id, api, language, keyword = std::move(keyword), deepl_key = std::move(deepl_key),
+                 email = settings.get().api.mymemory_email]{
         auto* result = new SearchResult{.win = this, .id = id, .keyword = keyword, .api = api, .language = language};
         try {
             if (api == Api::DeepL) result->translation = deepl_translate(keyword, language, deepl_key);
-            else if (api == Api::MyMemory) result->translation = mymemory_translate(keyword, language);
+            else if (api == Api::MyMemory) result->translation = mymemory_translate(keyword, language, email);
             // The whole of what's typed, not just its start
             else result->lookup = look_up_word(keyword, false, language);
         } catch (const std::exception& e){

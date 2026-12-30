@@ -20,7 +20,8 @@ static constexpr size_t MAX_BYTES = 500;
 
 static constexpr const char* USED_UP =
     "Today's free MyMemory translations are used up. They come back tomorrow. "
-    "With a DeepL key (Settings > General), DeepL translates more, and better.";
+    "With an email address in Settings > General it translates ten times as much a day. "
+    "With a key, DeepL translates more, and better.";
 
 std::vector<std::string> mymemory_pieces(std::string_view text){
     // Where a piece is best cut, best first: after any of these
@@ -118,19 +119,32 @@ std::string parse_mymemory(std::string_view body){
     return unescaped(translation);
 }
 
-std::string mymemory_url(std::string_view piece, Language language){
-    return std::format("https://api.mymemory.translated.net/get?q={}&langpair={}%7Cen", url_encode(piece),
-                       language_info(language).mymemory);
+// Whether it has the parts of an address: a name, one @, and a domain with
+// a dot inside it
+static bool looks_like_email(std::string_view email){
+    const size_t at = email.find('@');
+    if (at == 0 || at == std::string_view::npos || email.find('@', at + 1) != std::string_view::npos) return false;
+    if (email.find_first_of(" \t\r\n") != std::string_view::npos) return false;
+    const std::string_view domain = email.substr(at + 1);
+    const size_t dot = domain.rfind('.');
+    return dot != std::string_view::npos && dot > 0 && dot + 1 < domain.size();
 }
 
-std::string mymemory_translate(std::string_view text, Language language){
+std::string mymemory_url(std::string_view piece, Language language, std::string_view email){
+    std::string url = std::format("https://api.mymemory.translated.net/get?q={}&langpair={}%7Cen", url_encode(piece),
+                                  language_info(language).mymemory);
+    if (looks_like_email(email)) url += "&de=" + url_encode(email);
+    return url;
+}
+
+std::string mymemory_translate(std::string_view text, Language language, std::string_view email){
     std::string translation;
     for (const std::string& piece : mymemory_pieces(text)){
         // Only line breaks and spaces, e.g. between two paragraphs
         const bool blank = piece.find_first_not_of(" \t\r\n") == std::string::npos;
         if (!blank){
             try {
-                translation += parse_mymemory(http_get(mymemory_url(piece, language)));
+                translation += parse_mymemory(http_get(mymemory_url(piece, language, email)));
             } catch (const HttpError& e){
                 if (e.status == 429) throw std::runtime_error(USED_UP);
                 throw std::runtime_error(e.status >= 500

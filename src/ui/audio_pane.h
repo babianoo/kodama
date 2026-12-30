@@ -32,7 +32,7 @@ class Fl_Widget;
 // whisper, shown under the waveform; Escape then cancels. The words whisper
 // wasn't sure it heard right are highlighted, to check by ear. Selecting part
 // of the text with the mouse looks it up, in a panel beside it; Translate
-// (Ctrl+T) shows the whole line's DeepL translation there, which it starts
+// (Ctrl+T) shows the whole line's translation there, which it starts
 // with if the settings say to translate by itself.
 //
 // Subtitles (an .srt or .ass file) can be imported with the Subtitles

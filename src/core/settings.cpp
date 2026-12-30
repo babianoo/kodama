@@ -58,7 +58,8 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(AnkiSettings, deck, note_type, w
                                                 pitch_accent_field, word_audio_field, meaning_field, sentence_field,
                                                 audio_field, picture_field, picture_quality, crop_x, crop_y, crop_w, crop_h,
                                                 screen_card_audio, even_loudness, word_audio_url, word_audio_jpod101)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ApiSettings, auto_translate, deepl_key, last_api)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ApiSettings, auto_translate, auto_translate_mymemory, deepl_key, last_api,
+                                                line_translator, mymemory_email)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(BufferSettings, enabled, seconds, selection_seconds, shortcut,
                                                 capture_half, stash_shortcut, stash_chime, stash_transcribe,
                                                 screenshots, screenshot_seconds)
@@ -92,6 +93,17 @@ static void convert(json& j){
             if (!has_capture && read_screen != controller->end() && read_screen->is_string())
                 (*controller)["capture"] = *read_screen;
         }
+    }
+
+    // Saved before there was a choice of who translates lines: DeepL did, so
+    // it still does for those with a key
+    const auto api = j.find("api");
+    if (api != j.end() && api->is_object() && !api->contains("line_translator")){
+        const auto key = api->find("deepl_key");
+        const bool saved_key = key != api->end() && key->is_string()
+                            && key->get<std::string>().find_first_not_of(" \t\r\n") != std::string::npos;
+        const char* const env_key = std::getenv("DEEPL_API_KEY");
+        if (saved_key || (env_key && *env_key)) (*api)["line_translator"] = Api::DeepL;
     }
 
     // Saved before cards had word audio, or the pitch accent. The default
@@ -150,10 +162,13 @@ void save_settings(const fs::path& file, const Settings& settings){
 
 void sanitize(Settings& settings){
     // DeepL rejects a key with the spaces or line break it may be pasted
-    // with
-    std::string& key = settings.api.deepl_key;
-    key.erase(key.find_last_not_of(" \t\r\n") + 1);
-    key.erase(0, key.find_first_not_of(" \t\r\n"));
+    // with, and MyMemory an email address
+    for (std::string* pasted : {&settings.api.deepl_key, &settings.api.mymemory_email}){
+        pasted->erase(pasted->find_last_not_of(" \t\r\n") + 1);
+        pasted->erase(0, pasted->find_first_not_of(" \t\r\n"));
+    }
+    // Jisho looks words up, and is what an id it doesn't know is read as
+    if (settings.api.line_translator != Api::DeepL) settings.api.line_translator = Api::MyMemory;
 
     // E.g. edited by hand
     int& scroll_speed = settings.general.scroll_speed;

@@ -165,7 +165,7 @@ AudioPane::AudioPane(int x, int y, int w, SettingsStore& settings, SharedTranscr
     translate_btn = new Fl_Button(translate_x, row_y, TRANSLATE_W, BTN_H, "Translate");
     translate_btn->box(FL_ROUND_UP_BOX);
     translate_btn->clear_visible_focus();
-    translate_btn->tooltip("Translate this line with DeepL (Ctrl+T)");
+    translate_btn->tooltip("Translate this line (Ctrl+T)");
     translate_btn->shortcut(FL_CTRL | 't');
     translate_btn->callback(on_translate, this);
 
