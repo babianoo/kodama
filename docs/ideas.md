@@ -33,8 +33,7 @@ The first feedback from someone new to the app, who tried the beta on a show. *T
   - *Today:* it lists names and sizes, with one tooltip saying larger is more accurate but slower. The advice is in the README and the help window.
 - **Show how it works on the first start.** "So how does this work?" came right after installing, and the stash shortcut had to be guessed later. A short first-run guide could go through the model, the two shortcuts and a first capture.
   - *Today:* the main window shows the shortcuts until the first search, and the help window explains the rest.
-- **Translating without a DeepL account.** DeepL asks for billing details, an address among them, even for the free plan, which put the tester off. The capture window could offer MyMemory when there's no key.
-  - *Today:* MyMemory is only in the main window. It translates less well, and allows a few thousand characters a day.
+- **Translating without a DeepL account.** *Built:* MyMemory translates lines unless DeepL is chosen. DeepL asks for billing details, an address among them, even for the free plan, which put the tester off. The capture window could offer MyMemory when there's no key.
 - **Say that cards need the Anki desktop app.** Whether it had to be downloaded, or the web version would do, had to be asked. The README and Settings > Anki could say it: AnkiConnect is an add-on for the desktop app, so AnkiWeb alone isn't enough, but cards synced from the desktop can be reviewed there or on a phone. Everything but cards works without Anki.
   - *Today:* the README says Anki has to be open with AnkiConnect, but not that it means the desktop app.
 

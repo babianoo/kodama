@@ -13,6 +13,7 @@
 
 #include "core/dictionary_files.h"
 #include "core/settings.h"
+#include "core/translator.h"
 #include "ui/category_button.h"
 #include "ui/settings_store.h"
 #include "ui/smooth_scroll.h"
@@ -140,7 +141,8 @@ Page getting_started(const Settings& s, const Keys& k){
     p.step(1, "Download a whisper model in Settings > Speech-to-Text, and choose it. large-v3-turbo-q5_0 is "
               "the one to start with; small is faster on slow computers, but gets harder words wrong more often.");
     p.step(2, "For cards, open Anki with the AnkiConnect add-on, and choose a deck in Settings > Anki.");
-    p.step(3, "To translate whole lines, put your DeepL API key in Settings > General. A free one works.");
+    p.step(3, "MyMemory translates whole lines without a key. For better translations, put a DeepL API key in "
+              "Settings > General, and choose DeepL there. A free one works.");
     p.end_list();
 
     p.heading("Then");
@@ -169,10 +171,15 @@ Page capturing(const Settings& s, const Keys& k){
     p.bullet("Words whisper wasn't sure it heard right are tinted gold. Listen for those before trusting them.");
     p.bullet("Select a word in the text with the mouse to look it up. Inflected words are found too: 悩んでた "
              "finds 悩む.");
-    p.bullet(s.api.auto_translate
-                 ? "With a DeepL key, the line is translated as soon as it's there. Untick Translate "
-                   "automatically in Settings > General to only translate with Translate, or [Ctrl+T]."
-                 : "Translate, or [Ctrl+T], translates the whole line with DeepL.");
+    p.bullet("What's been transcribed stays gold on the waveform, also in the next capture while it's still in the "
+             "buffer. Click it to get its text back without transcribing it again. What you drag snaps to its "
+             "edges; hold [Ctrl] to stop that.");
+    const char* const translator = API_NAMES[static_cast<size_t>(s.api.line_translator)];
+    p.bullet(translates_by_itself(s)
+                 ? std::format("The line is translated by {} as soon as it's there. Untick Translate automatically in "
+                               "Settings > General to only translate with Translate, or [Ctrl+T].", translator)
+                 : std::format("Translate, or [Ctrl+T], translates the whole line with {}. Settings > General can do "
+                               "it as soon as it's there.", translator));
     p.bullet("[Esc] closes the window when nothing is running.");
     p.end_list();
 
@@ -244,6 +251,7 @@ Page stash(const Settings& s, const Keys& k){
     p.bullet("Double-click a line, or press [Enter], to open it in the capture window, then go on as with a capture. "
              "Making a card from it takes it out of the stash, unless Keep it stashed at the top right is ticked. "
              "Settings > General can tick it for every line.");
+    p.bullet("What you transcribe or translate in it is saved with it, for the next time you open it.");
     p.bullet("[Delete] removes one, Clear All all of them.");
     p.end_list();
     p.para(s.buffer.stash_transcribe
@@ -302,7 +310,7 @@ Page shortcuts(const Keys& k){
     p.bullet("[Space] plays the selected audio, and stops it.");
     p.bullet("[Enter] turns the selection into text, or on Screen reads it again.");
     p.bullet("[Esc] cancels turning it into text or reading it, or else closes the window.");
-    p.bullet("[Ctrl+T] translates with DeepL.");
+    p.bullet("[Ctrl+T] translates the whole line.");
     p.bullet("[Ctrl+N] makes a card.");
     p.end_list();
 
@@ -340,7 +348,7 @@ Page tips(){
     p.heading("What stays on your computer");
     p.para("The last seconds of audio and the screenshots are only kept in memory, unless you stash a line or make "
            "a card. Turning speech into text and reading the screen run on your computer. What leaves it: words "
-           "looked up on jisho.org, text sent to DeepL or MyMemory, word audio once you turn it on, and the cards "
+           "looked up on jisho.org, text sent to DeepL or MyMemory (with your email address, if you gave MyMemory one), word audio once you turn it on, and the cards "
            "you add to your own Anki. And at each start, Kodama asks GitHub whether a newer version is out, sending nothing "
            "but the request; Settings > Sources turns that off.");
     return p;
@@ -448,7 +456,8 @@ void InfoWindow::refresh(){
     const std::string key = std::format("{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}", selected, k.capture, k.stash,
                                         k.pad_capture, k.pad_stash, b.enabled, b.seconds, b.selection_seconds,
                                         b.screenshots, b.screenshot_seconds, b.stash_chime, b.stash_transcribe,
-                                        s.api.auto_translate, language_info(s.general.language).id,
+                                        std::format("{}{}", static_cast<int>(s.api.line_translator),
+                                                    translates_by_itself(s)), language_info(s.general.language).id,
                                         s.anki.word_audio_jpod101 || !s.anki.word_audio_url.empty());
     if (key == shown_for) return;
     shown_for = key;

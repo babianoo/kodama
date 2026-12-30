@@ -113,6 +113,8 @@ Silero VAD 6.2.0 through the whisper.cpp in `external/` (1.9.5), on one CPU thre
 *Tests:* in `dictionary_test`, the four pairs in the table above, a line that's a word, one with よ after it, and one that isn't.
 
 ## Step 3: Translate without a key
+**Built (2026-12-30), a little differently.** MyMemory is what translates lines at first, chosen in Settings > General rather than taken when there's no key, and those who had a DeepL key keep DeepL. An email address raises its daily amount tenfold. Lines keep their translations, also in the stash. Not built: stopping by itself for the day once the characters are used up. What follows is the plan as it was.
+
 - New `core/translator.h`: which service to use (DeepL with a key, MyMemory without) and one function that calls it. `LookupPanels` uses it in place of `deepl_translate()`.
 - Pressing **Translate** without a key uses MyMemory instead of showing the "needs an API key" dialog. The panel says "Translated by MyMemory", so nobody judges DeepL by it.
 - **Not automatically.** `auto_translate` is on by default and does nothing without a key. If MyMemory simply took over, everyone without a key would start sending each line they capture to it after an update. It gets its own setting, `auto_translate_mymemory`, off at first, which the switch from step 1 sets when there's no key.
@@ -140,6 +142,8 @@ Silero VAD 6.2.0 through the whisper.cpp in `external/` (1.9.5), on one CPU thre
 - `selection_seconds` counts back from the end, and it's in `Capture`, `AudioPane::open()` and the stash. All of them need a start and an end.
 - Stash: `stash.json` gets `selection_begin` and `selection_end`, and still gets `selection_seconds`, so an older Kodama can read it. Lines stashed before open as they did.
 - Stashed lines are then transcribed from the right part, with nothing more to do.
+
+**There already (2026-12-30):** `selection_begin` and `selection_end` in `stash.json`, `Capture::selection`, and clicking a part of the waveform, for what's been transcribed. Those parts are gold, so lines that are only found need another look.
 
 *Tests:* `line_finder_test`, a `voice_detector_test` on whisper.cpp's own sample clip, and `stash_test` for old and new files. Silero's licence (MIT) goes in `THIRD-PARTY-NOTICES.txt`.
 
