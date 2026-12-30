@@ -59,6 +59,10 @@ struct AnkiNote {
 // note's.
 void anki_store_media(const std::string& filename, const std::vector<std::uint8_t>& data);
 
+// The files in Anki's media folder whose names fit pattern, in which *
+// stands for anything, e.g. "_kodama_*"
+std::vector<std::string> anki_media_names(const std::string& pattern);
+
 // Thrown by anki_add_note() for a note that's a duplicate in Anki's eyes
 struct AnkiDuplicateError : std::runtime_error {
     using std::runtime_error::runtime_error;

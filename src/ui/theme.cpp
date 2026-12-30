@@ -1,15 +1,16 @@
 #include "ui/theme.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
-#include <filesystem>
 #include <iostream>
 #include <map>
 #include <memory>
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <vector>
 
 // FLTK
 #include <FL/Fl.H>
@@ -19,6 +20,8 @@
 #include <FL/fl_config.h>
 #include <FL/fl_draw.H>
 #include <FL/Fl_Tooltip.H>
+
+#include "core/app_font.h"
 
 #ifdef _WIN32
 // Already defined by MinGW's C++ library, so std::min isn't broken
@@ -31,7 +34,6 @@
 
 #ifdef HAVE_FONTCONFIG
 #include <fontconfig/fontconfig.h>
-#include "core/config_dir.h"
 #endif
 
 // ---- Fonts ----
@@ -41,38 +43,20 @@
 // look alike. Regular and Bold; it has no italic.
 static constexpr const char* FONT_FAMILY = "IBM Plex Sans JP";
 
-#ifdef _WIN32
-// Adds a font built into the .exe (resources/kodama.rc) to this process's
-// fonts. Windows keeps its own copy.
-static bool add_font_resource(const wchar_t* name){
-    HMODULE exe = GetModuleHandleW(nullptr);
-    // RT_RCDATA, as a wide string: windows.h makes it a narrow one here
-    HRSRC resource = FindResourceW(exe, name, MAKEINTRESOURCEW(10));
-    if (!resource) return false;
-    HGLOBAL loaded = LoadResource(exe, resource);
-    const DWORD size = SizeofResource(exe, resource);
-    void* bytes = loaded ? LockResource(loaded) : nullptr;
-    if (!bytes || size == 0) return false;
-    DWORD count = 0;
-    return AddFontMemResourceEx(bytes, size, nullptr, &count) && count > 0;
-}
-#endif
-
 // Makes the app's fonts available to it. False if they couldn't be, and
 // the app then keeps FLTK's.
 static bool load_fonts(){
 #ifdef _WIN32
-    return add_font_resource(L"FONT_REGULAR") && add_font_resource(L"FONT_BOLD");
+    for (AppFont font : {AppFont::Regular, AppFont::Bold}){
+        // Windows keeps its own copy
+        std::vector<std::uint8_t> bytes = app_font(font);
+        DWORD count = 0;
+        if (!AddFontMemResourceEx(bytes.data(), static_cast<DWORD>(bytes.size()), nullptr, &count) || count == 0) return false;
+    }
+    return true;
 #elif defined(HAVE_FONTCONFIG)
-    // Next to the program, as the build leaves them, or installed the
-    // Unix way with the program in bin, in share/kodama beside that
-    namespace fs = std::filesystem;
-    const fs::path program = program_dir();
-    std::error_code error;
-    fs::path folder = program / "fonts";
-    if (!fs::exists(folder, error)) folder = program.parent_path() / "share" / "kodama" / "fonts";
-    for (const char* file : {"IBMPlexSansJP-Regular.ttf", "IBMPlexSansJP-Bold.ttf"}){
-        const std::string path = (folder / file).string();
+    for (AppFont font : {AppFont::Regular, AppFont::Bold}){
+        const std::string path = app_font_path(font).string();
         if (!FcConfigAppFontAddFile(nullptr, reinterpret_cast<const FcChar8*>(path.c_str()))) return false;
     }
     return true;

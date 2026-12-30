@@ -8,9 +8,8 @@
 
 // The app's own note type, so cards look right without the user having
 // made one: the sentence on the front with the word highlighted, and the
-// word, its reading, the meanings, the audio and the picture on the back,
-// in big Japanese type, with the meanings styled like Jitendex's in
-// Yomitan. It's the default in Settings > Anki, and is added to Anki with
+// sentence, the word, its reading, the meanings, the audio and the picture
+// on the back. card_style.h has how they look. It's the default in Settings > Anki, and is added to Anki with
 // the first card that uses it.
 //
 // Each language has one of its own (LanguageInfo::note_type), with only the
@@ -38,10 +37,11 @@ inline constexpr const char* KODAMA_WORD_AUDIO_FIELD = kodama_field(CardPart::Wo
 // Its field for the reading drawn with its pitch
 inline constexpr const char* KODAMA_PITCH_ACCENT_FIELD = kodama_field(CardPart::PitchAccent);
 
-// Adds language's note type to Anki unless it has one by that name. One an older
-// version of the app added gets this version's styling and card template,
-// but only where it's still exactly as the app made it: what the user
-// changed is left as it is. Throws like anki_connect.h.
+// Adds language's note type to Anki unless it has one by that name, and the
+// app's font for its cards. One an older version of the app added gets this
+// version's look, but only where it's still exactly as the app made it: what
+// the user changed is left as it is (updated_look()). Throws like
+// anki_connect.h, but not for the font.
 //
 // One added before there was word audio or pitch accent doesn't get their
 // fields here: adding a field changes the collection's structure, which

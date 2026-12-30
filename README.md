@@ -236,8 +236,7 @@ Everything is in **Settings**:
 - **Anki**: choose the deck and note type, and which field gets the word,
   reading, pitch accent, meaning, sentence, audio and picture. The note
   type is Kodama's own unless you pick another: the sentence on the front,
-  the word, its pitch accent, meaning, audio and picture on the back, in
-  large Japanese type. It's
+  the word, its pitch accent, meaning, audio and picture on the back. It's
   added to Anki with your first card. With another note type, fields are
   guessed from their names. Needs Anki running with the
   [AnkiConnect](https://ankiweb.net/shared/info/2055492159) add-on.
@@ -605,8 +604,17 @@ made by hand. So:
 - **Anki has to be open** when you press **Add card**. If it isn't,
   Kodama says so, and you can open it and press again.
 - The first card makes the **Kodama** note type in Anki: the sentence on
-  the front, and the word, reading, pitch accent, meaning, the line's
-  audio and the screenshot on the back.
+  the front, and with it the word, reading, pitch accent, meaning, the
+  line's audio and the screenshot on the back. Long meanings scroll, and
+  the picture is the same size on every card: 16:9, with bars beside one
+  of another shape. The cards follow Anki's light or dark theme.
+- They're set in Kodama's own font, which goes in Anki's media folder with
+  the first card: two files, 5 MB together, that sync to your other devices
+  once.
+- You can restyle the note type in Anki (Tools > Manage Note Types >
+  Cards). Kodama then leaves its look alone. One you haven't changed gets
+  the new look when a new version of Kodama has one, and so do the cards
+  you already made.
 - Cards are tagged `kodama`, so you can find them all with `tag:kodama`
   in Anki's browser.
 - Sync Anki as usual to get them on your phone.
@@ -1108,6 +1116,7 @@ The app's text is set in [IBM Plex Sans JP](https://github.com/IBM/plex),
 (`resources/fonts/OFL.txt`, which the build copies next to the program as
 `IBMPlexSansJP-OFL.txt`). The font files are the ones published in
 [Google Fonts' repository](https://github.com/google/fonts/tree/main/ofl/ibmplexsansjp).
+Kodama also puts them in Anki's media folder, unchanged, for its cards.
 
 ### Word frequency
 

@@ -127,6 +127,10 @@ void anki_store_media(const std::string& filename, const std::vector<std::uint8_
     request("storeMediaFile", {{"filename", filename}, {"data", base64_encode(data)}});
 }
 
+std::vector<std::string> anki_media_names(const std::string& pattern){
+    return strings(request("getMediaFilesNames", {{"pattern", pattern}}));
+}
+
 std::int64_t anki_add_note(const AnkiNote& note, bool allow_duplicate){
     json fields = json::object();
     for (const auto& [name, value] : note.fields) fields[name] = value;

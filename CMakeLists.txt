@@ -197,11 +197,13 @@ add_executable(kodama
     src/main.cpp
     src/core/anki_connect.cpp
     src/core/anki_fields.cpp
+    src/core/app_font.cpp
     src/core/atomic_write.cpp
     src/core/audio_buffer.cpp
     src/core/audio_decode.cpp
     src/core/bad_file.cpp
     src/core/card_format.cpp
+    src/core/card_style.cpp
     src/core/clip_player.cpp
     src/core/kodama_note_type.cpp
     src/core/heap.cpp
@@ -321,7 +323,8 @@ target_include_directories(kodama PRIVATE ${CMAKE_BINARY_DIR}/generated)
 # The app's fonts: IBM Plex Sans JP (SIL Open Font License), whose licence
 # goes next to the program, as the licence asks. On Windows they're built
 # into the .exe with the app icon; elsewhere they go in fonts/ next to the
-# program, where src/ui/theme.cpp adds them to fontconfig.
+# program, where src/ui/theme.cpp adds them to fontconfig. The app also puts
+# them in Anki, for its cards (src/core/app_font.cpp reads them).
 set(FONT_FILES
     ${CMAKE_SOURCE_DIR}/resources/fonts/IBMPlexSansJP-Regular.ttf
     ${CMAKE_SOURCE_DIR}/resources/fonts/IBMPlexSansJP-Bold.ttf
@@ -643,6 +646,11 @@ add_executable(anki_fields_test tests/anki_fields_test.cpp src/core/anki_fields.
 target_compile_options(anki_fields_test PRIVATE -Wall -Wextra)
 target_include_directories(anki_fields_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
 add_test(NAME anki_fields COMMAND anki_fields_test)
+
+add_executable(card_style_test tests/card_style_test.cpp src/core/card_style.cpp src/core/anki_fields.cpp)
+target_compile_options(card_style_test PRIVATE -Wall -Wextra)
+target_include_directories(card_style_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+add_test(NAME card_style COMMAND card_style_test)
 
 # With what the pitch accent's drawing splits a reading into morae with
 add_executable(card_format_test tests/card_format_test.cpp src/core/card_format.cpp src/core/anki_fields.cpp
