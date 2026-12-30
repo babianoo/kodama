@@ -9,7 +9,7 @@ A plan for everything in [ideas.md](ideas.md), from reading the code and trying 
 - **Live subtitles are realistic on a GPU.** On the GTX 1050 Ti a line takes 0.9 s, about 5 times faster than it's spoken. On a CPU alone, the default model barely keeps up and `small` does.
 - **"Live" means a second or two after a line ends,** not while it's being said.
 - **The overlay goes on Windows first.** On Wayland it needs a surface FLTK can't make, and GNOME doesn't allow it at all.
-- **A line that's one word can get its card by itself, but the right word has to come first.** Today 分かった finds 分かつ, "to divide", before 分かる. That's wrong already when it's selected by hand, and small to fix.
+- **A line that's one word can get its card by itself, but the right word has to come first.** Selecting 分かった already finds its plain form, 分かる, but lists 分かつ, "to divide", above it, since both can become 分かった. Only the order needs fixing, and that's small.
 - **Saying which form a word is in is nearly free in Japanese.** The steps the app already works out were right for 30 of 33 forms tried. The table of all forms needs new code.
 
 ## The order
@@ -58,7 +58,7 @@ Silero VAD 6.2.0 through the whisper.cpp in `external/` (1.9.5), on one CPU thre
 
 - **3.8% are one word,** inflected or not, like `受け取れ。` or `信号無視!`. Another **2.1%** are one word with よ, ね, か or the like after it: `読めるよ。`
 - **Looking a line up takes about 1 ms,** so it can be done for every line.
-- **The first entry isn't always the right one.** Of these 587 words, 184 were found from an inflection, and in 31 of them two words tied for first. The dictionary's own order then decides, which says nothing about which is likelier:
+- **The plain form is found, but isn't always the first entry.** Of these 587 words, 184 were found from an inflection, and in 31 of them two words tied for first. The dictionary's own order then decides, which says nothing about which is likelier:
 
 | Said | Comes first today | Should be |
 |---|---|---|
@@ -98,7 +98,7 @@ Silero VAD 6.2.0 through the whisper.cpp in `external/` (1.9.5), on one CPU thre
 
 ## Step 2: The card's word by itself
 
-**First, the right word.** `Hit::rank()` in `word_lookup.cpp` gets two more things to go by when words tie: fewer steps from what was said, then the frequency list if it's installed, which `look_up_in()` isn't given today. 分かる before 分かつ is worth a line of its own, for those without the list. This helps every lookup, not only this one.
+**First, the right word on top.** Finding the plain form already works, and stays as it is. What changes is the order when an inflected word could come from two: `Hit::rank()` in `word_lookup.cpp` gets two more things to go by when they tie: fewer steps from what was said, then the frequency list if it's installed, which `look_up_in()` isn't given today. 分かる before 分かつ is worth a line of its own, for those without the list. This helps every lookup, not only this one. Before changing it, look the four pairs in the table above up again, to see that the order is still wrong.
 
 **Then, the word.** When new text is shown, it's looked up whole. If all of it is one word, or all but よ, ね, な, か and the like at the end, that's the card's word, picked as if it had been selected.
 - **Only in the dictionary on the computer.** `look_up_word()` asks jisho.org when it finds nothing, which would send it every line that's captured. `look_up_in()` doesn't.
