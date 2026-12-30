@@ -17,7 +17,7 @@ class Fl_Widget;
 
 // The window the stash button opens: the lines stashed to look at later,
 // newest first, each with the screenshot taken with it, when, what it
-// says if it was transcribed when stashed, in which app, and how long. It
+// says if it was transcribed, when stashed or since, in which app, and how long. It
 // follows the stash as it changes, open or not.
 //
 // Double-clicking a line or pressing Enter opens it in the capture window,

@@ -213,7 +213,8 @@ int AudioPane::height() const {
 }
 
 void AudioPane::open(std::vector<float> new_audio, int new_rate, int selection_seconds,
-                     std::vector<TranscribedSection> new_sections, bool resume, double new_captured_at, Language new_language){
+                     std::vector<TranscribedSection> new_sections,
+                     std::optional<std::pair<size_t, size_t>> selection, double new_captured_at, Language new_language){
     stop_playing();
     // Its text would be of the capture there was
     cancel();
@@ -227,7 +228,7 @@ void AudioPane::open(std::vector<float> new_audio, int new_rate, int selection_s
     shown_section = {};
     waveform->audio(audio, rate_);
     const size_t selected = std::min(audio.size(), static_cast<size_t>(selection_seconds) * static_cast<size_t>(rate_));
-    if (resume && !sections.empty()) waveform->selection(sections.back().begin, sections.back().end);
+    if (selection) waveform->selection(selection->first, selection->second);
     else waveform->selection(audio.size() - selected, audio.size());
     refresh_selection();
 

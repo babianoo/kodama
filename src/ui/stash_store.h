@@ -46,6 +46,12 @@ public:
     // left alone. Never throws: a transcript that can't be saved is
     // printed, and the line opens without it.
     void finish_transcribing(const std::string& id, const Transcript& transcript, const std::string& error);
+    // Saves a part of the line that was transcribed in the capture window,
+    // which it then opens with, and a translation of its text, if it isn't
+    // there already. Never throw, and leave a line that's gone alone, like
+    // finish_transcribing().
+    void add_line(const std::string& id, const TranscribedSection& section);
+    void add_translation(const std::string& id, const SavedTranslation& translation);
     // Why the last stash failed, e.g. with the buffer off. Empty if it
     // worked. Pressed while watching, it can't be said in a dialog.
     const std::string& last_error() const { return last_error_; }

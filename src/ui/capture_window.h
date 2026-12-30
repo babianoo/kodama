@@ -2,12 +2,15 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/language.h"
 #include "core/screen_frames.h"
 #include "core/transcribed_sections.h"
+#include "core/translation_memory.h"
 #include "ui/framed_window.h"
 
 // Only pointers and references to these are stored here, so the full
@@ -20,7 +23,6 @@ class ModeSwitch;
 class ScreenPane;
 class SettingsStore;
 class SharedTranscriber;
-class TranslationMemory;
 class Fl_Box;
 class Fl_Check_Button;
 class Fl_Widget;
@@ -54,14 +56,17 @@ struct Capture {
     // to; unticked, adding a card from it calls this.
     std::function<void()> unstash;
     // The parts of the audio that are transcribed already, the last one
-    // last. With resume, that one is selected at first instead of the end,
-    // and its text shown at once, without pressing Enter: a stashed line
-    // opens as it was left.
+    // last. If what's selected at first is one, its text is shown at once,
+    // without pressing Enter.
     std::vector<TranscribedSection> sections;
-    bool resume = false;
+    // What's selected at first instead of the end, in samples, begin up to
+    // end: a stashed line opens as it was left
+    std::optional<std::pair<size_t, size_t>> selection;
     // Called with each part once it's transcribed, to keep it past this
     // window. Null to only have it until it closes.
     std::function<void(const TranscribedSection&)> transcribed;
+    // The same with each translation of its text, heard or read
+    std::function<void(const SavedTranslation&)> translated;
 };
 
 // Which half of the capture window is shown

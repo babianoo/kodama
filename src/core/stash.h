@@ -2,15 +2,19 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "core/image.h"
 #include "core/language.h"
 #include "core/screen_frames.h"
+#include "core/transcribed_sections.h"
 #include "core/transcript.h"
+#include "core/translation_memory.h"
 
 // Lines stashed to look up later: captures that are saved instead of
 // opened, for learners who don't want to stop the show (PLAN.md, phase 9).
@@ -27,6 +31,11 @@
 //                       "selection_seconds": 8, "screenshot_error": "",
 //                       "transcript": "...", "transcript_error": "",
 //                       "transcript_unsure": [[0, 6, 0.31], ...],
+//                       "lines": [{"begin": 912000, "end": 1104000,
+//                                  "transcript": "...", "unsure": [...]}, ...],
+//                       "selection_begin": 912000, "selection_end": 1104000,
+//                       "translations": [{"text": "...", "api": "deepl",
+//                                         "translation": "..."}, ...],
 //                       "frames": [{"file": "frame-01.jpg",
 //                                   "seconds_before": 12.5}, ...],
 //                       "version": 1}
@@ -43,6 +52,14 @@
 // The transcript is of the end the capture window selects at first, and
 // is only there if the settings say to transcribe stashed lines right
 // away: it's added once whisper is done, after the rest is saved.
+//
+// lines has the parts of the audio that were transcribed in the capture
+// window, before it was stashed or since, in the order they were: the
+// samples each goes from and to, and what it says. The line opens with
+// selection_begin up to selection_end selected, the part transcribed last;
+// without them, with the last selection_seconds, which transcript is of.
+// translations has what the line's text, heard or read on the screen, was
+// translated to, so it isn't sent again. All of these may be missing.
 //
 // stash.json is written last, so a folder without it was cut off while
 // saving and is ignored. Only the user can read the files (mode 0600 on
@@ -71,6 +88,10 @@ struct StashCapture {
     std::span<const ScreenFrame> frames = {};
     double precise_time = 0;
     Language language = Language::Japanese;
+    // The parts of audio that are transcribed already, and what's been
+    // translated of them
+    std::vector<TranscribedSection> lines = {};
+    std::vector<SavedTranslation> translations = {};
 };
 
 // One stashed line, as the list shows it. Its audio and screenshot are
@@ -91,8 +112,15 @@ struct StashEntry {
     std::string transcript_error;
     // The words in transcript whisper wasn't sure of
     std::vector<UnsureWord> transcript_unsure;
+    // The parts transcribed in the capture window, the last one last, and
+    // the selection it opens with, begin up to end; none for the end of it
+    std::vector<TranscribedSection> lines;
+    std::optional<std::pair<size_t, size_t>> selection;
+    std::vector<SavedTranslation> translations;
     // How long the audio is
     double seconds = 0;
+    // The same in samples
+    size_t samples = 0;
     // What its files take on disk
     std::uintmax_t bytes = 0;
 };
@@ -101,17 +129,29 @@ struct StashEntry {
 struct StashedLine {
     std::vector<float> audio;
     int rate = 0;
-    int selection_seconds = 0;
     // Empty if there was none; screenshot_error then says why
     Image screenshot;
     std::string screenshot_error;
-    // Of the selection; empty if there's none
-    Transcript transcript;
+    // What it opens with selected, in samples, begin up to end
+    std::pair<size_t, size_t> selection;
+    // Every part that's transcribed: what was when it was stashed, then
+    // the others, the last one last
+    std::vector<TranscribedSection> sections;
     // The screenshots kept every few seconds before it, oldest first, with
     // times as seconds since 1970 counted back from the entry's time.
     // Ones that can't be read are left out.
     std::vector<ScreenFrame> frames;
 };
+
+// The selection entry opens with, in samples, begin up to end
+std::pair<size_t, size_t> opening_selection(const StashEntry& entry);
+
+// Every part of entry that's transcribed, as StashedLine::sections
+std::vector<TranscribedSection> transcribed_sections(const StashEntry& entry);
+
+// What the part entry opens with says, for the list. Empty if it isn't
+// transcribed.
+std::string opening_text(const StashEntry& entry);
 
 // Saves capture in a new folder in dir, creating dir if needed, and
 // returns it as the list will show it. Throws std::runtime_error or
@@ -133,6 +173,11 @@ StashedLine load_stashed(const std::filesystem::path& dir, const StashEntry& ent
 // std::filesystem::filesystem_error.
 void set_stash_transcript(const std::filesystem::path& dir, std::string_view id, std::string_view transcript,
                           std::string_view error, std::span<const UnsureWord> unsure = {});
+
+// Adds a part of the line with id that was transcribed, which it then opens
+// with, or a translation of its text. Throw like set_stash_transcript().
+void add_stash_line(const std::filesystem::path& dir, std::string_view id, const TranscribedSection& section);
+void add_stash_translation(const std::filesystem::path& dir, std::string_view id, const SavedTranslation& translation);
 
 // entry's thumbnail, or an empty Image if it has none or it can't be read
 Image load_stash_thumbnail(const std::filesystem::path& dir, const StashEntry& entry);

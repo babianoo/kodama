@@ -88,11 +88,13 @@ public:
     // Shows audio, rate a second, in place of what there was, with the last
     // selection_seconds of it selected. Cancels a transcription of what
     // there was. sections are the parts of it that are transcribed already,
-    // the last one last. With resume, that one is selected instead, and its
-    // text shown at once, e.g. in a stashed line. captured_at is when
+    // the last one last; if one is what's selected, its text is shown at
+    // once. selection, if any, is selected instead of the end, in samples,
+    // begin up to end, e.g. in a stashed line. captured_at is when
     // the audio ends, in seconds since 1970 (UTC), to carry the subtitles'
     // sync over from capture to capture. language is what's spoken in it.
-    void open(std::vector<float> audio, int rate, int selection_seconds, std::vector<TranscribedSection> sections, bool resume,
+    void open(std::vector<float> audio, int rate, int selection_seconds, std::vector<TranscribedSection> sections,
+              std::optional<std::pair<size_t, size_t>> selection,
               double captured_at, Language language);
     // Forgets the audio and the text, and stops playing and transcribing
     void close();

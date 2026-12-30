@@ -675,7 +675,8 @@ target_include_directories(controller_combo_test PRIVATE ${CMAKE_SOURCE_DIR}/src
 add_test(NAME controller_combo COMMAND controller_combo_test)
 
 add_executable(stash_test tests/stash_test.cpp src/core/stash.cpp src/core/image.cpp src/core/media_encoding.cpp
-               src/core/atomic_write.cpp src/core/local_time.cpp src/core/screen_frames.cpp)
+               src/core/atomic_write.cpp src/core/local_time.cpp src/core/screen_frames.cpp
+               src/core/transcribed_sections.cpp)
 target_compile_options(stash_test PRIVATE -Wall -Wextra)
 target_include_directories(stash_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(stash_test PRIVATE JPEG::JPEG nlohmann_json::nlohmann_json)

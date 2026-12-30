@@ -277,7 +277,8 @@ void Capturer::stash_now(){
     // Like capture(): the audio first. Which app it is before the
     // screenshot, which may show the portal's dialog.
     const double now = clock_now();
-    const std::vector<float> audio = buffer->snapshot();
+    std::uint64_t start = 0;
+    const std::vector<float> audio = buffer->snapshot(&start);
     // Those kept while the audio was playing; the one taken now is the
     // stash's screenshot
     const std::vector<ScreenFrame> frames = frame_recorder->frames(
@@ -287,6 +288,11 @@ void Capturer::stash_now(){
                          .screenshot_error = "", .app = focused_app(),
                          .time = static_cast<std::int64_t>(std::floor(now)), .frames = frames, .precise_time = now,
                          .language = settings.get().general.language};
+    // What was transcribed of it in a capture, and translated
+    capture.lines = heard.within(start, audio.size(), capture.language);
+    for (const TranscribedSection& line : capture.lines)
+        for (SavedTranslation& translation : translations.all_of(line.transcript.text, capture.language))
+            add_translation(capture.translations, std::move(translation));
     Image screenshot;
     try {
         screenshot = take_screenshot();
@@ -306,8 +312,9 @@ void Capturer::stash_now(){
     }
     chime(true);
 
-    // The selection the capture window would start with
-    if (settings.get().buffer.stash_transcribe){
+    // The selection the capture window would start with, unless it's known
+    // what it says
+    if (settings.get().buffer.stash_transcribe && opening_text(entry).empty()){
         const size_t selected = std::min(audio.size(), static_cast<size_t>(entry.selection_seconds) * AudioBuffer::SAMPLE_RATE);
         stash_transcriber->transcribe(entry.id, std::vector<float>(audio.end() - static_cast<std::ptrdiff_t>(selected), audio.end()),
                                       AudioBuffer::SAMPLE_RATE, entry.language);
@@ -323,7 +330,7 @@ void Capturer::open_stashed(const StashEntry& entry){
         fl_alert("Couldn't open the stashed line:\n\n%s", e.what());
         return;
     }
-    Capture capture{.audio = std::move(line.audio), .rate = line.rate, .selection_seconds = line.selection_seconds,
+    Capture capture{.audio = std::move(line.audio), .rate = line.rate, .selection_seconds = entry.selection_seconds,
                     .frames = std::move(line.frames), .screenshot_error = std::move(line.screenshot_error),
                     .app = entry.app, .captured_at = static_cast<double>(entry.time), .language = entry.language,
                     .title = std::format("Stashed line, {}", format_time(local_time(entry.time), "%a %H:%M")),
@@ -338,13 +345,14 @@ void Capturer::open_stashed(const StashEntry& entry){
                             std::cerr << std::format("Couldn't remove the stashed line {}: {}\n", id, e.what());
                         }
                     },
-                    .sections = {}, .resume = true, .transcribed = {}};
-    if (!line.transcript.text.empty()){
-        // Transcribed when it was stashed: the end that was to be selected
-        const size_t length = capture.audio.size();
-        const size_t selected = std::min(length, static_cast<size_t>(line.selection_seconds) * static_cast<size_t>(line.rate));
-        capture.sections.push_back({length - selected, length, std::move(line.transcript)});
-    }
+                    .sections = std::move(line.sections), .selection = line.selection,
+                    // Saved beside it, unless it's gone meanwhile
+                    .transcribed = [this, id = entry.id](const TranscribedSection& section){ stash.add_line(id, section); },
+                    .translated = [this, id = entry.id](const SavedTranslation& translation){
+                        stash.add_translation(id, translation);
+                    }};
+    // Known from now on, so its text shows with its translation
+    for (const SavedTranslation& translation : entry.translations) translations.add(translation, entry.language);
     if (!line.screenshot.empty())
         capture.frames.push_back(keep_frame(std::move(line.screenshot), static_cast<double>(entry.time)));
     if (!capture_win) capture_win = std::make_unique<CaptureWindow>(settings, transcriber, translations);

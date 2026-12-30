@@ -162,9 +162,12 @@ void CaptureWindow::open(Capture new_capture, CaptureMode wanted){
     // Borrowed by the window, so kept in a member
     win.label(capture.title.c_str());
 
+    // Before there's text to translate
+    audio->panels().on_translated(capture.translated);
+    screen->panels().on_translated(capture.translated);
     // The audio is the pane's; the frames are borrowed by the screen's
     audio->open(std::move(capture.audio), capture.rate, capture.selection_seconds, std::move(capture.sections),
-                capture.resume, capture.captured_at, capture.language);
+                capture.selection, capture.captured_at, capture.language);
     capture.audio = {};
     capture.sections = {};
     screen->open(&capture.frames, capture.captured_at, capture.app, capture.screenshot_error, capture.language);
@@ -335,6 +338,8 @@ void CaptureWindow::on_close(Fl_Widget*, void* data){
 
     self->audio->close();
     self->screen->close();
+    self->audio->panels().on_translated(nullptr);
+    self->screen->panels().on_translated(nullptr);
     self->win.hide();
     stop_bringing_to_front(self->win);
     // Not kept any longer than it's needed
