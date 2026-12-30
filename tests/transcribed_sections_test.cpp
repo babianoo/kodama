@@ -46,8 +46,27 @@ static void test_finding(){
 
     // Clicked: the shortest under it. The end isn't in it.
     CHECK(section_at(s, 102)->transcript.text == "a");
+    CHECK(section_at(s, 150)->transcript.text == "a2");
     CHECK(section_at(s, 250)->transcript.text == "ab");
     CHECK(!section_at(s, 99) && !section_at(s, 300));
+}
+
+static void test_levels(){
+    CHECK(section_levels({}).empty());
+    // Side by side, touching or not: none is on another
+    CHECK((section_levels(std::vector{section(0, 100, "a"), section(100, 200, "b"), section(300, 400, "c")})
+           == std::vector<int>{0, 0, 0}));
+    // A line in a longer one, and part of that line, in any order
+    CHECK((section_levels(std::vector{section(20, 30, "x"), section(0, 100, "abc"), section(10, 50, "a")})
+           == std::vector<int>{2, 0, 1}));
+    // Two lines in one, and one over the end of another
+    CHECK((section_levels(std::vector{section(0, 100, "ab"), section(0, 40, "a"), section(60, 100, "b")})
+           == std::vector<int>{0, 1, 1}));
+    CHECK((section_levels(std::vector{section(0, 60, "a"), section(50, 150, "b")}) == std::vector<int>{1, 0}));
+
+    // What's on top is what a click gets
+    const std::vector<TranscribedSection> same{section(0, 100, "a"), section(50, 150, "b")};
+    CHECK((section_levels(same) == std::vector<int>{0, 1}) && section_at(same, 70)->transcript.text == "b");
 }
 
 static void test_snapping(){
@@ -93,6 +112,7 @@ int main(){
     test_adding();
     test_memory();
     test_finding();
+    test_levels();
     test_snapping();
     if (failures == 0) std::puts("All transcribed section tests passed");
     return failures;

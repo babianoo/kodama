@@ -29,8 +29,13 @@ void add_section(std::vector<TranscribedSection>& sections, TranscribedSection s
 const TranscribedSection* section_with(std::span<const TranscribedSection> sections, size_t begin, size_t end,
                                        size_t slack);
 
-// The one sample is in, or null if there's none. The shortest if there are
-// more, since a longer one still has a part of its own to click.
+// How many others each of sections is drawn on top of, by its index: 0 for
+// one on its own, 1 for a line inside a longer one, and so on. The shorter
+// of two that overlap is always the higher one, so each can be seen.
+std::vector<int> section_levels(std::span<const TranscribedSection> sections);
+
+// The one sample is in, or null if there's none. If there are more, the one
+// on top (section_levels()): the shortest, and of two as long the later one.
 const TranscribedSection* section_at(std::span<const TranscribedSection> sections, size_t sample);
 
 // The section's edge nearest to sample, if one is at most reach samples

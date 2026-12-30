@@ -173,7 +173,7 @@ Page capturing(const Settings& s, const Keys& k){
              "finds 悩む.");
     p.bullet("What's been transcribed stays gold on the waveform, also in the next capture while it's still in the "
              "buffer. Click it to get its text back without transcribing it again. What you drag snaps to its "
-             "edges; hold [Ctrl] to stop that.");
+             "edges; hold [Ctrl] to stop that. A line inside a longer one is a deeper gold, with its own text.");
     const char* const translator = API_NAMES[static_cast<size_t>(s.api.line_translator)];
     p.bullet(translates_by_itself(s)
                  ? std::format("The line is translated by {} as soon as it's there. Untick Translate automatically in "

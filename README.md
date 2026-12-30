@@ -343,7 +343,8 @@ the desktop's screenshot portal (xdg-desktop-portal), which:
    capture if it's still in the buffer. Click it to select it and get its
    text back without transcribing it again; **Enter** then does it again,
    e.g. with another model. What you drag snaps to its edges: hold
-   **Ctrl** to stop that. The text stays when you trim the selection, e.g.
+   **Ctrl** to stop that. A line transcribed inside a longer one is a
+   deeper gold, and clicking there gets that one. The text stays when you trim the selection, e.g.
    to cut a pause off a card's audio.
 4. Select text in the transcript to look it up. The card gets the first
    entry found; to use another, click the circle before it. The picked

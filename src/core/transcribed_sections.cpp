@@ -1,6 +1,7 @@
 #include "core/transcribed_sections.h"
 
 #include <algorithm>
+#include <numeric>
 #include <utility>
 
 static std::uint64_t distance(std::uint64_t a, std::uint64_t b){
@@ -27,11 +28,31 @@ void add_section(std::vector<TranscribedSection>& sections, TranscribedSection s
     sections.push_back(std::move(section));
 }
 
+std::vector<int> section_levels(std::span<const TranscribedSection> sections){
+    const auto length = [&](size_t i){ return sections[i].end - sections[i].begin; };
+    // The longest first, each then on top of those before it that it
+    // overlaps
+    std::vector<size_t> order(sections.size());
+    std::iota(order.begin(), order.end(), size_t{0});
+    std::ranges::stable_sort(order, [&](size_t a, size_t b){ return length(a) > length(b); });
+
+    std::vector<int> levels(sections.size(), 0);
+    for (size_t n = 0; n < order.size(); ++n){
+        const TranscribedSection& section = sections[order[n]];
+        for (size_t below = 0; below < n; ++below){
+            const TranscribedSection& other = sections[order[below]];
+            if (other.begin < section.end && section.begin < other.end)
+                levels[order[n]] = std::max(levels[order[n]], levels[order[below]] + 1);
+        }
+    }
+    return levels;
+}
+
 const TranscribedSection* section_at(std::span<const TranscribedSection> sections, size_t sample){
     const TranscribedSection* shortest = nullptr;
     for (const TranscribedSection& section : sections){
         if (sample < section.begin || sample >= section.end) continue;
-        if (!shortest || section.end - section.begin < shortest->end - shortest->begin) shortest = &section;
+        if (!shortest || section.end - section.begin <= shortest->end - shortest->begin) shortest = &section;
     }
     return shortest;
 }

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <format>
+#include <iterator>
 
 // FLTK
 #include <FL/Fl.H>
@@ -19,8 +20,13 @@ static constexpr int AXIS_H = 18;
 static constexpr int GRAB = 6;
 // How close to a transcribed section's edge, in pixels, snaps to it
 static constexpr int SNAP = 6;
-// The solid line under a transcribed section
-static constexpr int SECTION_LINE_H = 3;
+// The solid line under a transcribed section, and between it and the line
+// of one inside it. Any deeper than MAX_SECTION_LINES share the top one.
+static constexpr int SECTION_LINE_H = 3, SECTION_LINE_GAP = 2, MAX_SECTION_LINES = 5;
+// How much gold is behind one, then one inside it, and so on, the last for
+// any deeper, and how much more where it's selected
+static constexpr float SECTION_TINTS[] = {0.16f, 0.42f, 0.68f};
+static constexpr float SELECTED_TINT = 0.1f;
 // A drag shorter than this, in seconds, is a click: it keeps the selection
 // there was
 static constexpr double MIN_SELECTION = 0.05;
@@ -230,7 +236,9 @@ void Waveform::draw(){
         const int bar_h = std::max(MIN_BAR_H, static_cast<int>(std::lround(loudest * 2 * half)));
         const int bar_mid = bx + static_cast<int>(last - first) / 2;
         const bool in = selected && bar_mid >= begin_x && bar_mid < end_x;
-        fl_color(in ? DENIM : unselected);
+        // The quiet denim would be lost on the gold
+        const bool on_gold = sections_ && section_at(*sections_, sample_at(bar_mid));
+        fl_color(in ? DENIM : on_gold ? WASHED_DENIM : unselected);
         fl_rectf(bx, mid - bar_h / 2, static_cast<int>(last - first), bar_h);
     }
 
@@ -253,29 +261,39 @@ void Waveform::draw(){
 }
 
 // Gold behind the parts that are transcribed, stronger where they're also
-// selected, with a solid line along the bottom, which shows under the
-// selection too
+// selected. A line inside a longer one is a deeper gold, and each has a
+// solid line of its own along the bottom, over that of the one it's in, so
+// all of what can be clicked can be seen.
 void Waveform::draw_sections(){
     if (!sections_) return;
     const int wh = wave_h();
-    const Fl_Color plain = fl_color_average(STITCH_GOLD, color(), 0.28f);
-    const Fl_Color selected = fl_color_average(STITCH_GOLD, fl_color_average(DENIM, color(), 0.14f), 0.4f);
-    for (const TranscribedSection& section : *sections_){
-        // A pixel short on the right, so two in a row stay two
-        const int from = x_of(section.begin), to = std::max(from + 1, x_of(section.end) - 1);
-        fl_color(plain);
-        fl_rectf(from, y(), to - from, wh);
-        const int both_from = std::max(from, x_of(sel_begin)), both_to = std::min(to, x_of(sel_end));
-        if (both_from < both_to){
-            fl_color(selected);
-            fl_rectf(both_from, y(), both_to - both_from, wh);
+    const std::vector<int> levels = section_levels(*sections_);
+    const int deepest = levels.empty() ? -1 : std::ranges::max(levels);
+    const Fl_Color under_selection = fl_color_average(DENIM, color(), 0.14f);
+    // The deeper ones on top
+    for (int level = 0; level <= deepest; ++level){
+        const float gold = SECTION_TINTS[std::min<size_t>(static_cast<size_t>(level), std::size(SECTION_TINTS) - 1)];
+        for (size_t i = 0; i < levels.size(); ++i){
+            if (levels[i] != level) continue;
+            const TranscribedSection& section = (*sections_)[i];
+            // A pixel short on the right, so two in a row stay two
+            const int from = x_of(section.begin), to = std::max(from + 1, x_of(section.end) - 1);
+            fl_color(fl_color_average(STITCH_GOLD, color(), gold));
+            fl_rectf(from, y(), to - from, wh);
+            const int both_from = std::max(from, x_of(sel_begin)), both_to = std::min(to, x_of(sel_end));
+            if (both_from < both_to){
+                fl_color(fl_color_average(STITCH_GOLD, under_selection, gold + SELECTED_TINT));
+                fl_rectf(both_from, y(), both_to - both_from, wh);
+            }
         }
     }
-    // After all of them, so one that overlaps doesn't cover another's
+    // After all of them, so none is covered
     fl_color(STITCH_GOLD);
-    for (const TranscribedSection& section : *sections_){
+    for (size_t i = 0; i < levels.size(); ++i){
+        const TranscribedSection& section = (*sections_)[i];
         const int from = x_of(section.begin), to = std::max(from + 1, x_of(section.end) - 1);
-        fl_rectf(from, y() + wh - 1 - SECTION_LINE_H, to - from, SECTION_LINE_H);
+        const int up = std::min(levels[i], MAX_SECTION_LINES - 1) * (SECTION_LINE_H + SECTION_LINE_GAP);
+        fl_rectf(from, y() + wh - 1 - SECTION_LINE_H - up, to - from, SECTION_LINE_H);
     }
 }
 
