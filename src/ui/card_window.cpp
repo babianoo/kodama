@@ -615,7 +615,7 @@ void CardWindow::show_frame(int index){
     }
     crop_view->image(screenshot.empty() ? nullptr : &screenshot);
     if (screenshot.empty()) crop_view->copy_tooltip(error.c_str());
-    else crop_view->tooltip("Drag to choose the part of the screenshot to keep");
+    else crop_view->tooltip("Drag to choose the part of the screenshot to keep.\nHold Shift to keep its shape.");
     restore_crop();
 }
 

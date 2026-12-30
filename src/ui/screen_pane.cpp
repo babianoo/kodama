@@ -47,7 +47,7 @@ ScreenPane::ScreenPane(int x, int y, int w, SettingsStore& settings, Translation
     group_->resizable(nullptr);
 
     crop_view = new CropView(x, y, w, SCREENSHOT_H);
-    crop_view->tooltip("Drag around the text to read only that, e.g. the text box");
+    crop_view->tooltip("Drag around the text to read only that, e.g. the text box.\nHold Shift to keep its shape.");
     crop_view->on_change([this]{
         save_area();
         // What was read in the others was in the rectangle there was

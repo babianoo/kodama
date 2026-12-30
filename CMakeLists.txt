@@ -205,6 +205,7 @@ add_executable(kodama
     src/core/card_format.cpp
     src/core/card_style.cpp
     src/core/clip_player.cpp
+    src/core/crop_shape.cpp
     src/core/kodama_note_type.cpp
     src/core/heap.cpp
     src/core/history.cpp
@@ -618,7 +619,7 @@ target_compile_options(lookup_text_test PRIVATE -Wall -Wextra)
 target_include_directories(lookup_text_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
 add_test(NAME lookup_text COMMAND lookup_text_test)
 
-add_executable(image_test tests/image_test.cpp src/core/image.cpp src/core/screenshot.cpp)
+add_executable(image_test tests/image_test.cpp src/core/crop_shape.cpp src/core/image.cpp src/core/screenshot.cpp)
 target_compile_options(image_test PRIVATE -Wall -Wextra)
 target_include_directories(image_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(image_test PRIVATE JPEG::JPEG nlohmann_json::nlohmann_json)

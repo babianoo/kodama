@@ -353,7 +353,9 @@ the desktop's screenshot portal (xdg-desktop-portal), which:
    entry's circle has a brown dot, and the entry is tinted.
 5. To make a card, press **Add to Anki**, check the fields, crop the
    screenshot to the video (the last crop is remembered), and press
-   **Add card**. The card gets the selected audio unless you untick
+   **Add card**. Hold **Shift** while you drag to keep the crop's shape: a
+   new one gets the screenshot's, and one you resize stays as it is.
+   The card gets the selected audio unless you untick
    **On the card**; the play button beside it plays it, as does Space
    when you aren't typing in a field. Cards are tagged
    `kodama`.
@@ -441,6 +443,7 @@ on Screen.
    in the background too, so it's there when you switch.
 2. Drag around the text box in the screenshot to read only that. It's
    kept for the game, so the next capture there reads only it too.
+   **Shift** keeps its shape, as when cropping a card's picture.
    **Whole screen** goes back to all of it.
 3. If the line you wanted is already gone, click an earlier screenshot in
    the row under it (taken every 3 seconds, as for cards) to read that

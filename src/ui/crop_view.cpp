@@ -138,6 +138,7 @@ int CropView::handle(int event){
         if (drag == Drag::None) return 1;
         const auto [mx, my] = to_image(Fl::event_x(), Fl::event_y());
         const Rect& from = drag_from;
+        const bool keep_shape = Fl::event_state(FL_SHIFT);
         switch (drag){
         case Drag::None: break;
         case Drag::Move:
@@ -146,9 +147,14 @@ int CropView::handle(int event){
             rect.y = std::clamp(from.y + my - drag_y, 0, source->height - from.h);
             break;
         case Drag::New: {
-            // Only once it's big enough, so a click doesn't lose the crop
-            if (std::abs(mx - drag_x) < MIN_SIZE || std::abs(my - drag_y) < MIN_SIZE) return 1;
+            // Only once it's big enough, so a click doesn't lose the crop.
+            // One way is enough with its shape kept, as the other follows.
+            const bool wide = std::abs(mx - drag_x) >= MIN_SIZE, high = std::abs(my - drag_y) >= MIN_SIZE;
+            if (keep_shape ? !wide && !high : !wide || !high) return 1;
             rect = {std::min(mx, drag_x), std::min(my, drag_y), std::abs(mx - drag_x), std::abs(my - drag_y)};
+            if (keep_shape)
+                rect = hold_shape(rect, (mx < drag_x ? LEFT : RIGHT) | (my < drag_y ? TOP : BOTTOM),
+                                  {0, 0, source->width, source->height}, source->width, source->height, MIN_SIZE);
             break;
         }
         case Drag::Edges: {
@@ -158,6 +164,7 @@ int CropView::handle(int event){
             if (edges & TOP) top = std::min(my, bottom - MIN_SIZE);
             if (edges & BOTTOM) bottom = std::max(my, top + MIN_SIZE);
             rect = {left, top, right - left, bottom - top};
+            if (keep_shape) rect = hold_shape(rect, edges, from, source->width, source->height, MIN_SIZE);
             break;
         }
         }

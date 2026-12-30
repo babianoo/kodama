@@ -201,7 +201,8 @@ Page reading_screen(const Settings& s, const Keys& k){
     p.bullet(std::format("Screen shows the screenshot taken when you pressed {}, and reads the text on it. The "
                          "first time, the models that read it are downloaded, about 30 MB.", k.capture));
     p.bullet("Drag a rectangle around the text box to read only that. It's kept for the game, so the next capture "
-             "there reads only it too. Whole screen reads all of it again.");
+             "there reads only it too. Whole screen reads all of it again. Hold [Shift] while you drag to keep the "
+             "rectangle's shape.");
     if (s.buffer.enabled && s.buffer.screenshots)
         p.bullet(std::format("If the line is already gone, click an earlier screenshot in the row under it. One is "
                              "kept every {} seconds.", s.buffer.screenshot_seconds));
@@ -218,7 +219,8 @@ Page cards(const Settings& s){
               "circle before it.");
     p.step(2, "Press Add to Anki, or [Ctrl+N].");
     p.step(3, "Check the fields. Highlight is the part of the sentence shown bigger and in color.");
-    p.step(4, "Drag on the picture to crop it to the video. The crop is kept for the next card.");
+    p.step(4, "Drag on the picture to crop it to the video. The crop is kept for the next card. Hold [Shift] to "
+              "keep its shape.");
     p.step(5, "Press Add card, or [Ctrl+Enter].");
     p.end_list();
 

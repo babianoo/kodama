@@ -1,4 +1,4 @@
-// Tests for core/image.h and screenshot.h's parsing. No framework, like
+// Tests for core/image.h, crop_shape.h and screenshot.h's parsing. No framework, like
 // sample_ring_test.cpp.
 
 #include <cstdio>
@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "core/crop_shape.h"
 #include "core/image.h"
 #include "core/screenshot.h"
 
@@ -38,6 +39,38 @@ static void test_crop(){
     const Image edge = crop(image, {.x = 8, .y = -5, .w = 10, .h = 7});
     CHECK(edge.width == 2 && edge.height == 2);
     CHECK(crop(image, {.x = 20, .y = 0, .w = 5, .h = 5}).empty());
+}
+
+// Dragging with Shift, in a 1920x1080 screenshot
+static void test_hold_shape(){
+    const Rect screen{.x = 0, .y = 0, .w = 1920, .h = 1080};
+    const auto hold = [](Rect dragged, int sides, Rect shape){ return hold_shape(dragged, sides, shape, 1920, 1080, 16); };
+
+    // A corner goes as far as the mouse did in the direction it went
+    // furthest, and the opposite one stays
+    CHECK(hold({100, 100, 320, 20}, CROP_RIGHT | CROP_BOTTOM, screen) == (Rect{100, 100, 320, 180}));
+    CHECK(hold({100, 100, 20, 180}, CROP_RIGHT | CROP_BOTTOM, screen) == (Rect{100, 100, 320, 180}));
+    CHECK(hold({680, 600, 320, 20}, CROP_LEFT | CROP_TOP, screen) == (Rect{680, 440, 320, 180}));
+    // It stops where the first of its sides meets the image's edge
+    CHECK(hold({1000, 900, 900, 100}, CROP_RIGHT | CROP_BOTTOM, screen) == (Rect{1000, 900, 320, 180}));
+    CHECK(hold({0, 50, 160, 900}, CROP_LEFT | CROP_BOTTOM, screen) == (Rect{0, 50, 160, 90}));
+
+    // A side grows it evenly the other way, moved in from an edge
+    const Rect square{.x = 500, .y = 500, .w = 100, .h = 100};
+    CHECK(hold({500, 500, 200, 100}, CROP_RIGHT, square) == (Rect{500, 450, 200, 200}));
+    CHECK(hold({400, 500, 200, 100}, CROP_LEFT, square) == (Rect{400, 450, 200, 200}));
+    CHECK(hold({500, 500, 100, 40}, CROP_BOTTOM, square) == (Rect{530, 500, 40, 40}));
+    CHECK(hold({500, 0, 200, 100}, CROP_RIGHT, square) == (Rect{500, 0, 200, 200}));
+
+    // Never too small to grab, nor out of the image, whatever its shape
+    CHECK(hold({500, 500, 16, 16}, CROP_RIGHT | CROP_BOTTOM, {0, 0, 400, 100}) == (Rect{500, 500, 64, 16}));
+    for (int sides : {CROP_LEFT | CROP_TOP, CROP_RIGHT | CROP_TOP, CROP_LEFT | CROP_BOTTOM, CROP_RIGHT | CROP_BOTTOM,
+                      +CROP_LEFT, +CROP_RIGHT, +CROP_TOP, +CROP_BOTTOM})
+        for (const Rect& shape : {screen, square, Rect{0, 0, 1900, 30}, Rect{0, 0, 30, 1000}})
+            for (const Rect& dragged : {screen, Rect{1900, 1060, 20, 20}, Rect{0, 0, 16, 16}, Rect{3, 700, 1500, 40}}){
+                const Rect r = hold(dragged, sides, shape);
+                CHECK(!r.empty() && r.x >= 0 && r.y >= 0 && r.x + r.w <= 1920 && r.y + r.h <= 1080);
+            }
 }
 
 static void test_shrink(){
@@ -236,6 +269,7 @@ static void test_qt_pixels(){
 
 int main(){
     test_crop();
+    test_hold_shape();
     test_shrink();
     test_resize();
     test_rotate_left();

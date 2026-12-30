@@ -7,6 +7,7 @@
 // FLTK
 #include <FL/Fl_Widget.H>
 
+#include "core/crop_shape.h"
 #include "core/image.h"
 
 class Fl_RGB_Image;
@@ -18,6 +19,9 @@ class Fl_RGB_Image;
 // Dragging inside the rectangle moves it, dragging its edges or corners
 // resizes it, and dragging outside it draws a new one, as does dragging
 // inside it while it's all of the image.
+//
+// Holding Shift keeps its shape: the one it had while it's resized, and the
+// screenshot's for a new one, e.g. 16:9, which fills a card's picture frame.
 class CropView : public Fl_Widget {
 public:
     CropView(int x, int y, int w, int h);
@@ -58,7 +62,7 @@ private:
 
     // What a drag is doing: moving the crop, drawing a new one, or moving
     // some of its edges, as a mix of the Edge bits
-    enum Edge { LEFT = 1, RIGHT = 2, TOP = 4, BOTTOM = 8 };
+    enum Edge { LEFT = CROP_LEFT, RIGHT = CROP_RIGHT, TOP = CROP_TOP, BOTTOM = CROP_BOTTOM };
     enum class Drag { None, Move, New, Edges };
     Drag drag = Drag::None;
     int edges = 0;
