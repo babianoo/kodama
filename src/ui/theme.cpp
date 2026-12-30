@@ -85,8 +85,11 @@ static bool load_fonts(){
 // widget uses unless told otherwise, so all text gets them, including
 // what's drawn with FL_HELVETICA by name. What was italic is plain.
 static void use_fonts(){
-#ifdef FLTK_USE_PANGO
-    // Pango takes the style in the name
+#if defined(FLTK_USE_PANGO) || defined(FLTK_USE_WAYLAND)
+    // Pango takes the style in the name. FLTK's headers don't say when it
+    // uses Pango, but one built for Wayland always does, on X11 too. Given
+    // the 'B' below, it would look for a font called "BIBM Plex Sans JP",
+    // and bold text would be in whatever font the system has instead.
     static const std::string regular = FONT_FAMILY, bold = std::string(FONT_FAMILY) + " Bold";
 #else
     // Elsewhere the name's first character is its style: ' ' plain, 'B'
