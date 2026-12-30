@@ -1,10 +1,12 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <vector>
 
+#include "core/language.h"
 #include "core/transcript.h"
 
 // Part of a capture's audio that was transcribed, and what it says, so it
@@ -35,3 +37,32 @@ const TranscribedSection* section_at(std::span<const TranscribedSection> section
 // away; otherwise sample. The edge at except, if any, doesn't count.
 size_t snapped(std::span<const TranscribedSection> sections, size_t sample, size_t reach,
                std::optional<size_t> except = {});
+
+// The sections of what's still in the rolling buffer, so a line that's been
+// transcribed is highlighted in the next capture it's in too. In memory
+// only, and forgotten with the sound they're of. Where they are is their
+// position in the buffer (AudioBuffer::position()).
+//
+// UI thread only, like the capture window that fills it.
+class SectionMemory {
+public:
+    // Keeps section, of a capture in language whose first sample is at
+    // position start. slack is as in add_section().
+    void add(const TranscribedSection& section, std::uint64_t start, Language language, size_t slack);
+    // Those in language that are wholly in a capture that's length samples
+    // from position start, with their edges in it. One that's cut off would
+    // say more than is heard.
+    std::vector<TranscribedSection> within(std::uint64_t start, size_t length, Language language) const;
+    // Forgets those that start before position
+    void forget_before(std::uint64_t position);
+    void clear(){ kept.clear(); }
+
+private:
+    struct Kept {
+        std::uint64_t begin, end;
+        Language language;
+        Transcript transcript;
+    };
+    // The last one transcribed last
+    std::vector<Kept> kept;
+};

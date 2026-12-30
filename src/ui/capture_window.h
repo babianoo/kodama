@@ -59,6 +59,9 @@ struct Capture {
     // opens as it was left.
     std::vector<TranscribedSection> sections;
     bool resume = false;
+    // Called with each part once it's transcribed, to keep it past this
+    // window. Null to only have it until it closes.
+    std::function<void(const TranscribedSection&)> transcribed;
 };
 
 // Which half of the capture window is shown

@@ -30,7 +30,7 @@ void SampleRing::put(const float* from, size_t count){
     written_.store(at + count, std::memory_order_release);
 }
 
-std::vector<float> SampleRing::snapshot(size_t count) const {
+std::vector<float> SampleRing::snapshot(size_t count, std::uint64_t* snapshot_end) const {
     std::vector<float> out;
     for (;;){
         const std::uint64_t end = written_.load(std::memory_order_acquire);
@@ -45,7 +45,10 @@ std::vector<float> SampleRing::snapshot(size_t count) const {
         // copied, is only replaced by the one size later, so if the writer
         // hasn't started on that one, everything copied is as it was.
         std::atomic_thread_fence(std::memory_order_acquire);
-        if (started.load(std::memory_order_relaxed) <= begin + size) return out;
+        if (started.load(std::memory_order_relaxed) <= begin + size){
+            if (snapshot_end) *snapshot_end = end;
+            return out;
+        }
     }
 }
 

@@ -61,8 +61,37 @@ static void test_snapping(){
     CHECK(snapped(s, 200, 0) == 200 && snapped({}, 5, 8) == 5);
 }
 
+static void test_memory(){
+    constexpr Language JA = Language::Japanese;
+    SectionMemory memory;
+    // At 1100 to 1200 of the buffer
+    memory.add(section(100, 200, "a"), 1000, JA, 10);
+    memory.add(section(0, 50, "es"), 1000, Language::Spanish, 10);
+
+    // A capture taken later has it further back
+    std::vector<TranscribedSection> later = memory.within(1080, 1000, JA);
+    CHECK(later.size() == 1 && later[0].begin == 20 && later[0].end == 120 && later[0].transcript.text == "a");
+    // Not one that has only part of it, on either side
+    CHECK(memory.within(1101, 1000, JA).empty());
+    CHECK(memory.within(1000, 199, JA).empty());
+    CHECK(memory.within(1000, 200, JA).size() == 1);
+    CHECK(memory.within(1000, 1000, Language::Spanish).size() == 1);
+
+    // Transcribed again from the later one
+    memory.add(section(20, 121, "A"), 1080, JA, 10);
+    later = memory.within(1000, 1000, JA);
+    CHECK(later.size() == 1 && later[0].transcript.text == "A");
+
+    // Gone with its sound
+    memory.forget_before(1100);
+    CHECK(memory.within(1000, 1000, JA).size() == 1 && memory.within(1000, 1000, Language::Spanish).empty());
+    memory.forget_before(1101);
+    CHECK(memory.within(1000, 1000, JA).empty());
+}
+
 int main(){
     test_adding();
+    test_memory();
     test_finding();
     test_snapping();
     if (failures == 0) std::puts("All transcribed section tests passed");

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <exception>
 #include <format>
 #include <initializer_list>
@@ -24,6 +25,7 @@
 #include "core/screenshot.h"
 #include "core/settings.h"
 #include "core/stash.h"
+#include "ui/audio_pane.h"
 #include "ui/capture_window.h"
 #include "ui/controller_listener.h"
 #include "ui/settings_store.h"
@@ -112,6 +114,7 @@ void Capturer::apply_settings(){
     if (!wanted.enabled){
         // Forgets what was recorded too
         if (buffer) buffer->stop();
+        heard.clear();
         error_.clear();
         return;
     }
@@ -189,6 +192,9 @@ void Capturer::pause_hotkey(bool paused){
 void Capturer::on_follow_tick(void* data){
     Capturer* self = static_cast<Capturer*>(data);
     if (self->recording()){
+        const std::uint64_t kept = static_cast<std::uint64_t>(self->buffer->seconds()) * AudioBuffer::SAMPLE_RATE;
+        const std::uint64_t now = self->buffer->position();
+        self->heard.forget_before(now > kept ? now - kept : 0);
         try {
             self->buffer->follow_default_output();
         } catch (const std::exception& e){
@@ -213,7 +219,14 @@ Capture Capturer::take(){
     capture.selection_seconds = settings.get().buffer.selection_seconds;
     double seconds = settings.get().buffer.seconds;
     if (recording()){
-        capture.audio = buffer->snapshot();
+        std::uint64_t start = 0;
+        capture.audio = buffer->snapshot(&start);
+        // Transcribed in an earlier capture, e.g. a few seconds ago
+        capture.sections = heard.within(start, capture.audio.size(), capture.language);
+        capture.transcribed = [this, start, language = capture.language](const TranscribedSection& section){
+            // It may have been turned off since, which forgets it all
+            if (recording()) heard.add(section, start, language, AudioPane::section_slack(AudioBuffer::SAMPLE_RATE));
+        };
         capture.rate = AudioBuffer::SAMPLE_RATE;
         seconds = static_cast<double>(capture.audio.size()) / AudioBuffer::SAMPLE_RATE;
     }
@@ -325,7 +338,7 @@ void Capturer::open_stashed(const StashEntry& entry){
                             std::cerr << std::format("Couldn't remove the stashed line {}: {}\n", id, e.what());
                         }
                     },
-                    .sections = {}, .resume = true};
+                    .sections = {}, .resume = true, .transcribed = {}};
     if (!line.transcript.text.empty()){
         // Transcribed when it was stashed: the end that was to be selected
         const size_t length = capture.audio.size();

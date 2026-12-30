@@ -108,6 +108,10 @@ CaptureWindow::CaptureWindow(SettingsStore& settings, SharedTranscriber& transcr
     audio->on_add_to_anki([this]{ add_to_anki(); });
     audio->on_text_change([this]{ refresh_dots(); });
 
+    audio->on_transcribed([this](const TranscribedSection& section){
+        if (capture.transcribed) capture.transcribed(section);
+    });
+
     screen = std::make_unique<ScreenPane>(MARGIN, PANE_Y, inner_w, settings, translations);
     screen->on_add_to_anki([this]{ add_to_anki(); });
     screen->on_text_change([this]{ refresh_dots(); });

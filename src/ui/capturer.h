@@ -4,6 +4,7 @@
 #include <memory>
 #include <string>
 
+#include "core/transcribed_sections.h"
 #include "core/translation_memory.h"
 #include "ui/global_hotkey.h"
 
@@ -105,6 +106,9 @@ private:
     // The same from a controller. Null if it couldn't be set up.
     std::unique_ptr<ControllerListener> controller_listener;
     std::string controller_error_;
+    // What was transcribed of what's still in the buffer, for the next
+    // capture it's in
+    SectionMemory heard;
     // What was translated in the capture window, so it's never sent twice.
     // Before the window, which uses it.
     TranslationMemory translations;
@@ -138,6 +142,7 @@ private:
     // Gives hotkey the shortcuts the settings have, if they're others, and
     // the controller listener its combinations
     void apply_shortcuts();
-    // Every few seconds: switches to the default output if it changed
+    // Every few seconds: switches to the default output if it changed, and
+    // forgets the transcripts of what's no longer in the buffer
     static void on_follow_tick(void* data);
 };

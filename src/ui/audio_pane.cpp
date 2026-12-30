@@ -55,9 +55,6 @@ static constexpr int BASE_H = WAVEFORM_H + MARGIN + BTN_H + MARGIN + PANELS_H;
 // Seconds a line found in the subtitles can be off the selection before
 // they're synced to it anew
 static constexpr double RESYNC_SLACK = 2.0;
-// Seconds the selection's edges can be off a transcribed section's and
-// still be it
-static constexpr double SECTION_SLACK = 0.1;
 // Seconds between playhead moves while playing
 static constexpr double PLAY_TICK = 1.0 / 30;
 
@@ -451,7 +448,7 @@ void AudioPane::cancel_and_say(){
 const TranscribedSection* AudioPane::selected_section() const {
     const auto [begin, end] = waveform->selection();
     if (begin == end) return nullptr;
-    return section_with(sections, begin, end, static_cast<size_t>(SECTION_SLACK * rate_));
+    return section_with(sections, begin, end, section_slack(rate_));
 }
 
 void AudioPane::show_selected_section(){
@@ -481,7 +478,7 @@ void AudioPane::on_job_done(void* data){
 
     if (result->error.empty() && !result->text.text.empty()){
         const TranscribedSection section{result->begin, result->end, std::move(result->text)};
-        add_section(self->sections, section, static_cast<size_t>(SECTION_SLACK * self->rate_));
+        add_section(self->sections, section, section_slack(self->rate_));
         self->waveform->redraw();
         if (self->transcribed_listener) self->transcribed_listener(section);
         // Unless another section's text was brought back meanwhile

@@ -64,6 +64,10 @@ public:
     // complete. Stops the threads still running and waits for them.
     ~AudioPane();
 
+    // How many samples of audio at rate a section's edges can be off and
+    // still be the same section
+    static size_t section_slack(int rate){ return static_cast<size_t>(rate / 10); }
+
     // Its threads and callbacks hold a pointer to it
     AudioPane(const AudioPane&) = delete;
     AudioPane& operator=(const AudioPane&) = delete;

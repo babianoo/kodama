@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -56,8 +57,15 @@ public:
     void set_seconds(int seconds);
 
     // The last seconds() of audio, oldest first, or less if it hasn't been
-    // recording that long. Takes milliseconds.
-    std::vector<float> snapshot() const;
+    // recording that long. Takes milliseconds. begin, if given, gets the
+    // first sample's position.
+    std::vector<float> snapshot(std::uint64_t* begin = nullptr) const;
+    // Where the next sample goes, counting every one since the app started,
+    // so what's in two snapshots can be told to be the same. What was
+    // forgotten isn't at any position a snapshot has after that. Silence
+    // the audio system never sent is counted as it's noticed, so on Windows
+    // a position can be a few hundredths of a second off across it.
+    std::uint64_t position() const;
 
     // Restarts recording if the default output changed since it started,
     // e.g. headphones were plugged in, so it records the one that's
@@ -75,4 +83,10 @@ private:
 
     void open_device();
     void close_device();
+    // Forgets what was recorded, with room for length seconds. Only while
+    // the device is closed.
+    void renew_capture();
+    // Samples of silence since the last chunk arrived, that haven't been
+    // written yet
+    std::uint64_t unwritten_silence() const;
 };
