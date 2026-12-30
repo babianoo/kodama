@@ -5,13 +5,18 @@
 #include <optional>
 #include <string>
 #include <thread>
+#include <utility>
 
 #include "core/frequency_list.h"
 
+// Only a reference to it is stored here
+class SettingsStore;
+
 // Gets the frequency list (frequency_list.h) of the language being learnt
-// when the user asks for it, and deletes it, on a thread of its own, telling the UI how it's going.
-// Owned by the settings window, which lives as long as the app, so a
-// download keeps going while it's closed.
+// when the user asks for it, or by itself on a switch to a language where it may (gets_frequencies()),
+// and deletes it, on a thread of its own, telling the UI how it's going.
+// Owned by main(), so it works before the settings window is first opened,
+// and a download keeps going while that's closed.
 //
 // UI thread only, like the widgets: its thread hands everything back
 // through Fl::awake(), so what it reports only changes between callbacks.
@@ -31,23 +36,29 @@ public:
         std::string error;
     };
 
-    // Opens language's installed list on its thread, so the first lookup doesn't
-    // wait for that. listener is called on the UI thread whenever any of
-    // what's below changes; it has to outlive this.
-    FrequencyDownloader(Language language, std::function<void()> listener);
+    // Follows the language being learnt in settings, which has to outlive
+    // it. On a switch to one that has no list yet and gets it by itself, it's
+    // downloaded, like its dictionary. Never when the app starts. If that
+    // fails, e.g. offline, the next switch tries again.
+    explicit FrequencyDownloader(SettingsStore& settings);
     // Cancels a download and waits for it to stop
-    ~FrequencyDownloader() = default;
+    ~FrequencyDownloader();
 
     FrequencyDownloader(const FrequencyDownloader&) = delete;
     FrequencyDownloader& operator=(const FrequencyDownloader&) = delete;
 
-    // Which language's list the rest is about, from now on
-    void set_language(Language language);
-    // Downloads and converts it. Does nothing while busy.
+    // Finds out what's installed, if it hasn't yet, for installed()
+    void look();
+    // Called on the UI thread whenever any of what's below changes. There's
+    // one, the settings window; null for none.
+    void on_change(std::function<void()> listener){ this->listener = std::move(listener); }
+    // Downloads and converts it, because the user asked. Does nothing while
+    // busy.
     void download();
     // Stops a download. It stays busy until its thread has stopped.
     void cancel();
-    // Deletes the installed list. Does nothing while busy.
+    // Deletes the installed list, which then doesn't come back by itself.
+    // Does nothing while busy.
     void remove();
 
     const State& state() const { return state_; }
@@ -67,8 +78,14 @@ private:
         std::optional<FrequencyInfo> installed{};
     };
 
+    SettingsStore& settings;
+    // From settings.add_listener
+    int settings_listener = -1;
     std::function<void()> listener;
     Language language;
+    // The language was just switched to, so its list is downloaded if it's
+    // found missing
+    bool picked = false;
     // Whether installed_ is about language yet
     bool looked = false;
     State state_;
@@ -79,8 +96,9 @@ private:
     using Post = std::function<void(Status, std::uint64_t, std::uint64_t)>;
     // Runs work for the language on the thread, then looks at what's
     // installed
-    void start(Status status, std::function<void(Language, std::stop_token, const Post&)> work);
-    // Only looks
-    void look();
+    void run(Status status, std::function<void(Language, std::stop_token, const Post&)> work);
+    void run_download();
+    // After a change to the settings
+    void follow_language();
     static void on_update(void* data);
 };

@@ -66,7 +66,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(BufferSettings, enabled, seconds
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ControllerSettings, capture, stash)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(DictionarySettings, update_declined)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(GeneralSettings, language, scroll_speed, dark_mode, keep_stashed)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(LanguageSettings, anki, update_declined)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(LanguageSettings, anki, update_declined, get_frequencies)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(HistorySettings, capacity)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(WindowPlace, saved, x, y)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(WindowPlaces, settings, history, stash, info, capture, card)
@@ -283,6 +283,16 @@ std::int64_t dictionary_declined(const Settings& settings, Language language){
 void set_dictionary_declined(Settings& settings, Language language, std::int64_t time){
     if (language == Language::Japanese) settings.dictionary.update_declined = time;
     else settings_of(settings, language).update_declined = time;
+}
+
+bool gets_frequencies(const Settings& settings, Language language){
+    if (language == Language::Japanese) return false;
+    const auto found = settings.languages.find(language_info(language).id);
+    return found == settings.languages.end() || found->second.get_frequencies;
+}
+
+void set_gets_frequencies(Settings& settings, Language language, bool get){
+    if (language != Language::Japanese) settings_of(settings, language).get_frequencies = get;
 }
 
 std::string effective_deepl_key(const Settings& settings){

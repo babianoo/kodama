@@ -267,6 +267,10 @@ struct LanguageSettings {
     CardTarget anki;
     // Like DictionarySettings::update_declined
     std::int64_t update_declined = 0;
+    // Whether its frequency list is downloaded by itself on a switch to it.
+    // Not once the user deleted it. Japanese's never is: its licence isn't
+    // stated, so the user has to ask for it.
+    bool get_frequencies = true;
 };
 
 struct Settings {
@@ -318,6 +322,11 @@ CardTarget& card_target(Settings& settings, Language language);
 // same way
 std::int64_t dictionary_declined(const Settings& settings, Language language);
 void set_dictionary_declined(Settings& settings, Language language, std::int64_t time);
+
+// LanguageSettings::get_frequencies, the same way. False in Japanese, where
+// setting it does nothing.
+bool gets_frequencies(const Settings& settings, Language language);
+void set_gets_frequencies(Settings& settings, Language language, bool get);
 
 // The DeepL key to search with: the saved one, or if there's none, the
 // DEEPL_API_KEY environment variable, which is never saved. Empty when

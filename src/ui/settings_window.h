@@ -59,7 +59,7 @@ class SettingsWindow {
 public:
     // All of them have to outlive the window
     SettingsWindow(SettingsStore& settings, HistoryStore& history, ModelDownloader& downloader,
-                   Capturer& capturer, DictionaryUpdater& dictionary);
+                   Capturer& capturer, DictionaryUpdater& dictionary, FrequencyDownloader& frequencies);
     // Stops listening to history, downloader and dictionary
     ~SettingsWindow();
 
@@ -94,6 +94,7 @@ private:
     ModelDownloader& downloader;
     Capturer& capturer;
     DictionaryUpdater& dictionary;
+    FrequencyDownloader& frequencies;
     // From history.add_listener, downloader.add_listener,
     // settings.add_listener and dictionary.add_listener
     int dictionary_listener = -1;
@@ -213,8 +214,6 @@ private:
     // What credits was last filled in for, to only do it again when the
     // dictionary changes
     std::string credits_for;
-    // Last, so what its listener touches is there before it and after it
-    std::unique_ptr<FrequencyDownloader> frequencies;
 
     // Static because FLTK callbacks are plain functions; the
     // SettingsWindow comes in through data.

@@ -626,7 +626,9 @@ More languages are [planned](docs/other-languages.md).
 
 1. Switch the language in Settings > General.
 2. The first time, its dictionary is downloaded (Wiktionary's, 22 MB) and
-   unpacked, which takes a minute or so. The bottom left of the main window
+   unpacked, which takes a minute or so, and so is the list that says how
+   common each word is (3 MB). Delete that in Settings > Sources, and it
+   stays away. The bottom left of the main window
    says how far it is.
 3. Choose a deck for it in Settings > Anki. Each language has its own deck,
    note type and fields: Spanish cards get a note type of their own, Kodama
@@ -983,7 +985,8 @@ The app listens to everything your computer plays, so:
 - When the dictionary is over 30 days old, the app asks jitendex.org
   whether there's a newer one, which sends nothing but the request. The
   Spanish one is asked for, and downloaded when you first pick Spanish, from
-  huggingface.co.
+  huggingface.co, with its frequency list from githubusercontent.com. That
+  sends nothing but the request either.
 - At each start, the app asks GitHub whether a newer Kodama has been
   released (a beta asks about newer betas too), and if so says so in the
   main window, with a link to the release. It's the only request Kodama
@@ -1127,8 +1130,9 @@ It's made from [FrequencyWords](https://github.com/hermitdave/FrequencyWords)
 by Hermit Dave, under
 [Attribution-ShareAlike 4.0](https://creativecommons.org/licenses/by-sa/4.0/),
 which counts the words of the subtitles on
-[OpenSubtitles](https://www.opensubtitles.org). The app downloads it the same
-way, only when you press Download, and keeps each word's place in it in
+[OpenSubtitles](https://www.opensubtitles.org). The app downloads it (3 MB,
+checked the same way) when you switch to Spanish, or when you press Download,
+and keeps each word's place in it in
 `frequencies-es.kfreq`, which is under the same licence. The list has its
 flaws: *ella* is second, because every *la* and *las* counts as it, and it has
 few expressions, so *sin embargo* shows no rank.

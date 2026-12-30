@@ -25,6 +25,7 @@ class Recorder;
 class SearchBar;
 class SettingsStore;
 class DictionaryUpdater;
+class FrequencyDownloader;
 class SettingsWindow;
 class SharedTranscriber;
 class SmoothScroll;
@@ -42,7 +43,8 @@ class MainWindow {
 public:
     // All of them have to outlive the window
     MainWindow(SettingsStore& settings, HistoryStore& history, ModelDownloader& downloader, Capturer& capturer,
-               SharedTranscriber& transcriber, StashStore& stash, DictionaryUpdater& dictionary);
+               SharedTranscriber& transcriber, StashStore& stash, DictionaryUpdater& dictionary,
+               FrequencyDownloader& frequencies);
     // Defined in main_window.cpp, where SettingsWindow, HistoryWindow,
     // StashWindow and Recorder are complete types, which unique_ptr needs
     // to delete them. Stops listening to the stash.
@@ -111,6 +113,7 @@ private:
     ModelDownloader& downloader;
     Capturer& capturer;
     DictionaryUpdater& dictionary;
+    FrequencyDownloader& frequencies;
     // Created on the first click of the settings button. Not a plain
     // member: constructing a window makes it the current group, so while
     // win's widgets are being created it would take them in instead of win.

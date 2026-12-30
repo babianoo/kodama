@@ -216,8 +216,9 @@ static Fl_Button* icon_button(int x, const char* svg, const char* tooltip, bool 
 
 MainWindow::MainWindow(SettingsStore& settings, HistoryStore& history, ModelDownloader& downloader,
                        Capturer& capturer, SharedTranscriber& transcriber, StashStore& stash,
-                       DictionaryUpdater& dictionary)
+                       DictionaryUpdater& dictionary, FrequencyDownloader& frequencies)
     : settings(settings), history(history), downloader(downloader), capturer(capturer), dictionary(dictionary),
+      frequencies(frequencies),
       stash(stash),
       transcriber(transcriber){
     // win is constructed (as a member) before this body runs, so it's
@@ -446,7 +447,7 @@ void MainWindow::on_transcribed(void* data){
 
 SettingsWindow& MainWindow::settings_window(){
     if (!settings_win)
-        settings_win = std::make_unique<SettingsWindow>(settings, history, downloader, capturer, dictionary);
+        settings_win = std::make_unique<SettingsWindow>(settings, history, downloader, capturer, dictionary, frequencies);
     return *settings_win;
 }
 

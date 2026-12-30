@@ -27,8 +27,8 @@
 // the user asks for it in Settings > Sources.
 //
 // For Spanish it's doozan's list of the words in film and TV subtitles, by
-// their dictionary form: es, fue and era all count as ser. It's downloaded
-// the same way, and shown as
+// their dictionary form: es, fue and era all count as ser. Its licence is
+// open, so it's downloaded by itself on a switch to Spanish, and shown as
 //
 //   Subtitles  111
 //

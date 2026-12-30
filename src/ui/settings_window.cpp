@@ -151,8 +151,10 @@ static size_t index_of(const WhisperModel& model){
 }
 
 SettingsWindow::SettingsWindow(SettingsStore& settings, HistoryStore& history, ModelDownloader& downloader,
-                               Capturer& capturer, DictionaryUpdater& dictionary)
-    : settings(settings), history(history), downloader(downloader), capturer(capturer), dictionary(dictionary){
+                               Capturer& capturer, DictionaryUpdater& dictionary,
+                               FrequencyDownloader& frequencies)
+    : settings(settings), history(history), downloader(downloader), capturer(capturer), dictionary(dictionary),
+      frequencies(frequencies){
     // win is the current group here, like in MainWindow
 
     // Its own group so the radio buttons only deselect each other
@@ -212,7 +214,8 @@ SettingsWindow::SettingsWindow(SettingsStore& settings, HistoryStore& history, M
         controller->on_connected = [this]{ refresh_controller(); };
     refresh_controller();
     dictionary_listener = dictionary.add_listener([this]{ refresh_sources(); });
-    frequencies = std::make_unique<FrequencyDownloader>(shown_language, [this]{ refresh_sources(); });
+    frequencies.on_change([this]{ refresh_sources(); });
+    frequencies.look();
 }
 
 SettingsWindow::~SettingsWindow(){
@@ -226,6 +229,7 @@ SettingsWindow::~SettingsWindow(){
     downloader.remove_listener(downloader_listener);
     settings.remove_listener(settings_listener);
     dictionary.remove_listener(dictionary_listener);
+    frequencies.on_change(nullptr);
     if (ControllerListener* controller = capturer.controller()) controller->on_connected = nullptr;
 }
 
@@ -376,7 +380,6 @@ void SettingsWindow::refresh_language(){
                       "in film and TV subtitles, lower being more common. A verb's forms count towards it.\nIt also "
                       "puts the words found by an English one in a better order.", frequency_title));
     // Null while the constructor makes it
-    if (frequencies) frequencies->set_language(shown_language);
     // Parts its cards don't have can't be given a field
     for (size_t i = 0; i < CARD_PART_COUNT; ++i){
         if (has_card_part(shown_language, static_cast<CardPart>(i))) field_choices[i]->activate();
@@ -1518,7 +1521,7 @@ void SettingsWindow::on_dictionary_action(Fl_Widget*, void* data){
 
 void SettingsWindow::on_frequency_action(Fl_Widget*, void* data){
     SettingsWindow* self = static_cast<SettingsWindow*>(data);
-    FrequencyDownloader& frequencies = *self->frequencies;
+    FrequencyDownloader& frequencies = self->frequencies;
     if (frequencies.busy()){
         frequencies.cancel();
     } else if (frequencies.installed()){
@@ -1651,9 +1654,8 @@ static std::vector<TextSpan> credit_spans(const DictionaryInfo* info, const std:
 }
 
 void SettingsWindow::refresh_sources(){
-    // Laying out text needs the window on screen. frequencies is null while
-    // the constructor makes it.
-    if (!win.shown() || !frequencies) return;
+    // Laying out text needs the window on screen
+    if (!win.shown()) return;
     const DictionaryUpdater::State& state = dictionary.state();
     const std::optional<DictionaryInfo>& info = dictionary.installed();
     using Status = DictionaryUpdater::Status;
@@ -1706,8 +1708,8 @@ void SettingsWindow::refresh_sources(){
 
     // The frequency list, like the dictionary
     using FrequencyStatus = FrequencyDownloader::Status;
-    const FrequencyDownloader::State& frequency_state = frequencies->state();
-    const std::optional<FrequencyInfo>& frequency = frequencies->installed();
+    const FrequencyDownloader::State& frequency_state = frequencies.state();
+    const std::optional<FrequencyInfo>& frequency = frequencies.installed();
     frequency_name->copy_label(frequency ? frequency->title.c_str() : "None installed");
     frequency_status->labelcolor(DIM);
     frequency_status->tooltip(nullptr);
@@ -1741,7 +1743,7 @@ void SettingsWindow::refresh_sources(){
                                                    : std::format("From film and TV subtitles, {} MB", source.mb)).c_str());
         }
     }
-    frequency_btn->copy_label(frequencies->busy() ? "Cancel" : frequency ? "Delete" : "Download");
+    frequency_btn->copy_label(frequencies.busy() ? "Cancel" : frequency ? "Delete" : "Download");
     frequency_btn->activate();
     if (frequency_state.status == FrequencyStatus::Loading) frequency_btn->deactivate();
 

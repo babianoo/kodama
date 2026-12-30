@@ -130,6 +130,16 @@ static void test_settings(const fs::path& folder){
     CHECK(card_target(s, ES).deck == "D" && card_target(s, ES).note_type == "Kodama Spanish");
     CHECK(card_target(s, ES).word_field == "Word" && card_target(s, ES).pitch_accent_field.empty());
 
+    // The frequency list comes by itself until it's deleted, and Japanese's
+    // never does
+    CHECK(gets_frequencies(s, ES) && !gets_frequencies(s, Language::Japanese));
+    set_gets_frequencies(s, ES, false);
+    set_gets_frequencies(s, Language::Japanese, true);
+    save_settings(file, s);
+    s = load_settings(file);
+    CHECK(!gets_frequencies(s, ES) && !gets_frequencies(s, Language::Japanese));
+    CHECK(card_target(s, ES).note_type == "Kodama Spanish");
+
     // Without a key, it's MyMemory that translates lines, though not by
     // itself until that's ticked. A key in the environment is one too.
     if (!std::getenv("DEEPL_API_KEY")){
