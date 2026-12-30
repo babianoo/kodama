@@ -4,6 +4,7 @@
 #include <memory>
 #include <string>
 
+#include "core/translation_memory.h"
 #include "ui/global_hotkey.h"
 
 // Only pointers and references to these are stored here, so the full
@@ -104,6 +105,9 @@ private:
     // The same from a controller. Null if it couldn't be set up.
     std::unique_ptr<ControllerListener> controller_listener;
     std::string controller_error_;
+    // What was translated in the capture window, so it's never sent twice.
+    // Before the window, which uses it.
+    TranslationMemory translations;
     // Created on the first capture. Not a plain member: constructing a
     // window makes it the current group, and the Capturer is created
     // before the main window.

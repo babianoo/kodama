@@ -10,6 +10,7 @@
 #include "core/api.h"
 #include "core/language.h"
 #include "core/transcript.h"
+#include "core/translation_memory.h"
 #include "core/word_entry.h"
 
 // Only pointers to these are stored here, so the full headers are
@@ -25,7 +26,9 @@ struct Translator;
 // left, big, and a panel on the right. Selecting part of the text with the
 // mouse looks it up in the dictionary (look_up_word()), in the panel;
 // translate() shows the whole text's translation there instead, and
-// so does auto_translate() for new text, if the settings say so. The audio
+// so does auto_translate() for new text, if the settings say so. A text
+// that was translated before gets the same translation again, without
+// sending it. The audio
 // half's text is whisper's transcript, the screen half's what was read on
 // the screen. Each has its own.
 //
@@ -33,8 +36,10 @@ struct Translator;
 // window deletes them. UI thread only, like them.
 class LookupPanels {
 public:
-    // Adds the widgets to the current group, filling x, y, w, h
-    LookupPanels(int x, int y, int w, int h);
+    // Adds the widgets to the current group, filling x, y, w, h.
+    // translations is where the translations are kept and looked for, and
+    // has to outlive it.
+    LookupPanels(int x, int y, int w, int h, TranslationMemory& translations);
 
     // Its threads hold a pointer to it. One per window.
     LookupPanels(const LookupPanels&) = delete;
@@ -43,6 +48,12 @@ public:
     // The language of the text shown from now on: what it's looked up and
     // translated from. A lookup still running ends in the one it started in.
     void language(Language language){ language_ = language; }
+
+    // Called with each translation of the text shown from now on, to save it
+    // beside a stashed line, also one that was known already. Null to only
+    // keep them in memory. A translation still running when this changes
+    // goes to the one it was started with.
+    void on_translated(std::function<void(const SavedTranslation&)> listener){ keep = std::move(listener); }
 
     // Shows text, with a hint to select a word in the panel. The unsure
     // words in it, e.g. ones whisper wasn't sure it heard right, are
@@ -62,7 +73,8 @@ public:
     // Does nothing without text.
     void translate(const Settings& settings);
     // The same for text that was just shown, if settings say to translate
-    // it without being asked (translates_by_itself())
+    // it without being asked (translates_by_itself()). One that was
+    // translated before is shown whatever they say, since nothing is sent.
     void auto_translate(const Settings& settings);
 
     // A card's text: the sentence, and the word looked up last with what
@@ -86,10 +98,12 @@ private:
     // What a translation thread hands back to the UI thread
     struct TranslationResult {
         LookupPanels* panels;
-        unsigned id;
-        // Who translated it
-        Api service;
-        std::string translation{};
+        // What was translated, from which language and by whom. Its
+        // translation is empty if it failed.
+        SavedTranslation saved;
+        Language language;
+        // The listener when it started
+        std::function<void(const SavedTranslation&)> keep;
         std::string error{};    // Non-empty if it failed
     };
 
@@ -110,8 +124,18 @@ private:
     size_t picked = 0;
     std::string keyword;
     // Bumped on every lookup and translation, which share the panel, and
-    // when the text changes. Only the latest one's result is shown.
+    // when the text changes. Only the latest lookup's result is shown.
     unsigned latest = 0;
+    // The service whose translation of the text the panel is waiting for,
+    // if any. Not once a lookup has taken the panel, or the text changed:
+    // the translation is then kept, but not shown.
+    std::optional<Api> awaited;
+
+    TranslationMemory& translations;
+    std::function<void(const SavedTranslation&)> keep;
+    // Being translated now, so none is sent twice at once. Their
+    // translation is still empty.
+    std::vector<std::pair<Language, SavedTranslation>> running;
 
     std::function<void()> change_listener;
 
@@ -128,4 +152,8 @@ private:
     void pick(int index);
     // Translates the text into the panel with translator, which is ready()
     void start_translation(Translator translator);
+    // Shows the translation there is of the text already, if one does while
+    // service is chosen. False if there's none.
+    bool show_known_translation(Api service);
+    void show_translation(const SavedTranslation& saved);
 };

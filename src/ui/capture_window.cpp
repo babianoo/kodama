@@ -59,7 +59,8 @@ private:
     std::function<bool()> pressed;
 };
 
-CaptureWindow::CaptureWindow(SettingsStore& settings, SharedTranscriber& transcriber) : settings(settings){
+CaptureWindow::CaptureWindow(SettingsStore& settings, SharedTranscriber& transcriber, TranslationMemory& translations)
+    : settings(settings){
     // win is the current group here, like in MainWindow
     const int inner_w = win.w() - 2 * MARGIN;
     mode_switch = new ModeSwitch(MARGIN, MARGIN, SWITCH_W, SWITCH_H, "Audio", "Screen");
@@ -102,12 +103,12 @@ CaptureWindow::CaptureWindow(SettingsStore& settings, SharedTranscriber& transcr
 
     // Each its own group in win, one shown at a time. A hidden one gets
     // no shortcuts, so Enter, Space and the rest act on the one shown.
-    audio = std::make_unique<AudioPane>(MARGIN, PANE_Y, inner_w, settings, transcriber);
+    audio = std::make_unique<AudioPane>(MARGIN, PANE_Y, inner_w, settings, transcriber, translations);
     audio->on_resize([this]{ if (mode() == CaptureMode::Audio) fit_to_mode(); });
     audio->on_add_to_anki([this]{ add_to_anki(); });
     audio->on_text_change([this]{ refresh_dots(); });
 
-    screen = std::make_unique<ScreenPane>(MARGIN, PANE_Y, inner_w, settings);
+    screen = std::make_unique<ScreenPane>(MARGIN, PANE_Y, inner_w, settings, translations);
     screen->on_add_to_anki([this]{ add_to_anki(); });
     screen->on_text_change([this]{ refresh_dots(); });
     screen->group()->hide();

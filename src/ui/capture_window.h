@@ -20,6 +20,7 @@ class ModeSwitch;
 class ScreenPane;
 class SettingsStore;
 class SharedTranscriber;
+class TranslationMemory;
 class Fl_Box;
 class Fl_Check_Button;
 class Fl_Widget;
@@ -87,8 +88,8 @@ enum class CaptureMode { Audio, Screen };
 // reading, and forgets the audio and the screenshots.
 class CaptureWindow {
 public:
-    // settings and transcriber have to outlive the window
-    CaptureWindow(SettingsStore& settings, SharedTranscriber& transcriber);
+    // settings, transcriber and translations have to outlive the window
+    CaptureWindow(SettingsStore& settings, SharedTranscriber& transcriber, TranslationMemory& translations);
     // Defined in capture_window.cpp, where the classes in unique_ptrs are
     // complete. Stops the threads still running and waits for them.
     ~CaptureWindow();

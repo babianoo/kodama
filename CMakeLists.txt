@@ -247,6 +247,7 @@ add_executable(kodama
     src/core/time_ranges.cpp
     src/core/transcriber.cpp
     src/core/transcript.cpp
+    src/core/translation_memory.cpp
     src/core/translator.cpp
     src/core/whisper_models.cpp
     src/core/whole_words.cpp
@@ -694,6 +695,11 @@ target_compile_options(translator_test PRIVATE -Wall -Wextra)
 target_include_directories(translator_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(translator_test PRIVATE CURL::libcurl nlohmann_json::nlohmann_json)
 add_test(NAME translator COMMAND translator_test)
+
+add_executable(translation_memory_test tests/translation_memory_test.cpp src/core/translation_memory.cpp)
+target_compile_options(translation_memory_test PRIVATE -Wall -Wextra)
+target_include_directories(translation_memory_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+add_test(NAME translation_memory COMMAND translation_memory_test)
 
 add_executable(mymemory_test tests/mymemory_test.cpp src/core/mymemory.cpp src/core/http.cpp)
 target_compile_options(mymemory_test PRIVATE -Wall -Wextra)

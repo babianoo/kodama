@@ -69,7 +69,8 @@ static std::string utf8_string(const std::filesystem::path& path){
     return std::string(text.begin(), text.end());
 }
 
-AudioPane::AudioPane(int x, int y, int w, SettingsStore& settings, SharedTranscriber& transcriber)
+AudioPane::AudioPane(int x, int y, int w, SettingsStore& settings, SharedTranscriber& transcriber,
+                     TranslationMemory& translations)
     : settings(settings), transcriber(transcriber){
     // Becomes the current group, so what's made next goes in it. Its
     // widgets only move with it: growing it for the subtitles moves them
@@ -189,7 +190,7 @@ AudioPane::AudioPane(int x, int y, int w, SettingsStore& settings, SharedTranscr
 
     // The rest: the transcript, and the lookup panel
     const int panel_y = row_y + BTN_H + MARGIN;
-    panels_ = std::make_unique<LookupPanels>(x, panel_y, w, PANELS_H);
+    panels_ = std::make_unique<LookupPanels>(x, panel_y, w, PANELS_H, translations);
     panels_->on_change([this]{
         refresh_buttons();
         if (text_listener) text_listener();

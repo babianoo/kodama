@@ -20,6 +20,7 @@ class FrameStrip;
 class LookupPanels;
 class SettingsStore;
 class TextReader;
+class TranslationMemory;
 class Fl_Box;
 class Fl_Button;
 class Fl_Group;
@@ -53,9 +54,9 @@ public:
     // second.
     static constexpr double UNLOAD_AFTER = 5 * 60;
 
-    // Adds its group to the current group, at x, y, w wide. settings has
-    // to outlive it.
-    ScreenPane(int x, int y, int w, SettingsStore& settings);
+    // Adds its group to the current group, at x, y, w wide. settings and
+    // translations have to outlive it.
+    ScreenPane(int x, int y, int w, SettingsStore& settings, TranslationMemory& translations);
     // Defined in screen_pane.cpp, where the classes in unique_ptrs are
     // complete. Stops the reading still running and waits for it.
     ~ScreenPane();

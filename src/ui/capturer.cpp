@@ -247,7 +247,7 @@ void Capturer::capture(){
     // other, without changing which the next capture opens on
     const CaptureMode mode = settings.get().buffer.capture_half == BufferSettings::CAPTURE_SCREEN
                            ? CaptureMode::Screen : CaptureMode::Audio;
-    if (!capture_win) capture_win = std::make_unique<CaptureWindow>(settings, transcriber);
+    if (!capture_win) capture_win = std::make_unique<CaptureWindow>(settings, transcriber, translations);
     capture_win->open(std::move(capture), mode);
 }
 
@@ -328,7 +328,7 @@ void Capturer::open_stashed(const StashEntry& entry){
                     .transcript = std::move(line.transcript)};
     if (!line.screenshot.empty())
         capture.frames.push_back(keep_frame(std::move(line.screenshot), static_cast<double>(entry.time)));
-    if (!capture_win) capture_win = std::make_unique<CaptureWindow>(settings, transcriber);
+    if (!capture_win) capture_win = std::make_unique<CaptureWindow>(settings, transcriber, translations);
     capture_win->open(std::move(capture), CaptureMode::Audio);
 }
 

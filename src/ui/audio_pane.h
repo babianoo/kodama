@@ -19,6 +19,7 @@ class LookupPanels;
 class SettingsStore;
 class SharedTranscriber;
 class SubtitleTrack;
+class TranslationMemory;
 class Waveform;
 class Fl_Box;
 class Fl_Button;
@@ -49,9 +50,10 @@ class Fl_Widget;
 // the window deletes it. UI thread only, like its widgets.
 class AudioPane {
 public:
-    // Adds its group to the current group, at x, y, w wide. settings and
-    // transcriber have to outlive it.
-    AudioPane(int x, int y, int w, SettingsStore& settings, SharedTranscriber& transcriber);
+    // Adds its group to the current group, at x, y, w wide. settings,
+    // transcriber and translations have to outlive it.
+    AudioPane(int x, int y, int w, SettingsStore& settings, SharedTranscriber& transcriber,
+              TranslationMemory& translations);
     // Defined in audio_pane.cpp, where the classes in unique_ptrs are
     // complete. Stops the threads still running and waits for them.
     ~AudioPane();
