@@ -121,6 +121,15 @@ public:
     // The selected audio, empty if none, at rate()
     std::vector<float> selection() const;
     int rate() const { return rate_; }
+    // All of it, and the parts that are transcribed, the last one last.
+    // Until the next open() or close().
+    const std::vector<float>& all_audio() const { return audio; }
+    const std::vector<TranscribedSection>& transcribed() const { return sections; }
+    // What a stashed line of it should open with selected, in samples: the
+    // part whose text is shown, so the text is there again, also when the
+    // selection was trimmed since; the selection if it's nowhere near that.
+    // None if nothing is selected.
+    std::optional<std::pair<size_t, size_t>> to_reopen() const;
     // When the middle of the selection was played, in seconds since 1970
     double selection_time() const;
 

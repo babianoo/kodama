@@ -227,6 +227,15 @@ int main(){
         e = read();
         CHECK(opening_text(e) == "最後だ" && transcribed_sections(e).size() == 3);
 
+        // Stashed from the capture window, it opens as it was there
+        with.time = 1793012600;
+        with.selection = {100, 1100};
+        const StashEntry left = stash_line(dir, with);
+        CHECK(opening_text(left) == "前の");
+        for (const StashEntry& read_back : list_stash(dir))
+            if (read_back.id == left.id) CHECK(read_back.selection == with.selection && opening_text(read_back) == "前の");
+        delete_stashed(dir, left.id);
+
         // What can't be is left out, and the rest stays
         std::ofstream(dir / added.id / "stash.json") <<
             R"({"time": 1793012500, "rate": 1000, "selection_seconds": 2, "version": 1, "selection_begin": "x",

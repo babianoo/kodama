@@ -23,9 +23,22 @@ class ModeSwitch;
 class ScreenPane;
 class SettingsStore;
 class SharedTranscriber;
+struct StashCapture;
 class Fl_Box;
+class Fl_Button;
 class Fl_Check_Button;
 class Fl_Widget;
+
+// What keeps a capture's line past the window it's open in. Each can be
+// null, to do nothing.
+struct LineKeeper {
+    // For a stashed line: takes it out of the stash
+    std::function<void()> unstash;
+    // Called with each part once it's transcribed
+    std::function<void(const TranscribedSection&)> transcribed;
+    // Called with each translation of its text, heard or read
+    std::function<void(const SavedTranslation&)> translated;
+};
 
 // What a capture holds: the last seconds of what the computer played and
 // the screenshots taken while it played, whichever shortcut took it
@@ -51,10 +64,13 @@ struct Capture {
     Language language = Language::Japanese;
     // The window's
     std::string title = "Capture";
-    // For a stashed line: takes it out of the stash. Then the top row has
-    // Keep it stashed on the right, ticked at first if the settings say
-    // to; unticked, adding a card from it calls this.
-    std::function<void()> unstash;
+    // A stashed line has an unstash: the top row then has Keep it stashed on
+    // the right, ticked at first if the settings say to; unticked, adding a
+    // card from it calls that. Any other has the Stash button there.
+    LineKeeper keeper;
+    // Puts it in the stash, and returns what keeps it from then on. Throws
+    // like StashStore::add().
+    std::function<LineKeeper(const StashCapture&)> stash;
     // The parts of the audio that are transcribed already, the last one
     // last. If what's selected at first is one, its text is shown at once,
     // without pressing Enter.
@@ -62,11 +78,6 @@ struct Capture {
     // What's selected at first instead of the end, in samples, begin up to
     // end: a stashed line opens as it was left
     std::optional<std::pair<size_t, size_t>> selection;
-    // Called with each part once it's transcribed, to keep it past this
-    // window. Null to only have it until it closes.
-    std::function<void(const TranscribedSection&)> transcribed;
-    // The same with each translation of its text, heard or read
-    std::function<void(const SavedTranslation&)> translated;
 };
 
 // Which half of the capture window is shown
@@ -124,20 +135,29 @@ private:
     // them when it dies
     ModeSwitch* mode_switch = nullptr;
     KeyHints* mode_hint = nullptr;
-    // After the hints: which card was just added, until another capture
+    // After the hints: which card was just added, or that it was stashed,
+    // until another capture
     Fl_Box* added_note = nullptr;
     // What it says: the card's word, if any, and its deck. No deck while
     // no card has been added from this capture.
     std::string added_word, added_deck;
-    // At the right of that row, for a stashed line only: whether adding a
-    // card leaves it in the stash. Hidden once it's been taken out.
+    // Whether it says the line was stashed, which came after any card
+    bool just_stashed = false;
+    // At the right of that row, one or the other. For a stashed line,
+    // whether adding a card leaves it in the stash; for any other, also one
+    // that's been taken out, the button that stashes it (or Ctrl+S).
     Fl_Check_Button* keep_check = nullptr;
+    Fl_Button* stash_btn = nullptr;
     // How many captures have been opened, so a card added from one that's
     // been replaced since doesn't go by the box of the one shown now
     int opened = 0;
 
     // From open(). The screen half borrows its frames.
     Capture capture;
+    // The capture's, shared with the translations still running, so one
+    // that's done after the line is stashed is saved with it
+    std::shared_ptr<LineKeeper> keeper;
+    TranslationMemory& translations;
     // Each adds a group of its own to win. After win, so they go first,
     // stopping their threads while their widgets are still there.
     std::unique_ptr<AudioPane> audio;
@@ -160,7 +180,11 @@ private:
     void add_to_anki();
     // Says card is in Anki now, after the key hints
     void show_added(const AddedCard& card);
-    // Fits the note about the card to the room keep_check leaves it, and
+    // Puts what's open in the stash, as it is now
+    void stash_line();
+    // Shows Keep it stashed or the Stash button, whichever it needs
+    void refresh_stash();
+    // Fits the note about the card to the room those leave it, and
     // words it to fit there
     void fit_added_note();
 };

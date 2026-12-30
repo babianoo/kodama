@@ -92,6 +92,9 @@ struct StashCapture {
     // translated of them
     std::vector<TranscribedSection> lines = {};
     std::vector<SavedTranslation> translations = {};
+    // What it opens with selected, in samples, begin up to end; none for
+    // the last selection_seconds
+    std::optional<std::pair<size_t, size_t>> selection = {};
 };
 
 // One stashed line, as the list shows it. Its audio and screenshot are

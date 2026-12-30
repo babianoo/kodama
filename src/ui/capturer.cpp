@@ -217,13 +217,14 @@ Capture Capturer::take(){
     capture.captured_at = now;
     capture.language = settings.get().general.language;
     capture.selection_seconds = settings.get().buffer.selection_seconds;
+    capture.stash = stasher();
     double seconds = settings.get().buffer.seconds;
     if (recording()){
         std::uint64_t start = 0;
         capture.audio = buffer->snapshot(&start);
         // Transcribed in an earlier capture, e.g. a few seconds ago
         capture.sections = heard.within(start, capture.audio.size(), capture.language);
-        capture.transcribed = [this, start, language = capture.language](const TranscribedSection& section){
+        capture.keeper.transcribed = [this, start, language = capture.language](const TranscribedSection& section){
             // It may have been turned off since, which forgets it all
             if (recording()) heard.add(section, start, language, AudioPane::section_slack(AudioBuffer::SAMPLE_RATE));
         };
@@ -321,6 +322,28 @@ void Capturer::stash_now(){
     }
 }
 
+LineKeeper Capturer::keeper_of(const std::string& id){
+    return {
+        // Called when a card is added, unless Keep it stashed is ticked. The
+        // line may be gone already, e.g. deleted in the stash window
+        // meanwhile; removing it again does nothing.
+        .unstash = [this, id]{
+            try {
+                stash.remove(id);
+            } catch (const std::exception& e){
+                std::cerr << std::format("Couldn't remove the stashed line {}: {}\n", id, e.what());
+            }
+        },
+        // Saved beside it, unless it's gone meanwhile
+        .transcribed = [this, id](const TranscribedSection& section){ stash.add_line(id, section); },
+        .translated = [this, id](const SavedTranslation& translation){ stash.add_translation(id, translation); },
+    };
+}
+
+std::function<LineKeeper(const StashCapture&)> Capturer::stasher(){
+    return [this](const StashCapture& line){ return keeper_of(stash.add(line).id); };
+}
+
 void Capturer::open_stashed(const StashEntry& entry){
     StashedLine line;
     try {
@@ -334,23 +357,8 @@ void Capturer::open_stashed(const StashEntry& entry){
                     .frames = std::move(line.frames), .screenshot_error = std::move(line.screenshot_error),
                     .app = entry.app, .captured_at = static_cast<double>(entry.time), .language = entry.language,
                     .title = std::format("Stashed line, {}", format_time(local_time(entry.time), "%a %H:%M")),
-                    // Called when a card is added, unless Keep it stashed is
-                    // ticked. The line may be gone already, e.g. deleted in
-                    // the stash window meanwhile; removing it again does
-                    // nothing.
-                    .unstash = [this, id = entry.id]{
-                        try {
-                            stash.remove(id);
-                        } catch (const std::exception& e){
-                            std::cerr << std::format("Couldn't remove the stashed line {}: {}\n", id, e.what());
-                        }
-                    },
-                    .sections = std::move(line.sections), .selection = line.selection,
-                    // Saved beside it, unless it's gone meanwhile
-                    .transcribed = [this, id = entry.id](const TranscribedSection& section){ stash.add_line(id, section); },
-                    .translated = [this, id = entry.id](const SavedTranslation& translation){
-                        stash.add_translation(id, translation);
-                    }};
+                    .keeper = keeper_of(entry.id), .stash = stasher(),
+                    .sections = std::move(line.sections), .selection = line.selection};
     // Known from now on, so its text shows with its translation
     for (const SavedTranslation& translation : entry.translations) translations.add(translation, entry.language);
     if (!line.screenshot.empty())

@@ -282,6 +282,14 @@ std::vector<float> AudioPane::selection() const {
                               audio.begin() + static_cast<std::ptrdiff_t>(end));
 }
 
+std::optional<std::pair<size_t, size_t>> AudioPane::to_reopen() const {
+    const std::pair<size_t, size_t> selected = waveform->selection();
+    const bool on_shown = shown_section.first < selected.second && selected.first < shown_section.second;
+    if (shown_section.first < shown_section.second && (on_shown || selected.first == selected.second)) return shown_section;
+    if (selected.first == selected.second) return std::nullopt;
+    return selected;
+}
+
 double AudioPane::selection_time() const {
     const auto [begin, end] = waveform->selection();
     const double length = static_cast<double>(audio.size()) / rate_;

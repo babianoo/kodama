@@ -104,7 +104,7 @@ StashEntry stash_line(const fs::path& dir, const StashCapture& capture){
                      .rate = capture.rate,
                      .selection_seconds = capture.selection_seconds,
                      .screenshot_error = capture.screenshot_error, .transcript = {}, .transcript_error = {},
-                     .transcript_unsure = {}, .lines = capture.lines, .selection = {}, .translations = capture.translations,
+                     .transcript_unsure = {}, .lines = capture.lines, .selection = capture.selection, .translations = capture.translations,
                      .seconds = static_cast<double>(capture.audio.size()) / capture.rate,
                      .samples = capture.audio.size(), .bytes = 0};
     try {
@@ -127,12 +127,16 @@ StashEntry stash_line(const fs::path& dir, const StashCapture& capture){
         json lines = json::array(), translations = json::array();
         for (const TranscribedSection& section : entry.lines) lines.push_back(line_json(section));
         for (const SavedTranslation& translation : entry.translations) translations.push_back(translation_json(translation));
-        const json info = {{"time", entry.time}, {"app", entry.app},
+        json info = {{"time", entry.time}, {"app", entry.app},
                            {"language", language_info(entry.language).id}, {"rate", entry.rate},
                            {"selection_seconds", entry.selection_seconds},
                            {"screenshot_error", entry.screenshot_error}, {"transcript", ""},
                            {"transcript_error", ""}, {"frames", frames}, {"lines", lines},
                            {"translations", translations}, {"version", VERSION}};
+        if (entry.selection){
+            info["selection_begin"] = entry.selection->first;
+            info["selection_end"] = entry.selection->second;
+        }
         write_file_atomically(folder / INFO_FILE, info.dump(2));
     } catch (...){
         std::error_code ignored;

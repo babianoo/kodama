@@ -363,6 +363,12 @@ the desktop's screenshot portal (xdg-desktop-portal), which:
    was taken: click one to use it instead. Settings > Recording turns
    this off or changes how many seconds apart they are.
 
+To keep the line for later instead, press **Stash** (top right, or
+**Ctrl+S**), on either side. It goes in the [stash](#using-the-stash) as it
+is, with what's transcribed and translated, and stays there when you make a
+card from it unless you untick **Keep it stashed**, which takes the button's
+place.
+
 ### With subtitles
 
 If you have the subtitles of what you're watching (an `.srt` or `.ass`

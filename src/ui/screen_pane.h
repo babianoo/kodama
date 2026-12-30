@@ -102,6 +102,9 @@ public:
     LookupPanels& panels(){ return *panels_; }
     // Which of the frames is picked, -1 for none
     int frame() const { return picked; }
+    // What was read in each frame, with the rectangle as it is now; none
+    // for one that wasn't
+    const std::vector<std::optional<std::string>>& read_texts() const { return texts; }
 
 private:
     // A reading, on a thread of its own. Each one hands its result back

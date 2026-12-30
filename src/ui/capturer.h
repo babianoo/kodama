@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -20,6 +21,8 @@ class SharedTranscriber;
 class StashStore;
 class StashTranscriber;
 struct Capture;
+struct LineKeeper;
+struct StashCapture;
 struct StashEntry;
 
 // Runs the rolling buffer of what the computer plays, from startup until
@@ -132,6 +135,10 @@ private:
     void press(HotkeyAction action);
     // The shortcut the settings have for action, on Windows
     const std::string& wanted_shortcut(HotkeyAction action) const;
+    // Keeps what's done with the stashed line with id beside it
+    LineKeeper keeper_of(const std::string& id);
+    // Stashes a line that's open in the capture window, for its Capture
+    std::function<LineKeeper(const StashCapture&)> stasher();
     // A rising chime if it worked, a low one if not, if the settings say to
     void chime(bool worked);
     // Once the chime has played: closes the output, which ClipPlayer wants

@@ -180,6 +180,8 @@ Page capturing(const Settings& s, const Keys& k){
                                "Settings > General to only translate with Translate, or [Ctrl+T].", translator)
                  : std::format("Translate, or [Ctrl+T], translates the whole line with {}. Settings > General can do "
                                "it as soon as it's there.", translator));
+    p.bullet("Stash, at the top right, or [Ctrl+S], keeps the line in the stash for later, with its text and "
+             "translation.");
     p.bullet("[Esc] closes the window when nothing is running.");
     p.end_list();
 
@@ -312,6 +314,7 @@ Page shortcuts(const Keys& k){
     p.bullet("[Esc] cancels turning it into text or reading it, or else closes the window.");
     p.bullet("[Ctrl+T] translates the whole line.");
     p.bullet("[Ctrl+N] makes a card.");
+    p.bullet("[Ctrl+S] stashes the line, to look at later.");
     p.end_list();
 
     p.heading("Card window");
