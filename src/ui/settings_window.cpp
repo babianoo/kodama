@@ -74,6 +74,10 @@ static const Fl_Color ERROR_COLOR = ERROR_RED;
 // A row on the Speech-to-Text page, and its button
 static constexpr int MODEL_ROW_H = 34;
 static constexpr int MODEL_BTN_W = 80, MODEL_BTN_H = 26;
+// "Recommended" under a model's name, in line with it: right of the radio
+// button's circle, less the 3 px FLTK leaves before a label. It starts in
+// the row, just under the name.
+static constexpr int MODEL_NOTE_X = 17, MODEL_NOTE_Y = 25, MODEL_NOTE_H = 16;
 // The size or progress column, left of the button
 static constexpr int MODEL_STATUS_W = 110;
 
@@ -474,8 +478,9 @@ void SettingsWindow::on_clear_history(Fl_Widget*, void* data){
 }
 
 // Whisper models: a heading, then a row per model: a radio button
-// labelled with the model's name, its size, and a button. Under them
-// whether it runs on the GPU, and the microphone.
+// labelled with the model's name, its size, and a button. The one to take
+// says so under its name. Under them whether whisper runs on the GPU, and
+// the microphone.
 void SettingsWindow::add_speech_settings(int x, int w){
     const int left = x + MARGIN, right = x + w - MARGIN;
     // Lines up with the first category in the sidebar, like the General page
@@ -520,6 +525,16 @@ void SettingsWindow::add_speech_settings(int x, int w){
 
         model_rows.push_back(row);
         y += MODEL_ROW_H;
+
+        // Under the name, as the longest ones leave no room beside them.
+        // Not part of the button's label, which is greyed out until the
+        // model is downloaded: that's when it matters which to take.
+        if (model.recommended){
+            const int note_y = y - MODEL_ROW_H + MODEL_NOTE_Y;
+            Fl_Box* note = dim_line(left + MODEL_NOTE_X, note_y, row.choose->w() - MODEL_NOTE_X, MODEL_NOTE_H, "Recommended");
+            note->labelcolor(ACCENT);
+            y = note_y + MODEL_NOTE_H;
+        }
     }
     y += GROUP_GAP;
 

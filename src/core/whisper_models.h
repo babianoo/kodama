@@ -23,6 +23,8 @@ struct WhisperModel {
     // Of the whole file, from whisper.cpp's models/README.md, to check a
     // download against
     std::string_view sha1;
+    // Whether the settings window marks it as the one to take. One is.
+    bool recommended = false;
 };
 
 // Smallest and fastest first. All multilingual: the .en models only know
@@ -35,7 +37,7 @@ inline constexpr std::array WHISPER_MODELS{
     // Close to large-v3's accuracy at half the size, and much faster
     WhisperModel{"large-v3-turbo",      "1.5 GiB", "4af2b29d7ec73d781377bfd1758ca957a807e941"},
     // The same, quantized: a little less accurate, a third of the size
-    WhisperModel{"large-v3-turbo-q5_0", "547 MiB", "e050f7970618a659205450ad97eb95a18d69c9ee"},
+    WhisperModel{"large-v3-turbo-q5_0", "547 MiB", "e050f7970618a659205450ad97eb95a18d69c9ee", true},
 };
 
 // The model with that id, or nullptr if there's none, e.g. for an id saved

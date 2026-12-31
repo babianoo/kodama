@@ -220,7 +220,7 @@ Everything is in **Settings**:
   history keeps, clearing it, and the mouse wheel's scroll speed for the parts
   of windows that can be scrolled (like the dictionary on the main page).
 - **Speech-to-Text**: download a whisper model and choose it.
-  `large-v3-turbo-q5_0` is the one to use most of the time; `small` is for really
+  `large-v3-turbo-q5_0`, marked **Recommended**, is the one to use most of the time; `small` is for really
   slow computers. Downloads are checked against their SHA-1. It runs on the GPU
   unless you untick **Transcribe on the GPU**, e.g. to leave a game all the
   video memory. You can also choose the microphone here.
