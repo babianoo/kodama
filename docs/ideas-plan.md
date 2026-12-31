@@ -21,14 +21,16 @@ A plan for everything in [ideas.md](ideas.md), from reading the code and trying 
 | 3 | Translate without a key | MyMemory in the capture window | small | |
 | 4 | Find the line | Select the line, not the last 8 seconds | medium | |
 | 5 | Transcribe at once | Transcribe as soon as the capture opens | small | 4 |
-| 6 | First-start guide | Show how it works | medium | 1, 5 |
+| 6 | First-start guide | Show how it works, translation, Anki desktop app | medium | |
 | 7 | One-line overlay | The capture shortcut as an overlay | large | 4, 5 |
 | 8 | Live subtitles | Live subtitles, in a window, then the overlay | large | 4, 7 for the overlay |
 | 9 | Which form a word is in | Say which form a word is in, for Japanese | small | |
 | 10 | All of a word's forms | The table, and both for Spanish | medium | 9, Spanish for its half |
 | 11 | Sombrero | A sombrero for the logo | small | a drawing |
 
-Steps 1 to 6 answer most of what the tester ran into, and would make a good beta on their own. Steps 1 to 4, 9 and 11 don't depend on each other.
+Steps 1 to 6 answer most of what the tester ran into, and would make a good beta on their own. Steps 1 to 4, 6, 9 and 11 don't depend on each other.
+
+**Step 6 goes first now (2026-12-30).** Most of what stopped the tester was setup nobody had told them about, and the guide is where to tell them. It used to wait for step 5, only to offer transcribing at once: that box is added to it when step 5 is built. Step 2 is next, since no guide fixes a card window that points the wrong way.
 
 ## What was measured
 
@@ -76,20 +78,13 @@ Silero VAD 6.2.0 through the whisper.cpp in `external/` (1.9.5), on one CPU thre
 
 ## Step 1: Clearer words and switches
 
-**Say that cards need the Anki desktop app.**
-- README "Setting it up" and "How cards get into Anki", and the help window's *Getting started* and *Making cards*: Anki's desktop app, not AnkiWeb alone. Cards synced from it can be reviewed anywhere, and everything but cards works without it.
-- `anki_connect.cpp:45`, the "Anki isn't answering" error: say it there too. Settings > Anki and the card window both show it. The Anki page is full, so there's no room for a line of its own.
-- While in the README: its introduction still describes three shortcuts, from before the screen's was joined to the capture's. There are two.
+**Say that cards need the Anki desktop app.** Anki has a website too, AnkiWeb, where cards can be reviewed in a browser. Kodama can't add cards there: AnkiConnect is an add-on for the desktop app. Someone new to Anki may not know there are two, so the text says what they need, not what the difference is.
+- **The words, the same everywhere:** "Cards need the Anki app on this computer, open, with the AnkiConnect add-on." Only the README goes on: the website alone isn't enough, but cards synced to it can be reviewed there or on a phone, and everything but cards works without Anki.
+- **Where:** the guide's Anki page (step 6), README "Setting it up" and "How cards get into Anki", and the help window's *Getting started* and *Making cards*.
+- `anki_connect.cpp:45`, the error: "Anki isn't answering. Open the Anki app on this computer, with the AnkiConnect add-on installed, then try again." Settings > Anki and the card window both show it. Settings shows its first line, cut off if it's too long, so check that it fits. The page is full, so there's no room for a line of its own.
+- While in the README: its introduction still describes three shortcuts, from before the screen's was joined to the capture's. There are two. "Setting it up" also goes from 1 to 3.
 
-**Say which whisper model to take.**
-- `WhisperModel` gets a `note`, shown as a second, grey line in each row of Settings > Speech-to-Text. The rows grow from 34 to about 48 px, which fits. There's no room beside the name: `large-v3-turbo-q5_0` nearly fills it.
-- The words, from [the tests](transcription-tests.md):
-  - `large-v3-turbo-q5_0`: "Recommended"
-  - `large-v3-turbo`: "The same, uncompressed: about as accurate, slower, 3 times the download"
-  - `medium`: "About as accurate as the recommended one, 3 times the download"
-  - `small`: "For slow computers. Misses harder words"
-  - `tiny`, `base`: "Too inaccurate for Japanese"
-- The recommendation is the same with or without a GPU, so it doesn't need to look for one.
+**Say which whisper model to take. Built (2026-12-30), smaller than planned:** `large-v3-turbo-q5_0` has "Recommended" under its name in Settings > Speech-to-Text (`WhisperModel::recommended`). The others say nothing about what each is for; the README does.
 
 **Show the translation switch.**
 - A thin row above the capture window's two panels, with **Translate automatically** over the right one. Step 5 puts **Transcribe automatically** over the left one.
@@ -155,17 +150,52 @@ Silero VAD 6.2.0 through the whisper.cpp in `external/` (1.9.5), on one CPU thre
 - Off after an update, since it takes the GPU from a game. The guide in step 6 offers it, ticked if there's a GPU.
 
 ## Step 6: First-start guide
-Four short pages in one window, each doing the thing rather than explaining it:
+A window that opens over the main one the first time Kodama starts. Five short pages, each doing the thing rather than explaining it, with **Back**, **Next** and **Skip setup** on every one. Every page can be left as it is: what isn't chosen stays as the app has it today.
 
-1. **The model:** a Download button for the recommended one, with its progress. `ModelDownloader` keeps going if the guide is closed.
-2. **The shortcuts:** both, shown as keys, with a box to change them. On Linux, the commands to bind, with Copy.
-3. **Try it:** "Play something, then press the shortcut." It ticks itself off when a capture opens, and points to the red dot if nothing is being recorded.
-4. **Optional:** transcribe automatically, translation (a DeepL key or MyMemory), Anki.
+**1. What you're learning, and the model**
+- The language, Japanese at first. Spanish downloads its dictionary, and the page shows how that's going.
+- "To turn speech into text, Kodama needs a model. It runs on your computer.": a Download button for the recommended one, with its size and progress. Under it, "Slow computer? Take `small` instead."
+- Next works while it downloads. `ModelDownloader` belongs to `main()`, so it keeps going if the guide is closed.
+- A finished download is only chosen by itself in the settings window today (`refresh_model()`), which may not exist yet. That moves to where both can use it.
 
-- Skip is on every page, and the help window can open it again.
-- **It must not appear for people who are updating.** `general.guide_seen` is false without a settings file. `convert()` sets it to true for a file that doesn't have it.
+**2. The shortcuts**
+- Both, with what each does: "Catch the line you just heard" and "Save it for later". This is where the stash gets introduced, which the tester had to guess.
+- On Windows, boxes to change them, and `Capturer::hotkey_error()` if another program has one. On Linux, the commands to bind, with Copy.
+
+**3. Translation**
+
+| Choice | What it sets |
+|---|---|
+| **Only when I press Translate** (picked at first) | translating by itself off, for the service that's chosen. For someone new that's how it is already. |
+| **Every line, with MyMemory** | `line_translator` MyMemory, `auto_translate_mymemory` on |
+| **Every line, with DeepL** | shows a box for the key, then `line_translator` DeepL, `auto_translate` on |
+
+- Under the second: "Free, no account. The text of every line you capture is sent to mymemory.translated.net." Under the third: "Better, but needs a DeepL account, which asks for a card even for the free plan."
+- **This is the consent.** MyMemory still never gets a line nobody chose to send it. What changes is that everyone new is asked, rather than having to find a box in Settings > General.
+- DeepL without a key can't be left with Next: it would never translate, and not say why.
+
+**4. Anki**
+- "Do you want flashcards? Cards need the Anki app on this computer, open, with the AnkiConnect add-on." Then a line for each step: **Get Anki** opens its download page, and the add-on's code, `2055492159`, has Copy, with where in Anki to paste it.
+- **Check** asks Anki for its decks. If it answers, they're listed to choose from. If not, the page says what to do. It's never red before Check is pressed: not having Anki yet isn't an error.
+- "Everything else works without Anki. You can do this later in Settings > Anki."
+
+**5. Try it**
+- "Play something, then press" the capture shortcut. It ticks itself off when a capture opens, and says so if nothing is being recorded, with `Capturer::error()`.
+- Then what to do there, in three lines: Enter turns the line into text, double-clicking a word looks it up, and Add to Anki makes the card.
+- If the model is still downloading, it says how far it is. A first capture that can't be transcribed would be a bad first impression.
+- When step 5 is built, **Transcribe automatically** goes here, ticked if there's a GPU.
+
+**What has to change underneath**
+- `ui/setup_window`: a `FramedWindow` like the others, owned by `MainWindow`. The help window's *Getting started* gets a button that opens it again. It then starts from what's set, not from the defaults, so going through it again changes nothing by itself.
+- **Each choice is saved as it's made,** so closing it halfway loses nothing.
+- **It must not appear for people who are updating.** `general.guide_seen` is false without a settings file. `convert()` sets it to true for a file that doesn't have it. Skipping, finishing and closing the window all set it.
+- `Capturer` tells whoever listens that a capture opened, for page 5.
+- The settings window reads **Translate automatically** and who translates only when it's made or changed there. It has to follow the guide, and step 1's switch.
 - The main window's shortcut hints go after the first search today. They should stay until the first capture.
-- *Tests:* there's no settings test yet. This needs one: no file, an old file, a new one.
+
+*Tests:* the three translation choices, in `translator_test`. `guide_seen` with no settings file, an old one and a new one, in `saved_files_test`, which loads settings files already.
+
+**What it doesn't fix:** the card window that says "Type the card's word first", the translation taking the panel's place, and the wrong part of the line being selected. Those are steps 2 and 4.
 
 ## Step 7: One-line overlay
 
@@ -257,7 +287,7 @@ A second tick, **Show all of a word's forms**, adds a small "Forms" link under e
 - To check first: that FLTK changes the icon of a window that's already open.
 
 ## Decided unless you say otherwise
-1. **MyMemory never translates by itself** until it's ticked, since it sends what's heard to a third party.
+1. **MyMemory never translates by itself** until it's ticked, or picked in the guide, since it sends what's heard to a third party.
 2. **Transcribing at once is off for people updating,** and offered in the guide.
 3. **Live subtitles come as a window first,** then as an overlay.
 4. **The overlay is Windows first,** then Hyprland, Sway, KDE and X11. Never GNOME on Wayland.
