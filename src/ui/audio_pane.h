@@ -40,8 +40,9 @@ class Fl_Widget;
 // What's been transcribed stays highlighted on the waveform. Clicking such a
 // section, or selecting it again, brings its text back without
 // transcribing it; Enter then transcribes it again, and Delete deletes its
-// text and the highlight. The text stays while the selection is changed
-// otherwise, e.g. trimmed for a card.
+// text and the highlight. Selecting part of one shows only what's said in that
+// part, so a card has the text of the audio on it; Enter transcribes the part
+// on its own. The text stays while anything else is selected.
 //
 // Subtitles (an .srt or .ass file) can be imported with the Subtitles
 // button. They're then shown under the waveform, and kept for the next
@@ -197,10 +198,11 @@ private:
     double captured_at = 0;
     Language language = Language::Japanese;
     // What's transcribed, the last one last; waveform borrows it. And the
-    // one whose transcript whisper_text is, begin up to end; begin == end
-    // for none.
+    // one whose transcript whisper_text is, begin up to end, or the part of
+    // one, with shown_part; begin == end for none.
     std::vector<TranscribedSection> sections;
     std::pair<size_t, size_t> shown_section;
+    bool shown_part = false;
     // Whisper's transcript of shown_section, and the
     // subtitles' line shown in its place, if any. whisper_btn goes back
     // and forth between them.
@@ -241,9 +243,11 @@ private:
     void transcribe();
     // The section that's selected, or about, or null if it's something else
     const TranscribedSection* selected_section() const;
-    // Shows the selected section's text, if one is selected and it isn't
-    // the one shown
+    // Shows the selected section's text, or if part of one is selected, what's
+    // said in that part. Otherwise the text stays as it is.
     void show_selected_section();
+    // Shows note in the text's place
+    void show_no_text(const char* note);
     // Deletes the selected section, and its text if that's what is shown.
     // The selection stays, to transcribe it again. Returns false if none is
     // selected.
@@ -252,8 +256,13 @@ private:
     // should be now
     void refresh_buttons();
 
-    // Shows section's transcript, or the subtitles' line most like it
-    void show_section(const TranscribedSection& section);
+    // Shows transcript, or the subtitles' line most like it. It's of the audio
+    // from and to edges: a section, or part of one.
+    void show_section(std::pair<size_t, size_t> edges, const Transcript& transcript, bool part);
+    // Translates the text that was just shown, if the settings say to. Not
+    // part of a section, or each drag would send another text and use up what
+    // the service allows: that only gets a translation there is already.
+    void translate_shown();
     // Shows whisper_text, or the subtitles' line most like it
     void show_transcript();
     // Shows whisper_text, with the words it wasn't sure of highlighted

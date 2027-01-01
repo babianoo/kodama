@@ -119,7 +119,7 @@ AudioPane::AudioPane(int x, int y, int w, SettingsStore& settings, SharedTranscr
         if (showing_subtitles) self->show_whisper_text();
         else self->panels_->show_text(self->subtitle_text);
         self->whisper_btn->label(showing_subtitles ? "Use Subtitles'" : "Use Whisper's");
-        self->panels_->auto_translate(self->settings.get());
+        self->translate_shown();
     }, this);
     whisper_btn->hide();
 
@@ -461,11 +461,30 @@ const TranscribedSection* AudioPane::selected_section() const {
 }
 
 void AudioPane::show_selected_section(){
-    const TranscribedSection* section = selected_section();
-    // The one shown already keeps the word looked up in it
-    if (!section || shown_section == std::pair(section->begin, section->end)) return;
-    show_section(*section);
+    if (const TranscribedSection* section = selected_section()){
+        show_section({section->begin, section->end}, section->transcript, false);
+    } else {
+        const auto [begin, end] = waveform->selection();
+        const std::optional<Transcript> part = part_of_section(sections, begin, end, section_slack(rate_), rate_);
+        // Not inside one, or in one that doesn't know when its words were
+        // said: the text there is stays
+        if (!part) return;
+        if (!part->text.empty()) show_section({begin, end}, *part, true);
+        else show_no_text(transcribing ? "Transcribing..."
+                                       : "Nothing was heard in this part. Press Enter to transcribe it on its own.");
+    }
     refresh_buttons();
+}
+
+void AudioPane::show_no_text(const char* note){
+    shown_section = {};
+    shown_part = false;
+    whisper_text = {};
+    subtitle_text.clear();
+    whisper_btn->hide();
+    subtitle_track->highlight(0, 0);
+    if (!subtitles.empty()) show_subtitles_name();
+    panels_->show_note(note);
 }
 
 bool AudioPane::delete_selected_section(){
@@ -478,16 +497,8 @@ bool AudioPane::delete_selected_section(){
 
     // Otherwise the text is of another, or of this one being transcribed
     // again
-    if (shown_section == std::pair(section.begin, section.end)){
-        shown_section = {};
-        whisper_text = {};
-        subtitle_text.clear();
-        whisper_btn->hide();
-        subtitle_track->highlight(0, 0);
-        if (!subtitles.empty()) show_subtitles_name();
-        panels_->show_note(transcribing ? "Transcribing..."
-                                        : "Deleted. Press Enter to turn the selection into text again.");
-    }
+    if (shown_section == std::pair(section.begin, section.end))
+        show_no_text(transcribing ? "Transcribing..." : "Deleted. Press Enter to turn the selection into text again.");
     refresh_buttons();
     if (deleted_listener) deleted_listener(section);
     return true;
@@ -516,7 +527,8 @@ void AudioPane::on_job_done(void* data){
         self->waveform->redraw();
         if (self->transcribed_listener) self->transcribed_listener(section);
         // Unless another section's text was brought back meanwhile
-        if (self->shown_section.first == self->shown_section.second) self->show_section(section);
+        if (self->shown_section.first == self->shown_section.second)
+            self->show_section({section.begin, section.end}, section.transcript, false);
     } else if (self->shown_section.first != self->shown_section.second){
         // The same: what went wrong isn't about the text that's shown
     } else if (!result->error.empty())
@@ -535,10 +547,21 @@ void AudioPane::show_whisper_text(){
     panels_->show_text(whisper_text.text, whisper_text.unsure);
 }
 
-void AudioPane::show_section(const TranscribedSection& section){
-    shown_section = {section.begin, section.end};
-    whisper_text = section.transcript;
+void AudioPane::show_section(std::pair<size_t, size_t> edges, const Transcript& transcript, bool part){
+    // What's there already keeps the word looked up in it, e.g. when only a
+    // pause was cut off
+    const bool same = shown_section.first < edges.second && edges.first < shown_section.second
+        && whisper_text.text == transcript.text;
+    shown_section = edges;
+    shown_part = part;
+    if (same) return;
+    whisper_text = transcript;
     show_transcript();
+}
+
+void AudioPane::translate_shown(){
+    if (shown_part) panels_->show_known_translation(settings.get());
+    else panels_->auto_translate(settings.get());
 }
 
 void AudioPane::show_transcript(){
@@ -548,7 +571,7 @@ void AudioPane::show_transcript(){
     subtitle_track->highlight(0, 0);
     const auto show_whisper = [&]{
         show_whisper_text();
-        panels_->auto_translate(settings.get());
+        translate_shown();
     };
     const auto [begin, end] = shown_section;
     if (subtitles.empty() || begin == end) return show_whisper();
@@ -572,15 +595,16 @@ void AudioPane::show_transcript(){
 
     // Synced to it when they weren't, or were off: the line's middle at
     // the section's. Left as they are when it's about where they say,
-    // since they may have been synced more closely by hand.
+    // since they may have been synced more closely by hand. Not by part of a
+    // section: a few words are too easily like another line.
     const double match_middle = (match->start + match->stop) / 2;
-    if (!sync || std::fabs(*sync - length + sel_middle - match_middle) > (sel_to - sel_from) / 2 + RESYNC_SLACK)
-        set_sync(match_middle - sel_middle + length);
+    const bool off = !sync || std::fabs(*sync - length + sel_middle - match_middle) > (sel_to - sel_from) / 2 + RESYNC_SLACK;
+    if (off && !shown_part) set_sync(match_middle - sel_middle + length);
     subtitle_track->highlight(match->begin, match->end);
 
     subtitle_text = match->text;
     panels_->show_text(subtitle_text);
-    panels_->auto_translate(settings.get());
+    translate_shown();
     if (normalized_for_match(subtitle_text) == normalized_for_match(transcript))
         subtitle_info->copy_label("The subtitles say the same as whisper heard");
     else {
@@ -653,7 +677,7 @@ void AudioPane::remove_subtitles(){
     // Back to what whisper heard, if a line of theirs is shown
     if (!whisper_text.text.empty() && panels_->text() != whisper_text.text){
         show_whisper_text();
-        panels_->auto_translate(settings.get());
+        translate_shown();
     }
     subtitle_text.clear();
     subtitles.clear();

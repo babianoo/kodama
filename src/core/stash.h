@@ -31,8 +31,10 @@
 //                       "selection_seconds": 8, "screenshot_error": "",
 //                       "transcript": "...", "transcript_error": "",
 //                       "transcript_unsure": [[0, 6, 0.31], ...],
+//                       "transcript_times": [[3, 0.84], [9, 1.2], ...],
 //                       "lines": [{"begin": 912000, "end": 1104000,
-//                                  "transcript": "...", "unsure": [...]}, ...],
+//                                  "transcript": "...", "unsure": [...],
+//                                  "times": [...]}, ...],
 //                       "selection_begin": 912000, "selection_end": 1104000,
 //                       "translations": [{"text": "...", "api": "deepl",
 //                                         "translation": "..."}, ...],
@@ -43,7 +45,11 @@
 // A frame's seconds_before is how long before the stash it was taken.
 // transcript_unsure has the words whisper wasn't sure of (UnsureWord): the
 // byte offsets of each in the transcript, and its probability. It may be
-// missing, as it is from lines stashed before it was added.
+// missing, as it is from lines stashed before it was added. So may
+// transcript_times, which has when each piece of it was said (TimedPiece):
+// the byte offset where the piece ends, and the seconds into the part when it
+// had been said. Without them, a selection inside the part can't be told its
+// own text. A line's "unsure" and "times" are the same for what it says.
 //
 // language is the one being learnt when it was stashed: the line is
 // transcribed and looked up in it whatever the app is set to by then. It's
@@ -115,6 +121,8 @@ struct StashEntry {
     std::string transcript_error;
     // The words in transcript whisper wasn't sure of
     std::vector<UnsureWord> transcript_unsure;
+    // When each piece of it was said, empty if that isn't known
+    std::vector<TimedPiece> transcript_times;
     // The parts transcribed in the capture window, the last one last, and
     // the selection it opens with, begin up to end; none for the end of it
     std::vector<TranscribedSection> lines;
@@ -152,8 +160,8 @@ std::pair<size_t, size_t> opening_selection(const StashEntry& entry);
 // Every part of entry that's transcribed, as StashedLine::sections
 std::vector<TranscribedSection> transcribed_sections(const StashEntry& entry);
 
-// What the part entry opens with says, for the list. Empty if it isn't
-// transcribed.
+// What the part entry opens with says, for the list, also if that's only some
+// of a longer part. Empty if it isn't transcribed.
 std::string opening_text(const StashEntry& entry);
 
 // Saves capture in a new folder in dir, creating dir if needed, and
@@ -171,11 +179,12 @@ std::vector<StashEntry> list_stash(const std::filesystem::path& dir);
 StashedLine load_stashed(const std::filesystem::path& dir, const StashEntry& entry);
 
 // Saves the transcript of the line with id, with the words in it whisper
-// wasn't sure of, or why there's none. Throws std::runtime_error if the
+// wasn't sure of and when it was said, or why there's none. Throws std::runtime_error if the
 // line is gone, e.g. deleted while it was being transcribed, or
 // std::filesystem::filesystem_error.
 void set_stash_transcript(const std::filesystem::path& dir, std::string_view id, std::string_view transcript,
-                          std::string_view error, std::span<const UnsureWord> unsure = {});
+                          std::string_view error, std::span<const UnsureWord> unsure = {},
+                          std::span<const TimedPiece> times = {});
 
 // Adds a part of the line with id that was transcribed, which it then opens
 // with, or a translation of its text. Throw like set_stash_transcript().

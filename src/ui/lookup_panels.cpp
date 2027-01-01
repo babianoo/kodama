@@ -230,6 +230,10 @@ void LookupPanels::auto_translate(const Settings& settings){
     if (translates_by_itself(settings)) start_translation(std::move(translator));
 }
 
+void LookupPanels::show_known_translation(const Settings& settings){
+    if (!text_.empty()) show_known_translation(line_translator(settings).service);
+}
+
 bool LookupPanels::show_known_translation(Api service){
     const SavedTranslation* known = translations.find(text_, language_, service);
     if (!known) return false;

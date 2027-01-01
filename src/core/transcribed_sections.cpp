@@ -63,6 +63,21 @@ const TranscribedSection* section_at(std::span<const TranscribedSection> section
     return shortest;
 }
 
+std::optional<Transcript> part_of_section(std::span<const TranscribedSection> sections, size_t begin, size_t end,
+                                          size_t slack, int rate){
+    if (begin >= end || rate <= 0) return std::nullopt;
+    const TranscribedSection* shortest = nullptr;
+    for (const TranscribedSection& section : sections){
+        if (section.transcript.times.empty() || begin + slack < section.begin || end > section.end + slack) continue;
+        if (!shortest || section.end - section.begin <= shortest->end - shortest->begin) shortest = &section;
+    }
+    if (!shortest) return std::nullopt;
+    const auto seconds = [&](size_t sample){
+        return static_cast<double>(std::max(sample, shortest->begin) - shortest->begin) / rate;
+    };
+    return transcript_part(shortest->transcript, seconds(begin), seconds(end));
+}
+
 size_t snapped(std::span<const TranscribedSection> sections, size_t sample, size_t reach, std::optional<size_t> except){
     size_t nearest = sample;
     std::uint64_t off = reach;

@@ -42,6 +42,14 @@ std::vector<int> section_levels(std::span<const TranscribedSection> sections);
 // on top (section_levels()): the shortest, and of two as long the later one.
 const TranscribedSection* section_at(std::span<const TranscribedSection> sections, size_t sample);
 
+// What's said from begin up to end, which are inside a section, give or take
+// slack samples, of audio with rate of them a second: transcript_part() of
+// it. Of the shortest, if it's inside more, since that's the one on top. Its
+// text is empty if nothing was heard there. None if it isn't inside one, or
+// only in ones that don't know when their words were said.
+std::optional<Transcript> part_of_section(std::span<const TranscribedSection> sections, size_t begin, size_t end,
+                                          size_t slack, int rate);
+
 // The section's edge nearest to sample, if one is at most reach samples
 // away; otherwise sample. The edge at except, if any, doesn't count.
 size_t snapped(std::span<const TranscribedSection> sections, size_t sample, size_t reach,

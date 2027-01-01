@@ -61,6 +61,35 @@ static int audio_context(whisper_context* ctx, size_t samples){
     return std::min(whisper_model_n_audio_ctx(ctx), std::max(MINIMUM, clip + SLACK));
 }
 
+// The parts of model that follow where in the audio it is, which whisper.cpp
+// gets each token's time from. They're known for each model it's trained as,
+// quantized or not. None for one that isn't here: its text has no times.
+static whisper_alignment_heads_preset timing_heads(const WhisperModel& model){
+    if (model.id == "tiny") return WHISPER_AHEADS_TINY;
+    if (model.id == "base") return WHISPER_AHEADS_BASE;
+    if (model.id == "small") return WHISPER_AHEADS_SMALL;
+    if (model.id == "medium") return WHISPER_AHEADS_MEDIUM;
+    if (model.id.starts_with("large-v3-turbo")) return WHISPER_AHEADS_LARGE_V3_TURBO;
+    return WHISPER_AHEADS_NONE;
+}
+
+// samples, made a length whisper.cpp can get the tokens' times from. It hears
+// the audio 30 seconds at a time, and with less than 0.16 s in the last of
+// them it closes the whole program (an assert in its median filter). A clip
+// that's that short gets silence after it. The same much past 30 seconds is
+// left out instead, since no word fits in it and whisper makes one up for
+// silence. Less than 0.1 s it doesn't listen to at all, so that's left as it is.
+static std::vector<float> timeable(std::span<const float> samples){
+    constexpr size_t CHUNK = 30 * Transcriber::SAMPLE_RATE;
+    constexpr size_t HEARD = Transcriber::SAMPLE_RATE / 10, ENOUGH = Transcriber::SAMPLE_RATE / 5;
+    std::vector<float> clip(samples.begin(), samples.end());
+    const size_t last = clip.size() % CHUNK;
+    if (last >= ENOUGH) return clip;
+    if (clip.size() > CHUNK) clip.resize(clip.size() - last);
+    else if (clip.size() < CHUNK && last >= HEARD) clip.resize(ENOUGH, 0.0f);
+    return clip;
+}
+
 // Called while whisper computes, often enough to stop in about half a
 // second. Returning true aborts it.
 static bool stop_requested(void* data){
@@ -152,6 +181,11 @@ static whisper_context* init(const std::filesystem::path& path, const WhisperMod
     // the decoder reads exactly the window. On the CPU it's no slower, and
     // on the GPU only a little.
     params.flash_attn = false;
+    // When each token was said, which also needs flash attention off. It's one
+    // more pass over the text once it's written: 0.2 s more for 30 s of audio
+    // that took 21 s on an i3-12100F, and the same text.
+    params.dtw_aheads_preset = timing_heads(model);
+    params.dtw_token_timestamps = params.dtw_aheads_preset != WHISPER_AHEADS_NONE;
     return whisper_init_with_params(&loader, params);
 }
 
@@ -191,6 +225,8 @@ Transcript Transcriber::transcribe(const WhisperModel& wanted, bool gpu, std::sp
     // Loading has no way to stop partway, so it's checked again after
     if (stop.stop_requested()) throw TranscriptionCancelled();
     if (samples.empty()) return {};
+    const std::vector<float> clip = timeable(samples);
+    const double seconds = static_cast<double>(samples.size()) / SAMPLE_RATE;
 
     // Greedy: the best token each step. Beam search is a little more
     // accurate on long audio and several times slower.
@@ -204,7 +240,8 @@ Transcript Transcriber::transcribe(const WhisperModel& wanted, bool gpu, std::sp
     // Each recording is separate: text from the last one would only
     // mislead it
     params.no_context = true;
-    // Only the text is used
+    // The ones it writes in the text, a segment at a time, aren't used. Each
+    // token's own time comes from elsewhere: see init().
     params.no_timestamps = true;
     params.suppress_blank = true;
     // Tokens that aren't speech, like (音楽) ("music"), which it otherwise
@@ -216,7 +253,7 @@ Transcript Transcriber::transcribe(const WhisperModel& wanted, bool gpu, std::sp
     // What it hears when it looks at that much audio (audio_context())
     const auto heard = [&](int window){
         params.audio_ctx = window;
-        if (whisper_full(ctx.get(), params, samples.data(), static_cast<int>(samples.size())) != 0){
+        if (whisper_full(ctx.get(), params, clip.data(), static_cast<int>(clip.size())) != 0){
             // An abort fails it like an error does, and logs "failed to encode"
             if (stop.stop_requested()) throw TranscriptionCancelled();
             throw std::runtime_error("Whisper couldn't transcribe the audio.");
@@ -235,13 +272,18 @@ Transcript Transcriber::transcribe(const WhisperModel& wanted, bool gpu, std::sp
                 // Special tokens, like [_BEG_], which the segments' text leaves
                 // out too
                 if (whisper_full_get_token_id(ctx.get(), i, j) >= eot) continue;
-                tokens.push_back({whisper_full_get_token_text(ctx.get(), i, j), whisper_full_get_token_p(ctx.get(), i, j)});
+                const whisper_token_data data = whisper_full_get_token_data(ctx.get(), i, j);
+                // In hundredths of a second, -1 if it has none. whisper.cpp
+                // calls it the token's time without saying which: it's when
+                // the token is over, which its neighbours' times bear out.
+                const double until = data.t_dtw < 0 ? -1 : std::min(static_cast<double>(data.t_dtw) / 100, seconds);
+                tokens.push_back({whisper_full_get_token_text(ctx.get(), i, j), data.p, until});
             }
         }
         return make_transcript(tokens);
     };
 
-    const int window = audio_context(ctx.get(), samples.size());
+    const int window = audio_context(ctx.get(), clip.size());
     const int full = whisper_model_n_audio_ctx(ctx.get());
     Transcript transcript = heard(window);
     // With the shorter window it now and then writes a line that was said
@@ -249,7 +291,6 @@ Transcript Transcriber::transcribe(const WhisperModel& wanted, bool gpu, std::sp
     // that takes 2 to 3 times as long, so only such a line is heard again.
     // Not one that really was said twice: the full window often leaves out
     // the second time.
-    const double seconds = static_cast<double>(samples.size()) / SAMPLE_RATE;
     if (window < full && has_invented_repeat(transcript.text, seconds)) transcript = heard(full);
     return transcript;
 }

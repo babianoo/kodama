@@ -345,8 +345,16 @@ the desktop's screenshot portal (xdg-desktop-portal), which:
    e.g. with another model, and **Del** deletes its text and the gold, also
    from the stash if it's a stashed line. What you drag snaps to its edges:
    hold **Ctrl** to stop that. A line transcribed inside a longer one is a
-   deeper gold, and clicking there gets that one. The text stays when you
-   trim the selection, e.g. to cut a pause off a card's audio.
+   deeper gold, and clicking there gets that one.
+
+   Select part of a gold section to get only what's said in that part,
+   without transcribing it again, e.g. one line out of 30 seconds. A card
+   then has that text with its audio. Cutting off a pause leaves the text as
+   it is. Whisper's timing can be a syllable or so off: if a word is missing
+   at an edge, drag that edge a little, or press **Enter** to transcribe the
+   part on its own. A part is only translated when you press **Translate**.
+   Lines stashed before this was added don't know when their words were
+   said: transcribe them again to select parts of them.
 4. Double-click a word in the transcript, or drag over it, to look it up.
    Japanese has no spaces, so the dictionary is used to find where the word
    starts and ends, with its ending: 悩んでた, not only 悩. When it gets that

@@ -76,6 +76,9 @@ public:
     // it without being asked (translates_by_itself()). One that was
     // translated before is shown whatever they say, since nothing is sent.
     void auto_translate(const Settings& settings);
+    // Only shows the translation there is of the text already, by the service
+    // the settings choose, if there's one. Never sends anything.
+    void show_known_translation(const Settings& settings);
 
     // A card's text: the sentence, and the word looked up last with what
     // the dictionary said of it: the entry picked in the panel

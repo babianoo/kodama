@@ -45,10 +45,11 @@ void StashStore::finish_transcribing(const std::string& id, const Transcript& tr
         return;
     }
     try {
-        set_stash_transcript(dir_, id, transcript.text, error, transcript.unsure);
+        set_stash_transcript(dir_, id, transcript.text, error, transcript.unsure, transcript.times);
         entry->transcript = transcript.text;
         entry->transcript_error = error;
         entry->transcript_unsure = transcript.unsure;
+        entry->transcript_times = transcript.times;
     } catch (const std::exception& e){
         std::cerr << std::format("Couldn't save the transcript of the stashed line {}: {}\n", id, e.what());
     }
@@ -81,6 +82,7 @@ void StashStore::remove_line(const std::string& id, const TranscribedSection& se
         entry->lines = std::move(lines);
         entry->transcript.clear();
         entry->transcript_unsure.clear();
+        entry->transcript_times.clear();
     } catch (const std::exception& e){
         std::cerr << std::format("Couldn't delete a transcript of the stashed line {}: {}\n", id, e.what());
     }

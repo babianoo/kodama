@@ -260,6 +260,38 @@ int main(){
         delete_stashed(dir, added.id);
     }
 
+    // When each piece was said, of the part it opened with at first and of
+    // another. A line left on part of one opens with what that part says.
+    {
+        StashCapture with = capture;
+        with.rate = 1000;
+        with.selection_seconds = 2;
+        with.time = 1793012700;
+        const std::vector<TimedPiece> times{{3, 0.5}, {6, 1.25}};
+        with.lines = {{100, 1600, {"猫犬", {}, times}}};
+        with.selection = {700, 1500};
+        const std::string id = stash_line(dir, with).id;
+        set_stash_transcript(dir, id, "終り", "", {}, times);
+        const auto read = [&]{
+            for (const StashEntry& e : list_stash(dir)) if (e.id == id) return e;
+            return StashEntry{};
+        };
+        const StashEntry e = read();
+        CHECK(e.lines.size() == 1 && e.lines[0].transcript.times == times && e.transcript_times == times);
+        CHECK(opening_text(e) == "犬");
+        for (const TranscribedSection& section : transcribed_sections(e)) CHECK(section.transcript.times == times);
+
+        // Any that can't be right, and none are used. The text still is.
+        for (const char* broken : {"[[3, 0.5]]", "[[3, 0.5], [9, 1]]", "[[3, 0.5], [6, 0.1]]", "[[3, 1], [6]]", "7"}){
+            std::ofstream(dir / id / "stash.json") <<
+                R"({"time": 1793012700, "rate": 1000, "selection_seconds": 2, "version": 1,
+                    "lines": [{"begin": 0, "end": 900, "transcript": "猫犬", "times": )" << broken << "}]}";
+            const StashEntry again = read();
+            CHECK(again.lines.size() == 1 && again.lines[0].transcript.text == "猫犬" && again.lines[0].transcript.times.empty());
+        }
+        delete_stashed(dir, id);
+    }
+
     // Never outside the stash
     delete_stashed(dir, "..");
     delete_stashed(dir, "../stash");

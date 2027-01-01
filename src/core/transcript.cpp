@@ -1,6 +1,7 @@
 #include "core/transcript.h"
 
 #include <algorithm>
+#include <limits>
 #include <string_view>
 
 #include "core/latin.h"
@@ -88,6 +89,7 @@ Transcript make_transcript(std::span<const TranscriptToken> tokens, float unsure
     struct Word {
         size_t begin, end;
         float p;
+        double until;
     };
     std::string text;
     std::vector<Word> words;
@@ -95,21 +97,28 @@ Transcript make_transcript(std::span<const TranscriptToken> tokens, float unsure
     // through a character. And the least likely of them.
     size_t pending = 0;
     float pending_p = 1;
+    // When the last of them had been said. Never goes back, and stays as it
+    // was for a token whose own time is missing.
+    double until = 0;
+    bool timed = false;
     for (const TranscriptToken& token : tokens){
         if (token.text.empty()) continue;
         text += token.text;
         pending_p = std::min(pending_p, token.p);
+        timed = timed || token.until >= 0;
+        until = std::max(until, token.until);
         if (!ends_whole(text)) continue;
 
         if (!words.empty() && latin_runs_on(text, pending)){
             words.back().end = text.size();
             words.back().p = std::min(words.back().p, pending_p);
-        } else words.push_back({pending, text.size(), pending_p});
+            words.back().until = until;
+        } else words.push_back({pending, text.size(), pending_p, until});
         pending = text.size();
         pending_p = 1;
     }
     // Cut off partway through a character
-    if (pending < text.size()) words.push_back({pending, text.size(), pending_p});
+    if (pending < text.size()) words.push_back({pending, text.size(), pending_p, until});
 
     // Trimmed, since segments start with a space
     static constexpr const char* SPACE = " \t\r\n";
@@ -119,6 +128,9 @@ Transcript make_transcript(std::span<const TranscriptToken> tokens, float unsure
 
     Transcript transcript{.text = text.substr(first, last - first), .unsure = {}};
     for (const Word& word : words){
+        // Not one that's only space that was trimmed off
+        if (timed && word.end > first && word.begin < last)
+            transcript.times.push_back({std::min(word.end, last) - first, word.until});
         if (!(word.p < unsure_below)) continue;
         // Without the spaces and punctuation at its edges. Those take in
         // any space, so it's all inside the trimmed text.
@@ -134,6 +146,124 @@ Transcript make_transcript(std::span<const TranscriptToken> tokens, float unsure
         transcript.unsure.push_back({begin - first, end - first, word.p});
     }
     return transcript;
+}
+
+// Brackets and the like, which go with what comes after them
+static bool is_opening(char32_t c){
+    return std::u32string_view(U"([¿¡«“‘「『（【〈《〔").contains(c);
+}
+
+// Punctuation that a sentence or a phrase ends with. Not a space, which is
+// after every word in Latin script, and not ・, which is inside names.
+static bool ends_phrase(char32_t c){
+    return std::u32string_view(U".,!?;:)…‥»”。、！？」』）】").contains(c);
+}
+
+// The longest a word can have taken to say, in seconds per byte of it: a kana
+// or a kanji is 3, so about half a second. Any more time between it and the
+// word before is a pause.
+static constexpr double LONGEST_PER_BYTE = 0.15;
+// And however many bytes it has
+static constexpr double LONGEST_WORD = 1.0;
+// How many seconds nearer the end of a phrase counts as being: about as far off
+// as whisper's times are. With more, a short word that was left out on purpose
+// comes along.
+static constexpr double PHRASE_PULL = 0.12;
+
+std::optional<Transcript> transcript_part(const Transcript& transcript, double from, double to){
+    if (transcript.times.empty() || transcript.text.empty()) return std::nullopt;
+    const std::string_view text = transcript.text;
+
+    // The pieces that say something, each with the punctuation beside it. Its
+    // own time isn't used: whisper often has the pause after a word on it.
+    struct Word {
+        size_t begin, end;
+        double from, until;
+        bool phrase_end;
+    };
+    std::vector<Word> words;
+    size_t begin = 0;
+    double said = 0;
+    for (const TimedPiece& piece : transcript.times){
+        if (piece.end <= begin || piece.end > text.size()) continue;
+        const std::string_view upto = text.substr(0, piece.end);
+        size_t bytes = 0;
+        bool opens = false, phrase_end = false;
+        for (size_t i = begin, length = 1; i < piece.end; i += length){
+            const char32_t c = decode(upto, i, length);
+            if (!is_filler(c)){
+                bytes += length;
+                phrase_end = false;
+            } else if (ends_phrase(c)) phrase_end = true;
+            opens = is_opening(c);
+        }
+        if (bytes == 0){
+            // Goes with the word before it, or the one after if it opens
+            // something, or is first
+            if (!opens && !words.empty()){
+                words.back().end = piece.end;
+                words.back().phrase_end = words.back().phrase_end || phrase_end;
+                begin = piece.end;
+            }
+            continue;
+        }
+        const double longest = std::min(LONGEST_WORD, static_cast<double>(bytes) * LONGEST_PER_BYTE);
+        words.push_back({begin, piece.end, std::max(said, piece.until - longest), piece.until, phrase_end});
+        said = piece.until;
+        begin = piece.end;
+    }
+    Transcript part;
+    if (words.empty() || from >= to) return part;
+
+    // Where to cut for an edge of the part: before words[n], or after the
+    // last one. Each place is the whole pause between two words, so an edge
+    // anywhere in it is right there, and one partway through a word goes to
+    // the nearer side of it.
+    constexpr double FOREVER = std::numeric_limits<double>::infinity();
+    const auto cut = [&](double edge, double pull, bool last_of_equal){
+        size_t nearest = 0;
+        double least = FOREVER;
+        for (size_t n = 0; n <= words.size(); ++n){
+            const double opens_at = n == 0 ? -FOREVER : words[n - 1].until;
+            const double closes_at = n == words.size() ? FOREVER : words[n].from;
+            double off = std::max({0.0, opens_at - edge, edge - closes_at});
+            if (n == 0 || n == words.size() || words[n - 1].phrase_end) off -= pull;
+            if (off < least || (last_of_equal && off == least)){
+                nearest = n;
+                least = off;
+            }
+        }
+        return nearest;
+    };
+    size_t first = cut(from, PHRASE_PULL, false), last = cut(to, PHRASE_PULL, true);
+    // A short word, which both edges were pulled to the same side of
+    if (first >= last){
+        first = cut(from, 0, false);
+        last = cut(to, 0, true);
+    }
+    // Inside one long word, or over where two meet: the one most of it is in
+    if (first >= last){
+        double most = 0;
+        for (size_t n = 0; n < words.size(); ++n){
+            const double in = std::min(to, words[n].until) - std::max(from, words[n].from);
+            if (in <= most) continue;
+            most = in;
+            first = n;
+            last = n + 1;
+        }
+        // Mostly in a pause
+        if (most < (to - from) / 2) return part;
+    }
+
+    size_t part_begin = words[first].begin, part_end = words[last - 1].end;
+    const auto is_space = [](char c){ return c == ' ' || c == '\t' || c == '\r' || c == '\n'; };
+    while (part_begin < part_end && is_space(text[part_begin])) ++part_begin;
+    while (part_end > part_begin && is_space(text[part_end - 1])) --part_end;
+    part.text = text.substr(part_begin, part_end - part_begin);
+    for (const UnsureWord& word : transcript.unsure)
+        if (word.begin >= part_begin && word.end <= part_end)
+            part.unsure.push_back({word.begin - part_begin, word.end - part_begin, word.p});
+    return part;
 }
 
 bool has_invented_repeat(std::string_view text, double seconds){

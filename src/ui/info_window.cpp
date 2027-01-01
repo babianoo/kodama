@@ -175,6 +175,8 @@ Page capturing(const Settings& s, const Keys& k){
              "buffer. Click it to get its text back without transcribing it again, or to delete it with [Del]. What "
              "you drag snaps to its edges; hold [Ctrl] to stop that. A line inside a longer one is a deeper gold, "
              "with its own text.");
+    p.bullet("Select part of what's gold to get only what's said in that part. If a word is missing at an edge, drag "
+             "the edge a little, or press [Enter] to transcribe the part on its own.");
     const char* const translator = API_NAMES[static_cast<size_t>(s.api.line_translator)];
     p.bullet(translates_by_itself(s)
                  ? std::format("The line is translated by {} as soon as it's there. Untick Translate automatically in "

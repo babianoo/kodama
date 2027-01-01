@@ -68,9 +68,16 @@ static json unsure_json(std::span<const UnsureWord> unsure){
     return words;
 }
 
+// When the pieces of a transcript were said, as stash.json has them
+static json times_json(std::span<const TimedPiece> times){
+    json pieces = json::array();
+    for (const TimedPiece& piece : times) pieces.push_back({piece.end, piece.until});
+    return pieces;
+}
+
 static json line_json(const TranscribedSection& section){
     return {{"begin", section.begin}, {"end", section.end}, {"transcript", section.transcript.text},
-            {"unsure", unsure_json(section.transcript.unsure)}};
+            {"unsure", unsure_json(section.transcript.unsure)}, {"times", times_json(section.transcript.times)}};
 }
 
 static json translation_json(const SavedTranslation& translation){
@@ -104,7 +111,7 @@ StashEntry stash_line(const fs::path& dir, const StashCapture& capture){
                      .rate = capture.rate,
                      .selection_seconds = capture.selection_seconds,
                      .screenshot_error = capture.screenshot_error, .transcript = {}, .transcript_error = {},
-                     .transcript_unsure = {}, .lines = capture.lines, .selection = capture.selection, .translations = capture.translations,
+                     .transcript_unsure = {}, .transcript_times = {}, .lines = capture.lines, .selection = capture.selection, .translations = capture.translations,
                      .seconds = static_cast<double>(capture.audio.size()) / capture.rate,
                      .samples = capture.audio.size(), .bytes = 0};
     try {
@@ -165,6 +172,26 @@ static std::vector<UnsureWord> read_unsure(const json& info, const char* key, st
     return unsure;
 }
 
+// The times info has under key for the pieces of transcript. All or none: with
+// one that can't be right, e.g. because the text was changed by hand, a part
+// of the line would get another part's words.
+static std::vector<TimedPiece> read_times(const json& info, const char* key, std::string_view transcript){
+    std::vector<TimedPiece> times;
+    if (!info.contains(key) || !info.at(key).is_array()) return times;
+    for (const json& item : info.at(key)){
+        try {
+            const TimedPiece piece{.end = item.at(0).get<size_t>(), .until = item.at(1).get<double>()};
+            const TimedPiece before = times.empty() ? TimedPiece{} : times.back();
+            if (piece.end <= before.end || piece.end > transcript.size() || !(piece.until >= before.until)) return {};
+            times.push_back(piece);
+        } catch (const json::exception&){
+            return {};
+        }
+    }
+    if (!times.empty() && times.back().end != transcript.size()) return {};
+    return times;
+}
+
 // Fills in what was transcribed and translated in the capture window,
 // leaving out what can't be: the rest of the line is still good
 static void read_lines(const json& info, StashEntry& entry){
@@ -175,6 +202,7 @@ static void read_lines(const json& info, StashEntry& entry){
                 TranscribedSection section{item.at("begin").get<size_t>(), item.at("end").get<size_t>(),
                                            {item.at("transcript").get<std::string>(), {}}};
                 section.transcript.unsure = read_unsure(item, "unsure", section.transcript.text);
+                section.transcript.times = read_times(item, "times", section.transcript.text);
                 if (inside(section.begin, section.end) && !section.transcript.text.empty())
                     entry.lines.push_back(std::move(section));
             } catch (const json::exception&){
@@ -222,6 +250,7 @@ static StashEntry read_entry(const fs::path& folder){
     entry.transcript = info.value("transcript", "");
     entry.transcript_error = info.value("transcript_error", "");
     entry.transcript_unsure = read_unsure(info, "transcript_unsure", entry.transcript);
+    entry.transcript_times = read_times(info, "transcript_times", entry.transcript);
     if (entry.rate <= 0) throw std::runtime_error("no sample rate");
 
     // The WAV header is 44 bytes, then 2 bytes a sample
@@ -266,7 +295,8 @@ std::vector<TranscribedSection> transcribed_sections(const StashEntry& entry){
         StashEntry at_first = entry;
         at_first.selection.reset();
         const auto [begin, end] = opening_selection(at_first);
-        if (begin < end) sections.push_back({begin, end, {entry.transcript, entry.transcript_unsure}});
+        if (begin < end)
+            sections.push_back({begin, end, {entry.transcript, entry.transcript_unsure, entry.transcript_times}});
     }
     for (const TranscribedSection& line : entry.lines) add_section(sections, line, slack(entry.rate));
     return sections;
@@ -276,7 +306,9 @@ std::string opening_text(const StashEntry& entry){
     const std::vector<TranscribedSection> sections = transcribed_sections(entry);
     const auto [begin, end] = opening_selection(entry);
     const TranscribedSection* const section = section_with(sections, begin, end, slack(entry.rate));
-    return section ? section->transcript.text : "";
+    if (section) return section->transcript.text;
+    const std::optional<Transcript> part = part_of_section(sections, begin, end, slack(entry.rate), entry.rate);
+    return part ? part->text : "";
 }
 
 StashedLine load_stashed(const fs::path& dir, const StashEntry& entry){
@@ -338,11 +370,13 @@ static void change_info(const fs::path& dir, std::string_view id, const std::fun
 }
 
 void set_stash_transcript(const fs::path& dir, std::string_view id, std::string_view transcript,
-                          std::string_view error, std::span<const UnsureWord> unsure){
+                          std::string_view error, std::span<const UnsureWord> unsure,
+                          std::span<const TimedPiece> times){
     change_info(dir, id, [&](json& info){
         info["transcript"] = transcript;
         info["transcript_error"] = error;
         info["transcript_unsure"] = unsure_json(unsure);
+        info["transcript_times"] = times_json(times);
     });
 }
 
@@ -369,6 +403,7 @@ void set_stash_lines(const fs::path& dir, std::string_view id, std::span<const T
         info["lines"] = std::move(saved);
         info["transcript"] = "";
         info["transcript_unsure"] = json::array();
+        info["transcript_times"] = json::array();
     });
 }
 

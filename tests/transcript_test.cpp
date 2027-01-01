@@ -1,6 +1,8 @@
-// Tests for make_transcript() and has_invented_repeat(). No framework, like sample_ring_test.cpp.
+// Tests for make_transcript(), transcript_part() and has_invented_repeat(). No
+// framework, like sample_ring_test.cpp.
 
 #include <cstdio>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -76,6 +78,67 @@ static void test_cut_off(){
     if (transcript.unsure.size() == 1) CHECK(transcript.unsure[0].begin == 3 && transcript.unsure[0].end == 5);
 }
 
+static void test_times(){
+    // A kanji in two tokens is over with its second; one without a time of its
+    // own has the one before's. The space at the start isn't in the text.
+    const std::vector<TranscriptToken> tokens{
+        {" ", 0.9f, 0.1}, {"\xE7\x8C", 0.9f, 0.3}, {"\xAB", 0.9f, 0.5}, {"が", 0.9f}, {"好き", 0.9f, 1.2},
+    };
+    const Transcript transcript = make_transcript(tokens);
+    CHECK((transcript.times == std::vector<TimedPiece>{{3, 0.5}, {6, 0.5}, {12, 1.2}}));
+    // None without any, and no part of it then
+    const Transcript untimed = make_transcript(std::vector<TranscriptToken>{{"猫", 0.9f}});
+    CHECK(untimed.times.empty() && !transcript_part(untimed, 0, 1));
+}
+
+// What transcript says from from to to
+static std::string part(const Transcript& transcript, double from, double to){
+    const std::optional<Transcript> said = transcript_part(transcript, from, to);
+    return said ? said->text : "(no times)";
+}
+
+static void test_parts(){
+    // As whisper timed it, with a pause before ウ and one after ！
+    const std::vector<TranscriptToken> tokens{
+        {"気", 0.9f, 10.98}, {"を", 0.9f, 11.16}, {"付", 0.2f, 11.28}, {"けて", 0.9f, 11.58}, {"！", 0.9f, 12.88},
+        {"ウ", 0.9f, 16.20}, {"イン", 0.9f, 17.28}, {"ク", 0.3f, 17.36}, {"だ", 0.9f, 17.52}, {"！", 0.9f, 18.82},
+        {"「", 0.9f, 18.9}, {"どう", 0.9f, 22.12}, {"した", 0.9f, 22.38}, {"」", 0.9f, 22.4}, {"の", 0.9f, 22.6},
+    };
+    const Transcript t = make_transcript(tokens);
+    CHECK(part(t, 0, 30) == t.text);
+    // The pauses can be cut anywhere, and the ！ comes along though whisper
+    // has it at the end of one
+    CHECK(part(t, 10, 12) == "気を付けて！" && part(t, 9, 15) == "気を付けて！");
+    CHECK(part(t, 16, 20) == "ウインクだ！" && part(t, 13, 18) == "ウインクだ！");
+    // The bracket goes with what's in it
+    CHECK(part(t, 21, 22.38) == "「どうした」");
+    // A little off at the end of a sentence, on either side
+    CHECK(part(t, 11.5, 17.4) == "ウインクだ！" && part(t, 15.9, 17.4) == "ウインクだ！");
+    // But not so far off that a word is left out on purpose
+    CHECK(part(t, 16, 17.35) == "ウインク");
+    // Inside one it's cut where the selection is, at the nearer side of a word
+    CHECK(part(t, 10, 11.14) == "気を" && part(t, 10, 11.0) == "気");
+    CHECK(part(t, 16.3, 17.25) == "イン");
+    // One short word, next to the end of a sentence
+    CHECK(part(t, 17.37, 17.52) == "だ！");
+    // In a pause there's nothing, and nowhere near it either
+    CHECK(part(t, 13, 15).empty() && part(t, 0, 5).empty() && part(t, 25, 28).empty() && part(t, 11, 11).empty());
+
+    // The words it wasn't sure of are where they are in the part
+    const std::optional<Transcript> wink = transcript_part(t, 16, 20);
+    CHECK(wink && (unsure_text(*wink) == std::vector<std::string>{"ク"}) && wink->times.empty());
+
+    // Less than half of one long word
+    const Transcript thanks = make_transcript(std::vector<TranscriptToken>{{"ありがとうございました", 0.9f, 1.0}});
+    CHECK(part(thanks, 0.1, 0.3) == "ありがとうございました");
+
+    // Spaces are between words, not in the part
+    const Transcript spanish = make_transcript(std::vector<TranscriptToken>{
+        {" ¿", 0.9f, 0.1}, {"Qué", 0.9f, 0.4}, {" ha", 0.9f, 0.6}, {"ces", 0.9f, 0.9}, {"?", 0.9f, 1.0}, {" Nada", 0.9f, 2.0},
+        {" más", 0.9f, 2.5}, {".", 0.9f, 2.6}});
+    CHECK(part(spanish, 0, 1.2) == "¿Qué haces?" && part(spanish, 1.3, 3) == "Nada más." && part(spanish, 0.45, 1) == "haces?");
+}
+
 static void test_invented_repeats(){
     // As whisper wrote them, for lines said once, in as many seconds
     CHECK(has_invented_repeat("El torneo más importante del año tiene lugar en diciembre en los campos de polo de Las "
@@ -113,6 +176,8 @@ int main(){
     test_threshold();
     test_empty();
     test_cut_off();
+    test_times();
+    test_parts();
     test_invented_repeats();
     if (failures == 0) std::puts("All transcript tests passed");
     return failures == 0 ? 0 : 1;

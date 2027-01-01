@@ -48,7 +48,7 @@ public:
     Transcriber& operator=(const Transcriber&) = delete;
 
     // The text spoken in samples, trimmed, with the words whisper wasn't
-    // sure of; empty if there's none. language is a code like "ja", or
+    // sure of and when each was said; empty if there's none. language is a code like "ja", or
     // "auto" to detect it. Loads model first if it isn't the one loaded,
     // or was loaded with another gpu.
     // Requesting stop on stop makes it throw TranscriptionCancelled, about

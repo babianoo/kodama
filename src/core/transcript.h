@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -16,11 +17,26 @@ struct UnsureWord {
     bool operator==(const UnsureWord&) const = default;
 };
 
+// When a piece of a transcript was said: its text up to end, a byte offset,
+// from where the piece before it ends. until is when it had been said, in
+// seconds from the start of the audio. When it began isn't known, only that
+// it wasn't before the one before it was over: there may be a pause between.
+struct TimedPiece {
+    size_t end = 0;
+    double until = 0;
+
+    bool operator==(const TimedPiece&) const = default;
+};
+
 // What whisper made of some speech: the text, trimmed, and the words in it
 // it wasn't sure of, to check by ear. Those are in order and don't overlap.
 struct Transcript {
     std::string text;
     std::vector<UnsureWord> unsure;
+    // When it was said, piece by piece, to show only a part of it
+    // (transcript_part()). In order, and all of text, or none if that isn't
+    // known, e.g. in a line stashed before this was kept.
+    std::vector<TimedPiece> times = {};
 };
 
 // One token whisper wrote, as whisper.cpp gives it: a piece of text,
@@ -29,6 +45,9 @@ struct Transcript {
 struct TranscriptToken {
     std::string text;
     float p = 1;
+    // When it had been said, in seconds from the start of the audio. Below 0
+    // if that isn't known.
+    double until = -1;
 };
 
 // Below this probability a word is unsure. Most of what whisper hears
@@ -40,8 +59,17 @@ inline constexpr float UNSURE_BELOW = 0.5f;
 // whole character, and in Latin script, the letters and digits that run
 // on, accented ones too; so in Japanese it's usually one to a few characters. Spaces and
 // punctuation at a word's edges aren't part of it, and a word that's only
-// those isn't unsure.
+// those isn't unsure. The same words are its timed pieces, if any token has a
+// time.
 Transcript make_transcript(std::span<const TranscriptToken> tokens, float unsure_below = UNSURE_BELOW);
+
+// What transcript says between from and to, in seconds of its audio, for a
+// selection inside it: the words at least half of which are in there, with
+// their punctuation. Whisper's times and a selection made by hand are both a
+// little off, so an edge close to the end of a sentence or a phrase is taken
+// to be there. The text is empty if nothing was heard in that part. None if
+// the transcript has no times; the part itself has none either.
+std::optional<Transcript> transcript_part(const Transcript& transcript, double from, double to);
 
 // The shortest line, in letters, that counts as repeated in
 // has_invented_repeat(). What people themselves say again and again is

@@ -3,6 +3,7 @@
 // sample_ring_test.cpp.
 
 #include <cstdio>
+#include <optional>
 #include <vector>
 
 #include "core/transcribed_sections.h"
@@ -58,6 +59,31 @@ static void test_finding(){
     CHECK(section_at(s, 150)->transcript.text == "a2");
     CHECK(section_at(s, 250)->transcript.text == "ab");
     CHECK(!section_at(s, 99) && !section_at(s, 300));
+}
+
+static void test_parts(){
+    // At 100 a second: a second of silence, then one that says あ, い and う,
+    // one each second, and one inside it that only has い, heard as り
+    TranscribedSection all = section(100, 400, "あいう"), middle = section(200, 300, "り");
+    all.transcript.times = {{3, 1.0}, {6, 2.0}, {9, 3.0}};
+    middle.transcript.times = {{3, 1.0}};
+    std::vector<TranscribedSection> s{all};
+    const auto text = [&](size_t begin, size_t end){
+        const std::optional<Transcript> part = part_of_section(s, begin, end, 10, 100);
+        return part ? part->text : "(none)";
+    };
+    CHECK(text(200, 300) == "い" && text(185, 400) == "いう");
+    // A little past its edges is still inside, much isn't
+    CHECK(text(92, 200) == "あ" && text(300, 410) == "う");
+    CHECK(text(89, 200) == "(none)" && text(300, 411) == "(none)" && text(150, 150) == "(none)");
+    // The one on top, where the selection is inside both
+    s.push_back(middle);
+    CHECK(text(205, 295) == "り" && text(200, 400) == "いう");
+    // Not one that doesn't know when it was said
+    s.back().transcript.times.clear();
+    CHECK(text(205, 295) == "い");
+    s = {section(100, 400, "あいう")};
+    CHECK(text(200, 300) == "(none)");
 }
 
 static void test_levels(){
@@ -132,6 +158,7 @@ int main(){
     test_removing();
     test_memory();
     test_finding();
+    test_parts();
     test_levels();
     test_snapping();
     if (failures == 0) std::puts("All transcribed section tests passed");
