@@ -256,6 +256,24 @@ std::vector<DictionaryRow> Dictionary::find(std::string_view wanted) const {
     return found;
 }
 
+std::vector<DictionaryRow> Dictionary::find_ending(std::string_view ending) const {
+    std::vector<DictionaryRow> found;
+    if (ending.empty()) return found;
+    for (size_t k = 0; k < key_count(); ++k){
+        const std::string_view word = key(k);
+        if (word.size() <= ending.size() || !word.ends_with(ending)) continue;
+        const std::uint32_t last = get_u32(key_rows, (k + 1) * 4);
+        for (std::uint32_t i = get_u32(key_rows, k * 4); i < last && i < row_list.size() / 4; ++i){
+            const std::uint32_t index = get_u32(row_list, static_cast<size_t>(i) * 4);
+            if (index >= row_count()) continue;
+            // Not the rows that are only read that way
+            const DictionaryRow found_row = row(index);
+            if (found_row.term == word) found.push_back(found_row);
+        }
+    }
+    return found;
+}
+
 std::vector<EnglishMatch> Dictionary::find_english(std::string_view phrase) const {
     std::vector<EnglishMatch> found;
     if (!has_english()) return found;

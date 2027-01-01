@@ -179,6 +179,13 @@ std::string pitch_accent_html(std::string_view reading, const std::vector<PitchA
     return html.empty() ? "" : "<span class=\"kodama-pitch\">" + html + "</span>";
 }
 
+std::string compound_html(const CompoundReading& compound){
+    if (compound.empty()) return {};
+    std::string html = "In compounds, often <b>" + escape(compound.reading) + "</b>";
+    for (size_t i = 0; i < compound.examples.size(); ++i) html += (i > 0 ? ", " : ": ") + escape(compound.examples[i]);
+    return html;
+}
+
 std::vector<std::pair<std::string, std::string>> format_card(const CardContent& card, const CardTarget& target){
     std::vector<std::pair<std::string, std::string>> fields;
     for (size_t p = 0; p < CARD_PART_COUNT; ++p){
@@ -212,6 +219,7 @@ std::vector<std::pair<std::string, std::string>> format_card(const CardContent& 
             if (!pitch.empty()) head += (head.empty() ? "" : " ") + pitch;
         }
         append(html, head, "<br>");
+        if (here(CardPart::Compounds)) append(html, compound_html(card.compound), "<br>");
 
         const std::string gloss = !here(CardPart::Meaning) ? ""
                                 : card.glossary_html.empty() ? glossary(card.meaning) : card.glossary_html;

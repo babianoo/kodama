@@ -237,6 +237,9 @@ Page cards(const Settings& s){
                  ? "Word audio, the word said on its own, from where Settings > Anki says."
                  : "Word audio, the word said on its own: none until you choose where it comes from, in "
                    "Settings > Anki.");
+    if (s.general.language == Language::Japanese)
+        p.bullet("How a word like 癖 is often read in compounds, when it's looked up in one. Compounds, on the card "
+                 "window, leaves it off.");
     p.bullet("Cards are tagged kodama, to find them in Anki.");
     p.end_list();
     p.note("Kodama's own note type is added to Anki with your first card: the sentence on the front, the word, its "

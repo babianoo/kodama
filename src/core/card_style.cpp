@@ -8,7 +8,7 @@
 
 // The parts of a card not every note type has a field for
 struct Has {
-    bool reading = false, word_audio = false, pitch_accent = false;
+    bool reading = false, word_audio = false, pitch_accent = false, compounds = false;
 };
 
 // ---- Classic ----
@@ -35,6 +35,8 @@ static std::string classic_back(const Has& has){
     text += "<br>\n";
     if (has.pitch_accent)
         text += "{{#Pitch accent}}<div style=\"font-size: 0.7em;\">{{Pitch accent}}</div>{{/Pitch accent}}\n";
+    if (has.compounds)
+        text += "{{#Compounds}}<div style=\"font-size: 0.5em;\">{{Compounds}}</div>{{/Compounds}}\n";
     return text + "{{Meaning}}\n"
                   "{{#Audio}}<br>{{Audio}}{{/Audio}}\n"
                   "{{Picture}}\n";
@@ -159,6 +161,10 @@ static std::string sections_entry(const Has& has){
     if (has.word_audio) text += "{{Word audio}}";
     text += "{{^Sentence}}{{Audio}}{{/Sentence}}\n";
     if (has.pitch_accent) text += "{{#Pitch accent}}<div class=\"k-also\">{{Pitch accent}}</div>{{/Pitch accent}}\n";
+    // Its size is here and not in the CSS, which may be the user's own by now:
+    // then it would be as big as the word
+    if (has.compounds)
+        text += "{{#Compounds}}<div class=\"k-compounds\" style=\"font-size: 16px;\">{{Compounds}}</div>{{/Compounds}}\n";
     return text + "</div>\n"
                   "{{#Meaning}}<div class=\"k-meaning\">{{Meaning}}</div>{{/Meaning}}\n"
                   "{{#Picture}}<div class=\"k-picture\">{{Picture}}</div>{{/Picture}}\n"
@@ -440,13 +446,29 @@ static constexpr const char* SECTIONS_CSS = R"css(/* The app's font, which it pu
 }
 )css";
 
+// What's added to it for a note type with a field for the word's reading in
+// compounds. On its own, so one without the field keeps the CSS it has had
+// since before there was one, and is known as the app's by it.
+static constexpr const char* COMPOUNDS_CSS = R"css(
+/* How the word is often read in compounds, small under it */
+.k-compounds {
+    margin-top: 6px;
+    color: var(--dim);
+}
+.k-compounds b {
+    font-weight: 400;
+    color: var(--ink);
+}
+)css";
+
 // text with every from in it as to
 static void replace(std::string& text, std::string_view from, std::string_view to){
     for (size_t at = 0; (at = text.find(from, at)) != std::string::npos; at += to.size()) text.replace(at, from.size(), to);
 }
 
-static std::string sections_css(Language language){
+static std::string sections_css(Language language, const Has& has){
     std::string css = SECTIONS_CSS;
+    if (has.compounds) css += COMPOUNDS_CSS;
     // The same on every system: this file has \r\n line ends in a checkout
     // on Windows
     std::erase(css, '\r');
@@ -468,7 +490,7 @@ static std::string sections_css(Language language){
 static CardLook make_look(CardStyle style, Language language, const Has& has){
     switch (style){
     case CardStyle::Classic: break;
-    case CardStyle::Sections: return {SECTIONS_FRONT, sections_back(has), sections_css(language)};
+    case CardStyle::Sections: return {SECTIONS_FRONT, sections_back(has), sections_css(language, has)};
     }
     const bool japanese = language == Language::Japanese;
     return {CLASSIC_FRONT, classic_back(has), japanese ? CLASSIC_CSS : classic_latin_css()};
@@ -479,7 +501,7 @@ static Has has_fields(const std::vector<std::string>& fields){
         return std::ranges::find(fields, CARD_PART_NAMES[static_cast<size_t>(part)]) != fields.end();
     };
     return {.reading = has(CardPart::Reading), .word_audio = has(CardPart::WordAudio),
-            .pitch_accent = has(CardPart::PitchAccent)};
+            .pitch_accent = has(CardPart::PitchAccent), .compounds = has(CardPart::Compounds)};
 }
 
 CardLook card_look(CardStyle style, Language language, const std::vector<std::string>& fields){
@@ -510,15 +532,16 @@ std::optional<CardLook> updated_look(const CardLook& now, CardStyle style, Langu
     if (is_one_of(now.back, OLD_CLASSIC_BACKS)) back_style = CardStyle::Classic;
     for (CardStyle made : ALL_CARD_STYLES)
         for (bool word_audio : {false, true})
-            for (bool pitch_accent : {false, true}){
-                const Has has{.reading = has_card_part(language, CardPart::Reading), .word_audio = word_audio,
-                              .pitch_accent = pitch_accent};
-                const CardLook look = make_look(made, language, has);
-                front_ours = front_ours || same_text(now.front, look.front);
-                css_ours = css_ours || same_text(now.css, look.css);
-                if (same_text(now.back, look.back)) back_style = made;
-                if (same_text(now.back, old_sections_back(has))) back_style = CardStyle::Sections;
-            }
+            for (bool pitch_accent : {false, true})
+                for (bool compounds : {false, true}){
+                    const Has has{.reading = has_card_part(language, CardPart::Reading), .word_audio = word_audio,
+                                  .pitch_accent = pitch_accent, .compounds = compounds};
+                    const CardLook look = make_look(made, language, has);
+                    front_ours = front_ours || same_text(now.front, look.front);
+                    css_ours = css_ours || same_text(now.css, look.css);
+                    if (same_text(now.back, look.back)) back_style = made;
+                    if (same_text(now.back, old_sections_back(has))) back_style = CardStyle::Sections;
+                }
 
     CardLook wanted = now;
     if (front_ours && css_ours && back_style) wanted = card_look(style, language, fields);

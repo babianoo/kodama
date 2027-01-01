@@ -1,5 +1,6 @@
 // Tests for ZipArchive, import_dictionary(), Dictionary, look_up_in(), english_phrases(),
-// dictionary_age_days(), Spanish in all of those, the frequency list and pitch accents on entries,
+// dictionary_age_days(), Spanish in all of those, the frequency list, pitch accents and compound
+// readings on entries,
 // on small made-up dictionaries in Yomitan's format. No framework, like
 // sample_ring_test.cpp.
 
@@ -19,6 +20,7 @@
 // zlib
 #include <zlib.h>
 
+#include "core/compound_reading.h"
 #include "core/dictionary.h"
 #include "core/dictionary_files.h"
 #include "core/dictionary_import.h"
@@ -1088,6 +1090,86 @@ static void test_pitch_accents(const fs::path& folder){
     CHECK(entries[5].pitch_accents == Accents({{1, {"名", "代"}}, {0, {"代"}}}));
 }
 
+// How 癖 is read in compounds, from ones like Jitendex's
+static void test_compound_readings(const fs::path& folder){
+    const json noun = entry({"noun"}, {{"something"}});
+    const json rows = json::array({
+        row("癖", "くせ", "★", "", 200, noun, 1),
+        row("癖", "へき", "★", "", 99, noun, 1),
+        // Read another way, or a phrase: neither says anything of くせ
+        row("潔癖", "けっぺき", "★", "", 200, noun, 2),
+        row("その癖", "そのくせ", "", "", 0, noun, 3),
+        row("悪い癖", "わるいくせ", "", "", 0, noun, 4),
+        row("爪を噛む癖", "つめをかむくせ", "", "", 0, noun, 5),
+        row("一癖", "ひとくせ", "", "", 0, noun, 6),
+        // Read both ways, so no example of either
+        row("手癖", "てくせ", "★", "", 300, noun, 7),
+        row("手癖", "てぐせ", "★", "", 300, noun, 7),
+        row("寝癖", "ねぐせ", "★", "", 100, noun, 8),
+        row("口癖", "くちぐせ", "★", "", 200, noun, 9),
+        row("怠け癖", "なまけぐせ", "", "", 0, noun, 10),
+        // Two spellings of one word: one example
+        row("サボり癖", "サボりぐせ", "", "", 5, noun, 11),
+        row("さぼり癖", "さぼりぐせ", "", "", 4, noun, 11),
+        // Voiced in only two, and in fewer than half
+        row("風", "かぜ", "★", "", 200, noun, 20),
+        row("甲風", "こうがぜ", "", "", 0, noun, 21),
+        row("乙風", "おつがぜ", "", "", 0, noun, 22),
+        row("手", "て", "★", "", 200, noun, 30),
+        row("甲手", "こうで", "", "", 0, noun, 31), row("乙手", "おつで", "", "", 0, noun, 32),
+        row("丙手", "へいで", "", "", 0, noun, 33), row("丁手", "ていて", "", "", 0, noun, 34),
+        row("戊手", "ぼて", "", "", 0, noun, 35), row("己手", "きて", "", "", 0, noun, 36),
+        row("庚手", "こうて", "", "", 0, noun, 37),
+        // What can come before it
+        row("ビビる", "", "", "v5", 0, entry({"5-dan"}, {{"to be scared"}}), 40),
+        row("食べる", "たべる", "★", "v1", 200, entry({"1-dan"}, {{"to eat"}}), 41),
+        row("悪い", "わるい", "★", "adj-i", 200, entry({"adjective"}, {{"bad"}}), 42),
+        row("俺", "おれ", "★", "", 200, entry({"pronoun"}, {{"I"}}), 43),
+        row("今日", "きょう", "★", "", 200, entry({"noun", "adverb"}, {{"today"}}), 44),
+        row("一", "いち", "★", "", 200, entry({"numeric"}, {{"one"}}), 45),
+        row("の", "", "★", "", 200, entry({"particle"}, {{"of"}}), 46),
+        row("は", "", "★", "", 200, entry({"particle"}, {{"topic"}}), 47),
+        row("余り", "あまり", "★", "", 200, entry({"noun", "adverb"}, {{"not very"}}), 48),
+        row("余る", "あまる", "★", "v5", 200, entry({"5-dan"}, {{"to be left over"}}), 49),
+        row("嘘", "うそ", "★", "", 200, noun, 50),
+        row("口", "くち", "★", "", 200, noun, 51),
+    });
+    const json index = {{"title", "Compounds"}, {"revision", "1"}, {"format", 3}};
+    const fs::path zip = folder / "compounds.zip", file = folder / "compounds.kdict";
+    write_file(zip, make_zip({{"index.json", index.dump(), false}, {"term_bank_1.json", rows.dump(), true}}));
+    import_dictionary(zip, file, Language::Japanese);
+    const Dictionary dictionary(file);
+
+    CHECK(dictionary.find_ending("い癖").size() == 1 && dictionary.find_ending("い癖")[0].term == "悪い癖");
+    // Not the word itself, nor what's only read that way
+    CHECK(dictionary.find_ending("寝癖").empty() && dictionary.find_ending("くせ").empty());
+    CHECK(dictionary.find_ending("").empty());
+
+    // The best known first
+    const CompoundReading kuse{.reading = "ぐせ", .examples = {"口癖", "寝癖", "サボり癖"}};
+    CHECK(compound_reading(dictionary, "癖", "くせ") == kuse);
+    // Can't be voiced, or is from another language
+    CHECK(compound_reading(dictionary, "癖", "あせ").empty() && compound_reading(dictionary, "癖", "クセ").empty());
+    CHECK(compound_reading(dictionary, "風", "かぜ").empty() && compound_reading(dictionary, "手", "て").empty());
+
+    // A noun or a verb's stem before it, and nothing else
+    for (const char* before : {"俺はビビり", "食べ", "嘘"}) CHECK(can_start_compound(dictionary, before));
+    for (const char* before : {"", "悪い", "俺", "俺の", "今日", "一", "食べて", "食べる", "あまり", "嘘。", "嘘 "})
+        CHECK(!can_start_compound(dictionary, before));
+
+    const auto compounds = [&](std::string_view before, std::string_view text){
+        WordLookup found = look_up_in(dictionary, text, true);
+        add_compound_readings(dictionary, before, found);
+        return found.entries.empty() ? CompoundReading{} : found.entries.front().compound;
+    };
+    CHECK(compounds("どうにも俺はビビり", "癖があるので") == kuse);
+    CHECK(compounds("俺の", "癖").empty() && compounds("", "癖").empty());
+    // The dictionary has the compound: 口癖 is voiced, and so may 手癖 be
+    CHECK(compounds("俺の口", "癖") == kuse && compounds("手", "癖") == kuse);
+    // Looked up by its reading, so it was written as it's said
+    CHECK(compounds("嘘", "くせ").empty());
+}
+
 int main(){
     const fs::path folder = fs::temp_directory_path() / std::format("kodama_dictionary_test_{}",
         std::chrono::steady_clock::now().time_since_epoch().count());
@@ -1103,6 +1185,7 @@ int main(){
         test_frequencies(folder);
         test_spanish_frequencies(folder);
         test_pitch_accents(folder);
+        test_compound_readings(folder);
     } catch (const std::exception& e){
         std::fprintf(stderr, "Threw: %s\n", e.what());
         ++failures;

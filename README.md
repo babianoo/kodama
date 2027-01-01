@@ -234,9 +234,10 @@ Everything is in **Settings**:
 - **Shortcuts**: the capture and stash shortcuts, from the keyboard and
   (on Windows) a game controller. On Linux, the commands to bind.
 - **Anki**: choose the deck and note type, and which field gets the word,
-  reading, pitch accent, meaning, sentence, audio and picture. The note
-  type is Kodama's own unless you pick another: the sentence on the front,
-  the word, its pitch accent, meaning, audio and picture on the back. It's
+  reading, pitch accent, reading in compounds, meaning, sentence, audio and
+  picture. The note type is Kodama's own unless you pick another: the
+  sentence on the front, the word, its pitch accent, meaning, audio and
+  picture on the back. It's
   added to Anki with your first card. With another note type, fields are
   guessed from their names. Needs Anki running with the
   [AnkiConnect](https://ankiweb.net/shared/info/2055492159) add-on.
@@ -562,6 +563,29 @@ A Kodama note type made before Kodama had pitch accents has no field for
 it: the first card with one asks whether to add the field, which makes
 Anki's next sync a one-way one.
 
+### Readings in compounds
+
+A word's first sound is often voiced when it's the end of a compound
+(*rendaku*): 癖 is くせ, but ぐせ in 寝癖. The dictionary has that for the
+compounds it lists. People also make their own, like ビビり癖, and looking
+up 癖 there only finds くせ, which isn't what you hear. So when the word you
+look up in a line comes right after a noun or a verb's stem, and most
+compounds like that are voiced, the lookup says so under the word:
+
+> In compounds, often **ぐせ**: 口癖, 女癖, 寝癖
+
+It's what's usual, not a rule: some aren't voiced, so go by what you hear.
+After a particle or an adjective (その癖, 悪い癖) nothing is said, since the
+sound doesn't change there. Nor is it for a word typed in the main window,
+which has no line around it.
+
+Cards get the same line under the word, in a field of their own. The card
+window shows it in its **Compounds** row, which is only there when there's
+something to say, and **On the card** there leaves it off. As with pitch
+accents, a Kodama note type made before this has no field for it, and the
+first card with one asks whether to add it. With another note type, choose
+a field for it in Settings > Anki.
+
 ### Translating lines
 
 The dictionary covers single words. **Translate** (Ctrl+T) in the capture
@@ -669,8 +693,8 @@ What's different in Spanish:
   subtitles, by their dictionary form. Download it in Settings > Sources
   (3 MB) to see it beside each word, e.g. `Subtitles 111` for hola. It also
   puts the words found by an English one in a better order.
-- Cards have no reading or pitch accent, and there's no word audio.
-  jisho.org isn't asked, so without the dictionary nothing can be looked up.
+- Cards have no reading, pitch accent or reading in compounds, and there's
+  no word audio. jisho.org isn't asked, so without the dictionary nothing can be looked up.
 - Reading the screen misses the ¡ at the start of a sentence.
 - DeepL takes what you type in the search bar to be Spanish then, and
   Japanese while you're learning that, instead of guessing.

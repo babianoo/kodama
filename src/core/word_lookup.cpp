@@ -14,6 +14,7 @@
 #include <nlohmann/json.hpp>
 
 #include "core/card_format.h"
+#include "core/compound_reading.h"
 #include "core/deinflect.h"
 #include "core/dictionary.h"
 #include "core/dictionary_files.h"
@@ -517,7 +518,7 @@ void add_pitch_accents(const PitchAccents& list, std::vector<WordEntry>& entries
     }
 }
 
-WordLookup look_up_word(std::string_view text, bool from_start, Language language){
+WordLookup look_up_word(std::string_view text, bool from_start, Language language, std::string_view before){
     const std::shared_ptr<const Dictionary> dictionary = current_dictionary(language);
     const std::shared_ptr<const FrequencyList> frequencies = current_frequencies(language);
     if (language != Language::Japanese){
@@ -533,7 +534,10 @@ WordLookup look_up_word(std::string_view text, bool from_start, Language languag
     }
 
     WordLookup found;
-    if (dictionary) found = look_up_in(*dictionary, text, from_start);
+    if (dictionary){
+        found = look_up_in(*dictionary, text, from_start);
+        add_compound_readings(*dictionary, before, found);
+    }
     if (found.entries.empty()){
         found = {.entries = jisho_search(text), .matched = {}};
         if (!found.entries.empty()) found.matched = text;

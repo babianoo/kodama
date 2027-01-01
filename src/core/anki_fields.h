@@ -10,16 +10,17 @@
 
 // The parts of a card the app fills in, in the order Settings lists them.
 // PitchAccent is the reading drawn with where its pitch goes
-// (pitch_accent.h); WordAudio is the word said on its own (word_audio.h);
+// (pitch_accent.h); Compounds is how the word is often read in compounds
+// (compound_reading.h), when that's worth saying; WordAudio is the word said on its own (word_audio.h);
 // Audio is the sentence's.
-enum class CardPart { Word, Reading, PitchAccent, WordAudio, Meaning, Sentence, Audio, Picture };
-inline constexpr size_t CARD_PART_COUNT = 8;
+enum class CardPart { Word, Reading, PitchAccent, Compounds, WordAudio, Meaning, Sentence, Audio, Picture };
+inline constexpr size_t CARD_PART_COUNT = 9;
 // Indexed by CardPart, as they're shown to the user
-inline constexpr const char* CARD_PART_NAMES[] = {"Word", "Reading", "Pitch accent", "Word audio", "Meaning",
-                                                  "Sentence", "Audio", "Picture"};
+inline constexpr const char* CARD_PART_NAMES[] = {"Word", "Reading", "Pitch accent", "Compounds", "Word audio",
+                                                  "Meaning", "Sentence", "Audio", "Picture"};
 
 // Whether cards in language have part. Only Japanese has readings, pitch
-// accents and somewhere to get a word's audio from.
+// accents, readings in compounds and somewhere to get a word's audio from.
 bool has_card_part(Language language, CardPart part);
 
 // The setting saying which field part goes in

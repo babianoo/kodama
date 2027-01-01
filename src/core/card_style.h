@@ -41,7 +41,8 @@ inline constexpr const char* CARD_FONT_BOLD = "_kodama_plex_bold.ttf";
 
 // style for language's note type, which has these fields. Anki refuses a
 // template naming a field the note type hasn't got, and one added by an
-// older version of the app has none for the word's audio or pitch accent.
+// older version of the app has none for the word's audio, pitch accent
+// or reading in compounds.
 CardLook card_look(CardStyle style, Language language, const std::vector<std::string>& fields);
 
 // What to change a note type that looks like now to, so its cards have

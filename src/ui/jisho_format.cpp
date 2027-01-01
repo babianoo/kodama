@@ -15,6 +15,8 @@ static const TextStyle NUMBER{FL_HELVETICA, 14, DIM};
 static const TextStyle DEFINITION{};
 static const TextStyle PART_OF_SPEECH{FL_HELVETICA_ITALIC, 12, DIM};
 static const TextStyle OTHER_FORMS{FL_HELVETICA, 13, DIM};
+// How the word is often read in compounds, on a line like the other forms'
+static const TextStyle COMPOUND_READING{FL_HELVETICA_BOLD, 13};
 static const TextStyle FREQUENCY_SOURCE{FL_HELVETICA_BOLD, 12, DENIM};
 static const TextStyle FREQUENCY{FL_HELVETICA, 12, DIM};
 // The heading over words read the same way as the match, or found by what
@@ -83,6 +85,7 @@ std::vector<TextSpan> format_pitch(const std::string& reading, const std::vector
 // The results, styled a bit like jisho.org:
 //
 //   兄弟  きょうだい [1]  [common]  JPDBv2㋕ <rank>   (big bold word, grey reading)
+//       In compounds, often ぐせ: 口癖, 寝癖   (only for a word like 癖)
 //       1. brothers and sisters; siblings  Noun
 //       Other forms: 兄弟 (けいてい)
 //
@@ -138,6 +141,11 @@ std::vector<TextSpan> format_entries(const std::vector<WordEntry>& entries, std:
             add(join(entry.frequencies, ", "), FREQUENCY);
         }
         add("\n");
+        if (!entry.compound.empty()){
+            add("    In compounds, often ", OTHER_FORMS);
+            add(entry.compound.reading, COMPOUND_READING);
+            add(": " + join(entry.compound.examples, ", ") + '\n', OTHER_FORMS);
+        }
 
         int n = 1;
         for (const WordSense& sense : entry.senses){

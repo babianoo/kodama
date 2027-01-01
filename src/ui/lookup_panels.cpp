@@ -149,9 +149,12 @@ void LookupPanels::on_word_found(void* data){
 }
 
 void LookupPanels::look_up_selection(){
-    const std::string selected = lookup_text(text_view->selected_text());
+    const std::string raw = text_view->selected_text();
+    const std::string selected = lookup_text(raw);
     // Nothing worth a search, or a note selected
     if (selected.empty() || text_.empty()) return;
+    // What's right before it, which says whether it's the end of a compound
+    const std::string before = text_.substr(0, text_view->selection().first + raw.find(selected));
 
     const unsigned id = ++latest;
     awaited.reset();
@@ -161,12 +164,12 @@ void LookupPanels::look_up_selection(){
     // moment the first time, and a request to jisho.org can take seconds,
     // so it's done on a thread that only hands its result back. Nothing
     // waits for it.
-    std::thread([this, id, selected, language = language_]{
+    std::thread([this, id, selected, before, language = language_]{
         auto* result = new LookupResult{.panels = this, .id = id, .keyword = selected};
         try {
             // A selection often takes in the particle after the word, so
             // its start is enough
-            WordLookup found = look_up_word(selected, true, language);
+            WordLookup found = look_up_word(selected, true, language, before);
             result->entries = std::move(found.entries);
             result->matched = std::move(found.matched);
         } catch (const std::exception& e){
@@ -344,6 +347,7 @@ void LookupPanels::fill(CardDraft& draft) const {
         draft.word = form.word.empty() ? form.reading : form.word;
         draft.reading = form.reading;
         draft.pitch_accents = entry.pitch_accents;
+        draft.compound = entry.compound;
         draft.meaning = meanings(entry);
         draft.glossary_html = entry.glossary_html;
     }

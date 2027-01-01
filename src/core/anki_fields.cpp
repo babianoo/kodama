@@ -8,7 +8,8 @@ bool has_card_part(Language language, CardPart part){
     switch (language){
     case Language::Japanese: return true;
     case Language::Spanish:
-        return part != CardPart::Reading && part != CardPart::PitchAccent && part != CardPart::WordAudio;
+        return part != CardPart::Reading && part != CardPart::PitchAccent && part != CardPart::Compounds
+            && part != CardPart::WordAudio;
     }
     return true;
 }
@@ -18,6 +19,7 @@ std::string& field_for(CardTarget& target, CardPart part){
     case CardPart::Word: return target.word_field;
     case CardPart::Reading: return target.reading_field;
     case CardPart::PitchAccent: return target.pitch_accent_field;
+    case CardPart::Compounds: return target.compounds_field;
     case CardPart::WordAudio: return target.word_audio_field;
     case CardPart::Meaning: return target.meaning_field;
     case CardPart::Sentence: return target.sentence_field;
@@ -48,6 +50,7 @@ std::array<std::string, CARD_PART_COUNT> guess_fields(const std::vector<std::str
     // after the reading, so "ExpressionReading" goes to the reading; and
     // the word last, so "Expression" is left for it.
     static constexpr const char* PITCH_ACCENT[] = {"pitchaccent", "pitch", "accent"};
+    static constexpr const char* COMPOUNDS[] = {"compounds", "rendaku"};
     static constexpr const char* WORD_AUDIO[] = {"wordaudio", "expressionaudio", "vocabaudio", "termaudio"};
     static constexpr const char* AUDIO[] = {"sentenceaudio", "audio", "sound"};
     static constexpr const char* PICTURE[] = {"picture", "image", "screenshot", "snapshot"};
@@ -65,7 +68,7 @@ std::array<std::string, CARD_PART_COUNT> guess_fields(const std::vector<std::str
         Keywords not_in{};
     };
     const Part order[] = {
-        {CardPart::PitchAccent, PITCH_ACCENT, NOT_PITCH_ACCENT},
+        {CardPart::PitchAccent, PITCH_ACCENT, NOT_PITCH_ACCENT}, {CardPart::Compounds, COMPOUNDS},
         {CardPart::WordAudio, WORD_AUDIO}, {CardPart::Audio, AUDIO}, {CardPart::Picture, PICTURE}, {CardPart::Sentence, SENTENCE},
         {CardPart::Reading, READING}, {CardPart::Meaning, MEANING}, {CardPart::Word, WORD},
     };

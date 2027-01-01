@@ -36,6 +36,8 @@ inline constexpr const char* kodama_field(CardPart part){
 inline constexpr const char* KODAMA_WORD_AUDIO_FIELD = kodama_field(CardPart::WordAudio);
 // Its field for the reading drawn with its pitch
 inline constexpr const char* KODAMA_PITCH_ACCENT_FIELD = kodama_field(CardPart::PitchAccent);
+// Its field for how the word is often read in compounds
+inline constexpr const char* KODAMA_COMPOUNDS_FIELD = kodama_field(CardPart::Compounds);
 
 // Adds language's note type to Anki unless it has one by that name, and the
 // app's font for its cards. One an older version of the app added gets this
@@ -43,8 +45,8 @@ inline constexpr const char* KODAMA_PITCH_ACCENT_FIELD = kodama_field(CardPart::
 // the user changed is left as it is (updated_look()). Throws like
 // anki_connect.h, but not for the font.
 //
-// One added before there was word audio or pitch accent doesn't get their
-// fields here: adding a field changes the collection's structure, which
+// One added before there was word audio, pitch accent or readings in
+// compounds doesn't get their fields here: adding a field changes the collection's structure, which
 // makes Anki's next sync a one-way one, so it's only done when the user
 // says (add_kodama_fields()).
 void ensure_kodama_note_type(Language language);

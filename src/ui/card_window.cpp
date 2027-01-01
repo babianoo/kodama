@@ -251,6 +251,18 @@ CardWindow::CardWindow(SettingsStore& settings) : settings(settings){
     for (Fl_Widget* w : std::initializer_list<Fl_Widget*>{pitch_view, pitch_check}) w->hide();
     y += PITCH_H + ROW_GAP;
 
+    // How the word is often read in compounds, and the box to tick. Hidden,
+    // and in the meaning's place, until a card has one: show_compound()
+    // then moves what's under it down.
+    compound_label = label(y, PILL_H, "Compounds");
+    compound_info = new Fl_Box(field_x, y, pitch_check_x - field_x, PILL_H);
+    compound_info->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_CLIP);
+    compound_info->tooltip("How the word is often read as the end of a compound, going by those in the dictionary. "
+                           "It isn't always: listen to the line.");
+    compound_check = new Fl_Check_Button(pitch_check_x + 12, y, CHECK_W - 12, PILL_H, "On the card");
+    compound_check->clear_visible_focus();
+    for (Fl_Widget* w : std::initializer_list<Fl_Widget*>{compound_label, compound_info, compound_check}) w->hide();
+
     meaning_input = add_field("Meaning", 4);
     sentence_input = add_field("Sentence", 2);
     highlight_input = add_field("Highlight", 1);
@@ -343,6 +355,7 @@ CardWindow::CardWindow(SettingsStore& settings) : settings(settings){
         if (!win.shown()) return;
         refresh_destination();
         refresh_pitch();
+        refresh_compound();
     });
 }
 
@@ -360,12 +373,17 @@ void CardWindow::open(CardDraft new_draft, std::function<void(const AddedCard&)>
     // The stash keeps the line as it was recorded.
     if (settings.get().anki.even_loudness) normalize_loudness(draft.audio, draft.rate);
     on_added = std::move(new_on_added);
+    // Its row goes before the ones above it do, and comes after them
+    if (draft.compound.empty()) show_compound(false);
     show_readings(has_card_part(draft.language, CardPart::Reading));
+    if (!draft.compound.empty()) show_compound(true);
     word_input->value(draft.word.c_str());
     reading_input->value(draft.reading.c_str());
     // On the card unless it's unticked, like the audio
     pitch_check->value(1);
     refresh_pitch();
+    compound_check->value(1);
+    refresh_compound();
     meaning_input->value(draft.meaning.c_str());
     meaning_input->tooltip(draft.glossary_html.empty() ? nullptr
         : "Left as it is, the card gets the dictionary's whole entry, with its example sentences.\n"
@@ -557,6 +575,7 @@ const WordAudio* CardWindow::word_audio_for_card() const {
 void CardWindow::on_word_edited(Fl_Widget*, void* data){
     // The pitch is drawn on the reading as it's typed, at once: it's quick
     static_cast<CardWindow*>(data)->refresh_pitch();
+    static_cast<CardWindow*>(data)->refresh_compound();
     static_cast<CardWindow*>(data)->refresh_destination();
     Fl::remove_timeout(on_word_settled, data);
     Fl::add_timeout(WORD_SETTLE, on_word_settled, data);
@@ -593,6 +612,33 @@ void CardWindow::refresh_pitch(){
         else pitch_check->deactivate();
         pitch_check->copy_tooltip(has_field ? "Whether the card gets the reading drawn with its pitch"
                                             : "Settings > Anki has no field for the pitch accent");
+    }
+    win.redraw();
+}
+
+bool CardWindow::compound_fits() const {
+    return draft.word == word_input->value() && draft.reading == reading_input->value();
+}
+
+void CardWindow::refresh_compound(){
+    if (!compound_shown) return;
+    if (!compound_fits()){
+        compound_info->copy_label("None for this word");
+        compound_info->labelcolor(DIM);
+        compound_check->hide();
+    } else {
+        std::string text = "Often " + draft.compound.reading;
+        for (size_t i = 0; i < draft.compound.examples.size(); ++i)
+            text += (i > 0 ? ", " : ": ") + draft.compound.examples[i];
+        compound_info->copy_label(text.c_str());
+        compound_info->labelcolor(INK);
+        compound_check->show();
+        // As for the pitch
+        const bool has_field = !card_target(settings.get(), draft.language).compounds_field.empty();
+        if (has_field) compound_check->activate();
+        else compound_check->deactivate();
+        compound_check->copy_tooltip(has_field ? "Whether the card says how the word is often read in compounds"
+                                               : "Settings > Anki has no field for readings in compounds");
     }
     win.redraw();
 }
@@ -646,12 +692,24 @@ void CardWindow::show_readings(bool show){
     make_room(show ? pitch_label->y() : under, (show ? 1 : -1) * (PITCH_H + ROW_GAP), nullptr);
 }
 
+void CardWindow::show_compound(bool show){
+    if (show == compound_shown) return;
+    compound_shown = show;
+    for (Fl_Widget* w : std::initializer_list<Fl_Widget*>{compound_label, compound_info, compound_check}){
+        if (show) w->show();
+        else w->hide();
+    }
+    make_room(compound_label->y(), (show ? 1 : -1) * (PILL_H + ROW_GAP), nullptr);
+}
+
 void CardWindow::make_room(int from_y, int dy, const Fl_Widget* except){
-    const std::initializer_list<const Fl_Widget*> pitch_row{pitch_label, pitch_info, pitch_view, pitch_check};
+    const std::initializer_list<const Fl_Widget*> fixed_rows{pitch_label, pitch_info, pitch_view, pitch_check,
+                                                             compound_label, compound_info, compound_check};
     for (int i = 0; i < win.children(); ++i){
         Fl_Widget* child = win.child(i);
-        // The pitch's row keeps its place while it's hidden
-        if (child == except || std::ranges::find(pitch_row, child) != pitch_row.end()) continue;
+        // The pitch's and the compounds' rows keep their places while
+        // they're hidden
+        if (child == except || std::ranges::find(fixed_rows, child) != fixed_rows.end()) continue;
         if (child->y() >= from_y) child->position(child->x(), child->y() + dy);
     }
     // The window doesn't resize, so its size range is set first: a window
@@ -703,6 +761,8 @@ void CardWindow::add(){
     // The pitch as it's drawn, if it's ticked
     if (pitch_check->visible() && pitch_check->active() && pitch_check->value())
         card.pitch_accents = fitting_pitch_accents();
+    if (compound_shown && compound_fits() && compound_check->active() && compound_check->value())
+        card.compound = draft.compound;
 
     // Named by the time, so they don't replace another card's in Anki's
     // media folder
@@ -720,30 +780,38 @@ void CardWindow::add(){
         // below waits
         const std::shared_ptr<const WordAudioResult> held = word_audio;
         const WordAudio* word_audio_file = target.word_audio_field.empty() ? nullptr : word_audio_for_card();
-        // The app's own note type, added before there was word audio or
-        // pitch accent, has no field for them until the user says, since
+        // The app's own note type, added before there was word audio, pitch
+        // accent or readings in compounds, has no field for them until the user says, since
         // adding one means a one-way sync
         std::vector<CardPart> wanted;
         if (word_audio_file && target.word_audio_field == KODAMA_WORD_AUDIO_FIELD) wanted.push_back(CardPart::WordAudio);
         if (!card.pitch_accents.empty() && target.pitch_accent_field == KODAMA_PITCH_ACCENT_FIELD)
             wanted.push_back(CardPart::PitchAccent);
+        if (!card.compound.empty() && target.compounds_field == KODAMA_COMPOUNDS_FIELD)
+            wanted.push_back(CardPart::Compounds);
         const std::vector<CardPart> missing = target.note_type == KODAMA_NOTE_TYPE && !wanted.empty()
             ? missing_kodama_fields(wanted) : std::vector<CardPart>{};
         if (!missing.empty()){
-            const bool both = missing.size() > 1;
-            const char* what = both ? "the word's audio and its pitch accent"
-                             : missing.front() == CardPart::WordAudio ? "the word's audio" : "the word's pitch accent";
-            const char* had = both ? "word audio and pitch accents"
-                            : missing.front() == CardPart::WordAudio ? "word audio" : "pitch accents";
+            const bool several = missing.size() > 1;
+            // "the word's audio, pitch accent and reading in compounds"
+            std::string what = "the word's ", had;
+            for (size_t i = 0; i < missing.size(); ++i){
+                const char* between = i == 0 ? "" : i + 1 == missing.size() ? " and " : ", ";
+                const auto [one, many] = missing[i] == CardPart::WordAudio ? std::pair{"audio", "word audio"}
+                                       : missing[i] == CardPart::PitchAccent ? std::pair{"pitch accent", "pitch accents"}
+                                       : std::pair{"reading in compounds", "readings in compounds"};
+                what += std::string(between) + one;
+                had += std::string(between) + many;
+            }
             const std::string question = std::format(
                 "The Kodama note type in Anki has no field for {} yet: it was added before Kodama had {}.\n\n"
                 "Adding {} changes the note type, so Anki's next sync will be a one-way sync, which replaces "
                 "either this collection or the one on AnkiWeb. If another device has reviews this computer "
                 "hasn't, sync that one first.\n\n"
                 "Add {} now? If not, this card goes without {}. Settings > Anki can leave {} off the cards.",
-                what, had, both ? "the fields" : "the field", both ? "them" : "it", what, both ? "them" : "it");
+                what, had, several ? "the fields" : "the field", several ? "them" : "it", what, several ? "them" : "it");
             win.cursor(FL_CURSOR_DEFAULT);
-            const int choice = fl_choice("%s", "Not now", both ? "Add the Fields" : "Add the Field", nullptr,
+            const int choice = fl_choice("%s", "Not now", several ? "Add the Fields" : "Add the Field", nullptr,
                                          question.c_str());
             win.cursor(FL_CURSOR_WAIT);
             Fl::flush();
@@ -753,6 +821,7 @@ void CardWindow::add(){
                 for (CardPart part : missing){
                     if (part == CardPart::WordAudio) word_audio_file = nullptr;
                     if (part == CardPart::PitchAccent) card.pitch_accents.clear();
+                    if (part == CardPart::Compounds) card.compound = {};
                 }
             }
         }

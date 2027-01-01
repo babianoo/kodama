@@ -52,12 +52,13 @@ static void from_json(const json& j, Language& language){
 // _WITH_DEFAULT: a key the file doesn't have keeps the field's default
 // instead of throwing.
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(CardTarget, deck, note_type, word_field, reading_field,
-                                                pitch_accent_field, word_audio_field, meaning_field, sentence_field,
-                                                audio_field, picture_field)
+                                                pitch_accent_field, compounds_field, word_audio_field, meaning_field,
+                                                sentence_field, audio_field, picture_field)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(AnkiSettings, deck, note_type, word_field, reading_field,
-                                                pitch_accent_field, word_audio_field, meaning_field, sentence_field,
-                                                audio_field, picture_field, picture_quality, crop_x, crop_y, crop_w, crop_h,
-                                                screen_card_audio, even_loudness, word_audio_url, word_audio_jpod101)
+                                                pitch_accent_field, compounds_field, word_audio_field, meaning_field,
+                                                sentence_field, audio_field, picture_field, picture_quality, crop_x, crop_y,
+                                                crop_w, crop_h, screen_card_audio, even_loudness, word_audio_url,
+                                                word_audio_jpod101)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ApiSettings, auto_translate, auto_translate_mymemory, deepl_key, last_api,
                                                 line_translator, mymemory_email)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(BufferSettings, enabled, seconds, selection_seconds, shortcut,
@@ -106,17 +107,17 @@ static void convert(json& j){
         if (saved_key || (env_key && *env_key)) (*api)["line_translator"] = Api::DeepL;
     }
 
-    // Saved before cards had word audio, or the pitch accent. The default
-    // field is the Kodama note type's, which another note type is unlikely
-    // to have, so with another one the part goes nowhere until a field is
-    // chosen.
+    // Saved before cards had word audio, the pitch accent, or readings in
+    // compounds. The default field is the Kodama note type's, which another
+    // note type is unlikely to have, so with another one the part goes
+    // nowhere until a field is chosen.
     const auto anki = j.find("anki");
     if (anki != j.end() && anki->is_object()){
         const auto note_type = anki->find("note_type");
         const bool kodama = note_type == anki->end() || !note_type->is_string()
                          || note_type->get<std::string>() == AnkiSettings{}.note_type
                          || note_type->get<std::string>().empty();
-        for (const char* field : {"word_audio_field", "pitch_accent_field"})
+        for (const char* field : {"word_audio_field", "pitch_accent_field", "compounds_field"})
             if (!kodama && !anki->contains(field)) (*anki)[field] = "";
     }
 
@@ -242,6 +243,7 @@ CardTarget default_card_target(Language language){
     case Language::Spanish:
         target.reading_field.clear();
         target.pitch_accent_field.clear();
+        target.compounds_field.clear();
         target.word_audio_field.clear();
         break;
     }

@@ -10,6 +10,7 @@
 #include "core/image.h"
 #include "core/language.h"
 #include "core/pitch_accent.h"
+#include "core/word_entry.h"
 #include "core/screen_frames.h"
 #include "core/word_audio.h"
 #include "ui/framed_window.h"
@@ -43,6 +44,9 @@ struct CardDraft {
     // Where the reading's pitch falls, as the pitch accents have it. Empty
     // if they don't have the word.
     std::vector<PitchAccent> pitch_accents;
+    // How the word is often read in compounds, when it was looked up where
+    // it may be the end of one. Empty otherwise.
+    CompoundReading compound{};
     std::string meaning;
     // The dictionary's own entry for the word, as the HTML the card gets
     // if meaning is left as it is: it has what plain text can't, like
@@ -134,6 +138,12 @@ private:
     WrappedText* pitch_view = nullptr;
     Fl_Check_Button* pitch_check = nullptr;
     Fl_Box* pitch_info = nullptr;
+    // How the word is often read in compounds, and whether the card gets
+    // it. The row is only there when the draft has that; compound_info says
+    // "None for this word" once another word or reading is typed.
+    Fl_Box* compound_label = nullptr;
+    Fl_Box* compound_info = nullptr;
+    Fl_Check_Button* compound_check = nullptr;
     ClipboardInput* meaning_input = nullptr;
     ClipboardInput* sentence_input = nullptr;
     ClipboardInput* highlight_input = nullptr;
@@ -162,6 +172,8 @@ private:
     // Whether the reading, its pitch and the word's audio are there, which
     // only Japanese words have. Without them the word has the whole row.
     bool readings_shown = true;
+    // Whether the compounds' row is shown and the window grown for it
+    bool compound_shown = false;
     // Created on the first play, so a machine without audio output only
     // finds out then
     std::unique_ptr<ClipPlayer> player;
@@ -207,6 +219,8 @@ private:
     void show_strip(bool show);
     // The same for the reading, its pitch and the word's audio
     void show_readings(bool show);
+    // The same for the row with how the word is read in compounds
+    void show_compound(bool show);
     // Moves everything from from_y down but except by dy, and grows the
     // window as much
     void make_room(int from_y, int dy, const Fl_Widget* except);
@@ -223,6 +237,11 @@ private:
     std::vector<PitchAccent> fitting_pitch_accents() const;
     // Draws them in pitch_view, or shows "None"
     void refresh_pitch();
+    // Whether the word and reading are still the draft's, which is what its
+    // compound reading is of
+    bool compound_fits() const;
+    // Says it in compound_info, or that there's none for what's typed
+    void refresh_compound();
     // Fetches the audio of the word and reading as they're typed now, from
     // the sources the settings have now, unless it's been fetched already
     void fetch_word_audio();

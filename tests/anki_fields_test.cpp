@@ -71,6 +71,8 @@ int main(){
     CHECK(guess(lapis, CardPart::PitchAccent).empty());
     CHECK(guess(lapis, CardPart::Word) == "Expression");
     CHECK(guess(mining, CardPart::PitchAccent).empty());
+    CHECK(guess({"Word", "Rendaku"}, CardPart::Compounds) == "Rendaku");
+    CHECK(guess(lapis, CardPart::Compounds).empty() && guess(mining, CardPart::Compounds).empty());
 
     // The default settings fill the Kodama note type, each part in its
     // own field, as choosing it in Settings would
@@ -86,6 +88,7 @@ int main(){
     CHECK(kodama.front() == "Word");
     CHECK(kodama[static_cast<size_t>(CardPart::WordAudio)] == KODAMA_WORD_AUDIO_FIELD);
     CHECK(kodama[static_cast<size_t>(CardPart::PitchAccent)] == KODAMA_PITCH_ACCENT_FIELD);
+    CHECK(kodama[static_cast<size_t>(CardPart::Compounds)] == KODAMA_COMPOUNDS_FIELD);
 
     // The search for the note a duplicate is like
     CHECK(anki_field_search("Kodama", "Word", "予備") == "\"note:Kodama\" \"Word:予備\"");

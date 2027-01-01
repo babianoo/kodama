@@ -56,7 +56,7 @@ static void test_looks(){
         const Fields all = kodama_fields(language);
         for (CardStyle style : ALL_CARD_STYLES){
             for (const Fields& fields : {all, without(all, "Word audio"), without(all, "Pitch accent"),
-                                         without(without(all, "Word audio"), "Pitch accent")}){
+                                         without(all, "Compounds"), without(without(all, "Word audio"), "Pitch accent")}){
                 const CardLook look = card_look(style, language, fields);
                 CHECK(anki_takes(look.front, fields));
                 CHECK(anki_takes(look.back, fields));
@@ -83,7 +83,8 @@ static void test_looks(){
 // The note type of the last version before there were several looks, as it
 // is in Anki, gets the new one
 static void test_update(){
-    const Fields fields = kodama_fields();
+    // As it was before there were readings in compounds
+    const Fields fields = without(kodama_fields(), "Compounds");
     const CardLook sections = card_look(CardStyle::Sections, JA, fields);
     CardLook classic{
         .front = "{{#Sentence}}{{Sentence}}{{/Sentence}}{{^Sentence}}{{Word}}{{/Sentence}}\n",
@@ -140,6 +141,25 @@ static void test_update(){
     CHECK(updated_look(spanish, CardStyle::Sections, ES, kodama_fields(ES)) == card_look(CardStyle::Sections, ES, kodama_fields(ES)));
 }
 
+// A note type from before there were readings in compounds keeps its look,
+// and shows them once it has the field
+static void test_compounds(){
+    const Fields all = kodama_fields(), fields = without(all, "Compounds");
+    for (CardStyle style : ALL_CARD_STYLES){
+        const CardLook before = card_look(style, JA, fields), after = card_look(style, JA, all);
+        CHECK(!has(before.back + before.css, "ompounds") && has(after.back, "{{Compounds}}"));
+        CHECK(!updated_look(before, style, JA, fields));
+        CHECK(updated_look(before, style, JA, all) == after);
+        // With the user's own CSS, only the back
+        CardLook mine = before;
+        mine.css += ".card { color: red; }";
+        const std::optional<CardLook> updated = updated_look(mine, style, JA, all);
+        CHECK(updated && updated->back == after.back && updated->css == mine.css);
+    }
+    // Spanish has none
+    CHECK(!has(card_look(CardStyle::Sections, ES, kodama_fields(ES)).css, "k-compounds"));
+}
+
 static void test_users_own(){
     const Fields fields = kodama_fields();
     const CardLook classic = card_look(CardStyle::Classic, JA, fields);
@@ -161,6 +181,7 @@ static void test_users_own(){
 int main(){
     test_looks();
     test_update();
+    test_compounds();
     test_users_own();
     if (failures == 0) std::puts("All card style tests passed");
     return failures;

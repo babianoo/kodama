@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "core/pitch_accent.h"
+#include "core/word_entry.h"
 #include "core/settings.h"
 
 // What goes on a card, as the user left it in the card window
@@ -16,6 +17,8 @@ struct CardContent {
     // (pitch_accent_html()). An accent past the reading's last mora, as
     // after the reading was edited, is left out.
     std::vector<PitchAccent> pitch_accents;
+    // How the word is often read in compounds. Empty for none.
+    CompoundReading compound{};
     // One sense a line, its glosses separated by ';', e.g.
     // "1. prey; catch; kill". A "1. " in front of a line is dropped: the
     // glossary numbers them itself. A line like "[Noun] [Suru verb]" gives
@@ -48,6 +51,8 @@ struct CardContent {
 //   followed by the word's audio as [sound:...] when it's there too, like
 //   the template's {audio}, and the pitch accent drawn, like its
 //   {pitch-accents}
+// - how it's often read in compounds, on a line of its own
+//   (compound_html()), which their template has nothing like
 // - the meanings as Yomitan's glossary, laid out like Jitendex's: in a
 //   left-aligned "yomitan-glossary" div, the senses numbered ①②③ under
 //   their parts of speech, each gloss on a line of its own, followed by
@@ -68,6 +73,10 @@ std::vector<std::pair<std::string, std::string>> format_card(const CardContent& 
 // only, so it looks the same on any note type. Accents past the reading's
 // last mora are left out; empty if that's all of them.
 std::string pitch_accent_html(std::string_view reading, const std::vector<PitchAccent>& accents);
+
+// How a word is often read in compounds, as a card says it: "In compounds,
+// often <b>ぐせ</b>: 口癖, 女癖, 寝癖". Empty if compound is.
+std::string compound_html(const CompoundReading& compound);
 
 // A dictionary's entry for a word as the HTML a card's meaning gets, the
 // way Yomitan writes it:

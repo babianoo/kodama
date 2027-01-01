@@ -90,7 +90,10 @@ void add_frequencies(const FrequencyList& list, std::vector<WordEntry>& entries)
 // the same way it has, e.g. a word Jitendex writes first in kana.
 void add_pitch_accents(const PitchAccents& list, std::vector<WordEntry>& entries);
 
-// Looks text up in language's current_dictionary(), like look_up_in(). If
+// Looks text up in language's current_dictionary(), like look_up_in(). before
+// is what's written right before text in its sentence, if it's from one: a
+// Japanese word that makes a compound with it gets how it's often read in
+// those (add_compound_readings()). If
 // it's Japanese and there's no dictionary, or it has nothing, on jisho.org
 // instead, which also takes English and romaji. Either way, with frequencies from
 // language's current_frequencies() if there's a list, and Japanese pitch accents
@@ -98,4 +101,4 @@ void add_pitch_accents(const PitchAccents& list, std::vector<WordEntry>& entries
 // thread. Throws std::runtime_error if jisho.org was needed and couldn't
 // be reached, if there's no dictionary in another language, or what
 // look_up_in() throws.
-WordLookup look_up_word(std::string_view text, bool from_start, Language language);
+WordLookup look_up_word(std::string_view text, bool from_start, Language language, std::string_view before = {});

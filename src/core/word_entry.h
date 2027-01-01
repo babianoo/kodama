@@ -21,6 +21,19 @@ struct WordSense {
     std::vector<std::string> parts_of_speech;
 };
 
+// How a word is often read as the end of a compound, when its first sound
+// is voiced there (rendaku): ぐせ for 癖, as in 口癖, 女癖 and 寝癖.
+// compound_reading.h finds it.
+struct CompoundReading {
+    // Empty if there's nothing to say
+    std::string reading{};
+    // Words that have it, the best-known first
+    std::vector<std::string> examples{};
+
+    bool empty() const { return reading.empty(); }
+    bool operator==(const CompoundReading&) const = default;
+};
+
 // One dictionary word. A search returns several of these, best match first,
 // e.g. きょうだい gives 兄弟, 強大, 鏡台...
 struct WordEntry {
@@ -48,6 +61,10 @@ struct WordEntry {
     // Both empty if there are none or they don't have the word.
     std::string pitch_source;
     std::vector<PitchAccent> pitch_accents;
+    // How its first form is often read in compounds, if it was looked up
+    // where it may be the end of one, e.g. 癖 in ビビり癖
+    // (add_compound_readings()). Empty otherwise.
+    CompoundReading compound;
     // Not a match for what was looked up, but another word read the same
     // way as the best match, e.g. 溜める after 貯める. Listed after the
     // matches, under their own heading.

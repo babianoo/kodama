@@ -124,6 +124,11 @@ public:
     // like definitions().
     std::vector<DictionaryRow> find(std::string_view key) const;
 
+    // The rows whose term ends in ending and has something before it, e.g.
+    // 口癖's for 癖, in the order the terms sort in. Goes through every word
+    // there is, which takes some milliseconds.
+    std::vector<DictionaryRow> find_ending(std::string_view ending) const;
+
     // The rows whose definitions give phrase as a meaning, e.g. hola's for
     // "hello", the likeliest word for it first. phrase is as
     // english_phrase() (english_index.h) has it. Empty if there are none,

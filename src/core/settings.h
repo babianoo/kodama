@@ -155,6 +155,9 @@ struct CardTarget {
     // there were pitch accents has it empty unless its note type is the
     // Kodama one (convert()).
     std::string pitch_accent_field = "Pitch accent";
+    // How the word is often read in compounds. Empty in an older file, like
+    // pitch_accent_field.
+    std::string compounds_field = "Compounds";
     // The word said on its own. A file saved before there was word audio
     // has it empty unless its note type is the Kodama one (convert()).
     std::string word_audio_field = "Word audio";

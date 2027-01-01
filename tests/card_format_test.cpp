@@ -248,6 +248,28 @@ static void test_pitch_accent(){
     CHECK(field(format_card(card, s), "Back").find("kodama-pitch") == std::string::npos);
 }
 
+// How the word is often read in compounds
+static void test_compound(){
+    const CompoundReading kuse{.reading = "ぐせ", .examples = {"口癖", "寝癖"}};
+    CHECK(compound_html(kuse) == "In compounds, often <b>ぐせ</b>: 口癖, 寝癖");
+    CHECK(compound_html({.reading = "<", .examples = {}}) == "In compounds, often <b>&lt;</b>");
+    CHECK(compound_html({}).empty());
+
+    // In a field of its own, by default, and only if there's something
+    CardContent card = CARD;
+    AnkiSettings s;
+    CHECK(field(format_card(card, s), "Compounds") == "(missing)");
+    card.compound = kuse;
+    CHECK(field(format_card(card, s), "Compounds") == compound_html(kuse));
+    CHECK(field(format_card(card, s), "Word") == "悩む");
+    // On a line of its own in one it shares, and nowhere without one
+    s.word_field = s.compounds_field = s.meaning_field = "Back";
+    card.glossary_html = "<div>g</div>";
+    CHECK(field(format_card(card, s), "Back").starts_with("悩む<br>" + compound_html(kuse) + " <br><div>g</div>"));
+    s.compounds_field = "";
+    CHECK(field(format_card(card, s), "Back").find("In compounds") == std::string::npos);
+}
+
 static void test_html_to_text(){
     // A sentence as the card has it
     CHECK(html_to_text("私の<span style=\"font-size:1.3em; color: #00828a;\">予備</span>の鎧です") == "私の予備の鎧です");
@@ -274,6 +296,7 @@ int main(){
     test_sense_groups();
     test_word_audio();
     test_pitch_accent();
+    test_compound();
     if (failures == 0) std::puts("All card format tests passed");
     return failures;
 }

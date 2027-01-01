@@ -83,6 +83,8 @@ static void test_settings(const fs::path& folder){
     CHECK(s.general.language == Language::Japanese && s.languages.empty());
     CHECK(card_target(s, Language::Japanese).deck == "Mining" && s.anki.note_type == "Lapis");
     CHECK(s.anki.word_field == "Expression" && s.anki.pitch_accent_field.empty() && s.anki.picture_quality == 70);
+    // Saved before cards had it, with another note type than Kodama's
+    CHECK(s.anki.compounds_field.empty());
     CHECK(s.anki.word_audio_jpod101 && !s.anki.even_loudness && s.anki.crop_w == 0.5);
     // DeepL translated its lines, so it still does
     CHECK(s.api.line_translator == Api::DeepL && !s.api.auto_translate && s.api.mymemory_email.empty());
@@ -128,7 +130,8 @@ static void test_settings(const fs::path& folder){
     write_file(file, R"({"languages": {"es": {"anki": {"deck": "D", "note_type": "", "word_field": "Front"}}}})");
     s = load_settings(file);
     CHECK(card_target(s, ES).deck == "D" && card_target(s, ES).note_type == "Kodama Spanish");
-    CHECK(card_target(s, ES).word_field == "Word" && card_target(s, ES).pitch_accent_field.empty());
+    CHECK(card_target(s, ES).word_field == "Word" && card_target(s, ES).pitch_accent_field.empty()
+          && card_target(s, ES).compounds_field.empty());
 
     // The frequency list comes by itself until it's deleted, and Japanese's
     // never does

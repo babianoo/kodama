@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <functional>
 #include <optional>
 #include <string>
@@ -76,6 +77,8 @@ public:
 
     // What's selected, as one line however it's wrapped; empty if nothing
     std::string selected_text() const;
+    // Where that is in the text, as byte offsets, begin up to end
+    std::pair<size_t, size_t> selection() const { return std::minmax(sel_anchor, sel_cursor); }
     // Called when the mouse button is let go after selecting something
     // with it, e.g. to look up what was selected
     void on_select(std::function<void()> listener) { select_listener = std::move(listener); }
