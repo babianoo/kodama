@@ -85,6 +85,9 @@ private:
         Fl_Progress* progress = nullptr;
         // Download, Cancel, Retry or Delete
         Fl_Button* action = nullptr;
+        // "Recommended", under the name. Only the models that are on some
+        // computer have one, and it's hidden unless they are on this one.
+        Fl_Box* note = nullptr;
         // As of the last refresh, to tell when a download has just finished
         bool downloading = false;
     };
@@ -294,6 +297,9 @@ private:
     // chosen, which can change outside the window too
     void refresh_model(const WhisperModel& model);
     void refresh_models();
+    // Marks the model to take on this computer, which depends on whether
+    // whisper runs on the GPU
+    void refresh_recommended();
     void delete_model(const WhisperModel& model);
     // Lists the microphones plugged in now, with the saved one selected
     void refresh_microphones();

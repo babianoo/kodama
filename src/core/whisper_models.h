@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <filesystem>
 #include <stop_token>
 #include <string>
@@ -23,8 +24,6 @@ struct WhisperModel {
     // Of the whole file, from whisper.cpp's models/README.md, to check a
     // download against
     std::string_view sha1;
-    // Whether the settings window marks it as the one to take. One is.
-    bool recommended = false;
 };
 
 // Smallest and fastest first. All multilingual: the .en models only know
@@ -37,12 +36,22 @@ inline constexpr std::array WHISPER_MODELS{
     // Close to large-v3's accuracy at half the size, and much faster
     WhisperModel{"large-v3-turbo",      "1.5 GiB", "4af2b29d7ec73d781377bfd1758ca957a807e941"},
     // The same, quantized: a little less accurate, a third of the size
-    WhisperModel{"large-v3-turbo-q5_0", "547 MiB", "e050f7970618a659205450ad97eb95a18d69c9ee", true},
+    WhisperModel{"large-v3-turbo-q5_0", "547 MiB", "e050f7970618a659205450ad97eb95a18d69c9ee"},
 };
 
 // The model with that id, or nullptr if there's none, e.g. for an id saved
 // by a version of the app that offered other models
 const WhisperModel* find_model(std::string_view id);
+
+// The model the settings window marks as the one to take, on a computer
+// whose GPU has that many bytes of memory of its own
+// (Transcriber::video_memory()), or 0 when whisper runs on the CPU or a GPU
+// that shares the computer's memory. large-v3-turbo-q5_0 where it fits
+// beside a desktop's programs, and otherwise small, which is faster but
+// gets harder words wrong more often. Never large-v3-turbo: in our tests it
+// wasn't clearly more accurate than the quantized one, and took twice as
+// long (docs/transcription-tests.md).
+const WhisperModel& recommended_model(std::uint64_t video_memory);
 
 // The path functions throw std::runtime_error if data_dir() can't be
 // found. None of them create anything.

@@ -744,6 +744,15 @@ target_compile_options(transcript_test PRIVATE -Wall -Wextra)
 target_include_directories(transcript_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
 add_test(NAME transcript COMMAND transcript_test)
 
+# Which model is recommended. The rest is only for the downloads the test
+# doesn't make.
+add_executable(whisper_models_test tests/whisper_models_test.cpp src/core/whisper_models.cpp src/core/config_dir.cpp
+               src/core/http.cpp src/core/sha1.cpp src/core/verified_download.cpp)
+target_compile_options(whisper_models_test PRIVATE -Wall -Wextra)
+target_include_directories(whisper_models_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(whisper_models_test PRIVATE CURL::libcurl nlohmann_json::nlohmann_json)
+add_test(NAME whisper_models COMMAND whisper_models_test)
+
 add_executable(deinflect_test tests/deinflect_test.cpp src/core/deinflect.cpp)
 target_compile_options(deinflect_test PRIVATE -Wall -Wextra)
 target_include_directories(deinflect_test PRIVATE ${CMAKE_SOURCE_DIR}/src)

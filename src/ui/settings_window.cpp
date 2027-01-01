@@ -1,6 +1,7 @@
 #include "ui/settings_window.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <exception>
 #include <format>
 #include <initializer_list>
@@ -523,18 +524,20 @@ void SettingsWindow::add_speech_settings(int x, int w){
         row.action->clear_visible_focus();
         row.action->callback(on_model_action, this);
 
-        model_rows.push_back(row);
-        y += MODEL_ROW_H;
-
         // Under the name, as the longest ones leave no room beside them.
         // Not part of the button's label, which is greyed out until the
         // model is downloaded: that's when it matters which to take.
-        if (model.recommended){
-            const int note_y = y - MODEL_ROW_H + MODEL_NOTE_Y;
-            Fl_Box* note = dim_line(left + MODEL_NOTE_X, note_y, row.choose->w() - MODEL_NOTE_X, MODEL_NOTE_H, "Recommended");
-            note->labelcolor(ACCENT);
-            y = note_y + MODEL_NOTE_H;
+        // Each model that can be the one to take has room for it, so the
+        // rows stay where they are when another one is.
+        int row_h = MODEL_ROW_H;
+        if (&model == &recommended_model(0) || &model == &recommended_model(UINT64_MAX)){
+            row.note = dim_line(left + MODEL_NOTE_X, y + MODEL_NOTE_Y, row.choose->w() - MODEL_NOTE_X, MODEL_NOTE_H, "Recommended");
+            row.note->labelcolor(ACCENT);
+            row_h = MODEL_NOTE_Y + MODEL_NOTE_H;
         }
+
+        model_rows.push_back(row);
+        y += row_h;
     }
     y += GROUP_GAP;
 
@@ -551,6 +554,7 @@ void SettingsWindow::add_speech_settings(int x, int w){
     gpu_check->callback(on_gpu_toggled, this);
     set_tip({gpu_check}, "Much faster, but takes video memory while the model is loaded.");
     if (gpu.empty()) gpu_check->deactivate();
+    refresh_recommended();
     y += ROW_H;
 
     // Filled by refresh_microphones(), since what's plugged in changes
@@ -1073,6 +1077,17 @@ void SettingsWindow::on_gpu_toggled(Fl_Widget*, void* data){
     const bool use_gpu = self->gpu_check->value();
     // The model is loaded again for the next transcription
     self->settings.update([use_gpu](Settings& s){ s.speech.use_gpu = use_gpu; });
+    self->refresh_recommended();
+}
+
+void SettingsWindow::refresh_recommended(){
+    const WhisperModel& recommended = recommended_model(gpu_check->value() ? Transcriber::video_memory() : 0);
+    for (const WhisperModel& model : WHISPER_MODELS){
+        Fl_Box* note = model_rows[index_of(model)].note;
+        if (!note) continue;
+        if (&model == &recommended) note->show();
+        else note->hide();
+    }
 }
 
 void SettingsWindow::on_shortcut(Fl_Widget* w, void* data){

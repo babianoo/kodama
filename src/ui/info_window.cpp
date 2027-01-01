@@ -138,8 +138,9 @@ Page getting_started(const Settings& s, const Keys& k){
         p.note("Recording is off now, so a capture only has the screen. Turn it on in Settings > Recording.");
 
     p.heading("Before your first capture");
-    p.step(1, "Download a whisper model in Settings > Speech-to-Text, and choose it. large-v3-turbo-q5_0 is "
-              "the one to start with; small is faster on slow computers, but gets harder words wrong more often.");
+    p.step(1, "Download a whisper model in Settings > Speech-to-Text, and choose it. Start with the one marked "
+              "Recommended, which depends on your graphics card. small is faster, but gets harder words wrong more "
+              "often than large-v3-turbo-q5_0.");
     p.step(2, "For cards, open Anki with the AnkiConnect add-on, and choose a deck in Settings > Anki.");
     p.step(3, "MyMemory translates whole lines without a key. For better translations, put a DeepL API key in "
               "Settings > General, and choose DeepL there. A free one works.");

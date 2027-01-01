@@ -184,9 +184,10 @@ Kodama works without any setup for looking words up. For captures and
 cards, do these once, right after installing:
 
 1. **Download a whisper model**, in Settings > Speech-to-Text: press
-   **Download** beside `large-v3-turbo-q5_0` (547 MiB). See [Which whisper model](#which-whisper-model)
-   for when to take another. I recommend `large-v3-turbo-q5_0` for the balance of speed
-   and incredible accuracy.
+   **Download** beside the one marked **Recommended**. With a graphics card
+   that's `large-v3-turbo-q5_0` (547 MiB), for the balance of speed and
+   incredible accuracy, and without one it's `small` (466 MiB). See
+   [Which whisper model](#which-whisper-model) for when to take another.
 3. **Connect Anki**: install the [AnkiConnect](https://ankiweb.net/shared/info/2055492159)
    add-on in Anki (Tools > Add-ons > Get Add-ons, code `2055492159`), and
    restart Anki. With Anki open, choose a deck in Settings > Anki.
@@ -220,8 +221,10 @@ Everything is in **Settings**:
   history keeps, clearing it, and the mouse wheel's scroll speed for the parts
   of windows that can be scrolled (like the dictionary on the main page).
 - **Speech-to-Text**: download a whisper model and choose it.
-  `large-v3-turbo-q5_0`, marked **Recommended**, is the one to use most of the time; `small` is for really
-  slow computers. Downloads are checked against their SHA-1. It runs on the GPU
+  The one marked **Recommended** depends on your computer:
+  `large-v3-turbo-q5_0` with a graphics card of 3 GB or more, otherwise
+  `small`, also when whisper is set not to use the GPU.
+  Downloads are checked against their SHA-1. It runs on the GPU
   unless you untick **Transcribe on the GPU**, e.g. to leave a game all the
   video memory. You can also choose the microphone here.
   > For my 1050Ti on `large-v3-turbo-q5_0`, it took less time to transcribe
@@ -492,18 +495,23 @@ sent to another output isn't recorded.
 
 ### Which whisper model
 
-Take **`large-v3-turbo-q5_0`** (547 MiB). In our tests on 150 lines from
+Settings marks one as **Recommended**, by your graphics card. With 3 GB of
+video memory or more it's **`large-v3-turbo-q5_0`** (547 MiB). With less, an
+integrated GPU, or none, it's **`small`** (466 MiB).
+
+`large-v3-turbo-q5_0` is the more accurate one. In our tests on 150 lines from
 three shows ([the full results](docs/transcription-tests.md)),
 it got 35 of 50 lines of a loud comedy and 40 of 49 of a calmer drama
 right or nearly right, in 0.9 s a line on a GPU and about 4.4 s on a
 desktop CPU.
 
-- **`small`** (466 MiB) is about 4 times faster, but misses the harder
+- **`small`** is about 4 times faster on a CPU, but misses the harder
   words a learner looks up (it heard 拒む and 家賃 wrong where the turbo
-  models didn't). Take it only if the default is too slow on your
-  computer, e.g. an older laptop without a GPU.
-- **`large-v3-turbo`** (1.5 GiB) is a little more accurate, if your GPU
-  has the memory to spare.
+  models didn't). If it's the one recommended to you and your CPU is fast,
+  try `large-v3-turbo-q5_0` too, and keep it if the wait is fine.
+- **`large-v3-turbo`** (1.5 GiB) takes about twice as long as
+  `large-v3-turbo-q5_0` on a GPU, and wasn't clearly more accurate in our
+  tests: 106 of 147 lines right or nearly right, against 104.
 - Whatever the model, lines shouted or under loud music come out a lot
   worse. Those are the ones to check by ear, or to take from subtitles.
 

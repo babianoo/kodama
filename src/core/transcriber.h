@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -76,6 +77,10 @@ public:
     // without GPU support. Any thread; the first call takes a moment, to
     // find the GPUs.
     static std::string gpu_name();
+    // How many bytes of memory that GPU has of its own, in use or not. 0 if
+    // there's none, or it's an integrated one, which shares the computer's.
+    // Any thread, like gpu_name().
+    static std::uint64_t video_memory();
 
 private:
     // whisper_free instead of delete. Defined in transcriber.cpp, which

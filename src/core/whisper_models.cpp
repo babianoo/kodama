@@ -21,6 +21,14 @@ const WhisperModel* find_model(std::string_view id){
     return nullptr;
 }
 
+const WhisperModel& recommended_model(std::uint64_t video_memory){
+    // large-v3-turbo-q5_0 takes about 1.3 GB, and a desktop's programs 1 to
+    // 2 GB. So a 3 GB card is enough, and a little less than that is asked
+    // for, as a card can report less than it's sold as.
+    constexpr std::uint64_t ENOUGH = 2816ull << 20;
+    return *find_model(video_memory >= ENOUGH ? "large-v3-turbo-q5_0" : "small");
+}
+
 fs::path models_dir(){
     return data_dir() / "models";
 }

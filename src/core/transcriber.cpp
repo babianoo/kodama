@@ -133,6 +133,14 @@ std::string Transcriber::gpu_name(){
     return gpu ? ggml_backend_dev_description(gpu) : "";
 }
 
+std::uint64_t Transcriber::video_memory(){
+    ggml_backend_dev_t gpu = find_gpu();
+    if (!gpu || ggml_backend_dev_type(gpu) != GGML_BACKEND_DEVICE_TYPE_GPU) return 0;
+    size_t free = 0, total = 0;
+    ggml_backend_dev_memory(gpu, &free, &total);
+    return total;
+}
+
 // About how much video memory a model of size bytes takes in all: its
 // weights take about its file size, then Vulkan's own memory, about 450
 // MiB, and whisper's caches and the memory it computes in, which grow

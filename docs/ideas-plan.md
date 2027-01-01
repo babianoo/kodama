@@ -84,7 +84,7 @@ Silero VAD 6.2.0 through the whisper.cpp in `external/` (1.9.5), on one CPU thre
 - `anki_connect.cpp:45`, the error: "Anki isn't answering. Open the Anki app on this computer, with the AnkiConnect add-on installed, then try again." Settings > Anki and the card window both show it. Settings shows its first line, cut off if it's too long, so check that it fits. The page is full, so there's no room for a line of its own.
 - While in the README: its introduction still describes three shortcuts, from before the screen's was joined to the capture's. There are two. "Setting it up" also goes from 1 to 3.
 
-**Say which whisper model to take. Built (2026-12-30), smaller than planned:** `large-v3-turbo-q5_0` has "Recommended" under its name in Settings > Speech-to-Text (`WhisperModel::recommended`). The others say nothing about what each is for; the README does.
+**Say which whisper model to take. Built (2026-12-30), smaller than planned:** one model has "Recommended" under its name in Settings > Speech-to-Text. Since 2027-01-01 it goes by the GPU (`recommended_model()`): `large-v3-turbo-q5_0` with 3 GB of video memory or more, otherwise `small`. The others say nothing about what each is for; the README does.
 
 **Show the translation switch.**
 - A thin row above the capture window's two panels, with **Translate automatically** over the right one. Step 5 puts **Transcribe automatically** over the left one.
